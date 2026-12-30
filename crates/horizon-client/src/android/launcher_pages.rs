@@ -1331,7 +1331,7 @@ impl Launcher {
         self.targets.push((eq_btn_rect, Action::OpenControlEditor));
 
         let brand_w = (eq_btn_rect[0] - 66.0).max(70.0);
-        ui.text(Face::SemiBold, 16.0, 54.0, 10.0, my3_text(), "Horizon");
+        ui.text(Face::SemiBold, 16.0, 54.0, 10.0, my3_text(), "CubeX");
         let version_line = format!("Android {}", crate::backend::VERSION);
         let fitted_version = ui.fit_text(Face::Regular, 11.0, &version_line, brand_w);
         ui.text(
@@ -1624,97 +1624,18 @@ impl Launcher {
                 let narrow_play = content_w < 360.0;
                 let v_gap = if short_h { 8.0 } else { 10.0 };
                 let total_avail_h = (h - card_y - bottom_reserve).clamp(220.0, 560.0);
-                let notice_h = if narrow_play {
-                    88.0
-                } else if compact {
-                    52.0
-                } else {
-                    50.0
-                };
                 let hero_h = if narrow_play {
                     152.0
                 } else {
-                    ((total_avail_h - notice_h - v_gap) * 0.44).clamp(96.0, 140.0)
+                    (total_avail_h * 0.44).clamp(96.0, 140.0)
                 };
-                let notice_y = card_y + hero_h + v_gap;
-                let bento_y = notice_y + notice_h + v_gap;
-                let bento_h = (total_avail_h - hero_h - notice_h - v_gap * 2.0).max(94.0);
-
-                // Mandatory Archive & Migration Notice: Horizon Android -> Diamond Launcher + Discord CTA
-                ui.rounded(content_x, notice_y, content_w, notice_h, 8.0, mc_diamond_soft());
-                ui.stroke_rounded(content_x, notice_y, content_w, notice_h, 8.0, 2.0, mc_diamond_accent());
-                let (disc_r, text_w) = if narrow_play {
-                    (
-                        [content_x + 12.0, notice_y + 42.0, (content_w - 24.0).max(96.0), 38.0],
-                        (content_w - 24.0).max(80.0),
-                    )
-                } else {
-                    let disc_w = (content_w * 0.30).clamp(112.0, 140.0);
-                    (
-                        [
-                            content_x + content_w - disc_w - 8.0,
-                            notice_y + 5.0,
-                            disc_w,
-                            notice_h - 10.0,
-                        ],
-                        (content_w - disc_w - 28.0).max(80.0),
-                    )
-                };
-                ui.text_clipped(
-                    Face::SemiBold,
-                    if compact { 11.2 } else { 12.2 },
-                    content_x + 12.0,
-                    notice_y + 6.0,
-                    text_w,
-                    mc_diamond_accent(),
-                    "ARCHIVING SOON • MOVING TO DIAMOND LAUNCHER",
-                );
-                ui.text_clipped(
-                    Face::Regular,
-                    if compact { 10.8 } else { 11.4 },
-                    content_x + 12.0,
-                    notice_y + 23.0,
-                    text_w,
-                    my3_text(),
-                    "Horizon Android will soon be archived and replaced by Diamond Launcher.",
-                );
-                ui.rounded(disc_r[0], disc_r[1], disc_r[2], disc_r[3], 6.0, my3_accent());
-                ui.stroke_rounded(
-                    disc_r[0],
-                    disc_r[1],
-                    disc_r[2],
-                    disc_r[3],
-                    6.0,
-                    2.0,
-                    color::with_alpha(my3_text(), 0.25),
-                );
-                ui.centered_fit(
-                    Face::SemiBold,
-                    12.0,
-                    disc_r,
-                    my3_on_accent(),
-                    "Join Discord",
-                );
-                self.targets.push((disc_r, Action::Discord));
+                let bento_y = card_y + hero_h + v_gap;
+                let bento_h = (total_avail_h - hero_h - v_gap).max(94.0);
 
                 // 1. Obsidian Minecraft Hero Banner Card with crisp 2px pixel frame & Split Button CTA
                 ui.m3_tonal_card(content_x, card_y, content_w, hero_h, 18.0, true);
                 ui.stroke_rounded(content_x, card_y, content_w, hero_h, 18.0, 2.0, my3_border());
-                ui.rounded(
-                    content_x + 16.0,
-                    card_y + 14.0,
-                    46.0,
-                    46.0,
-                    14.0,
-                    my3_accent_soft(),
-                );
-                ui.icon(
-                    Icon::HorizonLogo,
-                    content_x + 28.0,
-                    card_y + 26.0,
-                    22.0,
-                    my3_accent(),
-                );
+                ui.horizon_logo(content_x + 16.0, card_y + 14.0, 46.0);
 
                 // Primary Play Split Button integrated inside Hero Banner Card (stacked cleanly on narrow portrait)
                 let is_launching = self.launching || self.session_worker.is_some();
@@ -4350,7 +4271,7 @@ impl Launcher {
             title_x,
             head_y + 1.0,
             my3_text(),
-            "Horizon Android Update",
+            "CubeX Update",
         );
         let badge_text = format!("v{}  →  v{}", crate::updater::CURRENT_VERSION, info.version);
         let badge_w = ui.measure(Face::SemiBold, 11.8, &badge_text) + 18.0;

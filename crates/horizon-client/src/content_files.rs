@@ -38,8 +38,8 @@ impl Kind {
         }
     }
 }
-pub const MAX_INPUT: u64 = 256 << 20;
-const MAX_EXPANDED: u64 = 512 << 20;
+pub const MAX_INPUT: u64 = 1 << 40;
+const MAX_EXPANDED: u64 = 1 << 40;
 pub fn plain_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 180
@@ -65,11 +65,8 @@ pub fn validate(
         );
     }
     let file = std::fs::File::open(path)?;
-    if kind == Kind::Mods && file.metadata()?.len() > 32 << 20 {
-        return Err("Horizon mod exceeds 32 MiB".into());
-    }
     if file.metadata()?.len() > MAX_INPUT {
-        return Err("Import exceeds 256 MiB".into());
+        return Err("Import is too large".into());
     }
     let mut zip = zip::ZipArchive::new(file)?;
     if zip.len() > 32768 {
@@ -102,8 +99,8 @@ pub fn validate(
         total = total
             .checked_add(entry.size())
             .ok_or("Archive size overflow")?;
-        if total > MAX_EXPANDED || kind == Kind::Mods && total > 64 << 20 {
-            return Err("Expanded archive exceeds 512 MiB".into());
+        if total > MAX_EXPANDED {
+            return Err("Expanded archive is too large".into());
         }
         pack |= raw == "pack.mcmeta";
         native_shader |= raw == "horizon-shaders.toml";

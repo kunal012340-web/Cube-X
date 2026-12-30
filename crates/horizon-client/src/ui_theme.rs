@@ -1442,22 +1442,24 @@ impl<'a> Ui<'a> {
         if a <= 0.01 || size <= 1.0 {
             return;
         }
-        let n = HORIZON_LOGO_GRID;
-        let cell = size / n as f32;
-        let first_row = ((1.0 - reveal.clamp(0.0, 1.0)) * n as f32) as u32;
-        for &(r0, rc, c0, cc, pal) in HORIZON_LOGO_RUNS.iter() {
-            let row_end = r0 as u32 + rc as u32;
-            if row_end <= first_row {
-                continue;
-            }
-            let row_start = (r0 as u32).max(first_row);
-            let col_end = c0 as u32 + cc as u32;
-            let x0 = x + c0 as f32 * cell;
-            let x1 = x + col_end as f32 * cell;
-            let y0 = y + row_start as f32 * cell;
-            let y1 = y + row_end as f32 * cell;
-            let rgb = HORIZON_LOGO_PALETTE[pal as usize];
-            self.fill(x0, y0, x1 - x0, y1 - y0, color::with_alpha(color::hex(rgb, 255), a));
+        // CubeX mark: a blue tile with an X, uncovered from the bottom up.
+        let h = size * reveal.clamp(0.0, 1.0);
+        if h <= 0.5 {
+            return;
+        }
+        let top = y + size - h;
+        self.rounded(x, top, size, h, size * 0.22, color::with_alpha(color::hex(0x145A86, 255), a));
+        if reveal >= 0.99 {
+            let text = size * 0.62;
+            let w = self.text_width(Face::SemiBold, text, "X");
+            self.text(
+                Face::SemiBold,
+                text,
+                x + (size - w) / 2.0,
+                y + (size - text * 1.45) / 2.0,
+                color::with_alpha(color::hex(0xFFFFFF, 255), a),
+                "X",
+            );
         }
     }
 
@@ -3767,7 +3769,7 @@ impl ThemePreset {
         match self {
             Self::ObsidianViolet => "Obsidian Violet",
             Self::CyberCyan => "Cyber Cyan",
-            Self::EmeraldForest => "Emerald Forest",
+            Self::EmeraldForest => "CubeX Blue",
             Self::CrimsonEmber => "Crimson Ember",
             Self::SolarGold => "Solar Gold",
             Self::SakuraRose => "Sakura Rose",
@@ -3780,7 +3782,7 @@ impl ThemePreset {
         match self {
             Self::ObsidianViolet => "Signature Horizon dark violet",
             Self::CyberCyan => "Deep slate with electric cyan",
-            Self::EmeraldForest => "Woodland moss with emerald mint",
+            Self::EmeraldForest => "Deep navy with electric blue",
             Self::CrimsonEmber => "Obsidian ruby with warm coral",
             Self::SolarGold => "Dark bronze with radiant amber",
             Self::SakuraRose => "Twilight plum with blossom pink",
@@ -3799,7 +3801,7 @@ impl ThemePreset {
                 0x0C131F, 0x152033, 0x38BDF8, 0x0D1B2E, 0x102942, 0x09101B, false,
             ),
             Self::EmeraldForest => (
-                0x0D1714, 0x152620, 0x34D399, 0x0F231C, 0x163329, 0x0A120F, false,
+                0x07131F, 0x0F2233, 0x5EE0FF, 0x0D2438, 0x123E5E, 0x050D17, false,
             ),
             Self::CrimsonEmber => (
                 0x191013, 0x26181D, 0xF87171, 0x261219, 0x361922, 0x120B0E, false,

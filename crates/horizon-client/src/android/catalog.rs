@@ -2096,11 +2096,11 @@ impl Catalog {
                 .call()
                 .map_err(|e| e.to_string())?
                 .into_reader()
-                .take(32 * 1024 * 1024 + 1)
+                .take((1 << 40) + 1)
                 .read_to_end(&mut bytes)
                 .map_err(|e| e.to_string())?;
-            if bytes.len() > 32 * 1024 * 1024 {
-                return Err("Horizon mod exceeds 32 MiB".into());
+            if bytes.len() as u64 > 1 << 40 {
+                return Err("Mod is too large".into());
             }
             *progress.lock().unwrap_or_else(|e| e.into_inner()) = 0.85;
             let dir = game.join("horizon-mods");

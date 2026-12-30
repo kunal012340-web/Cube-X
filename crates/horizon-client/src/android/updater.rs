@@ -10,7 +10,7 @@ use std::{
 };
 
 pub const CURRENT_VERSION: &str = "1.0.2";
-pub const REPO: &str = "GoyDevv/Horizon-Android";
+pub const REPO: &str = "kunal012340-web/Cube-X";
 const MAX_HTTP_ATTEMPTS: u32 = 3;
 const APK_ZIP_MAGIC: [u8; 4] = [0x50, 0x4B, 0x03, 0x04];
 
