@@ -657,6 +657,56 @@ impl Settings {
         Self::default()
     }
 
+    /// The extra layouts that ship beside Default: id, name, description.
+    pub const BUILTIN_MCPE: [(&str, &str, &str); 2] = [
+        (
+            "pojav",
+            "PojavLauncher",
+            "Cross pad, crouch in the middle (double tap), jump in the corner",
+        ),
+        (
+            "pocket",
+            "Pocket Edition",
+            "Large cross pad on the left, big jump on the right",
+        ),
+    ];
+
+    /// A shipped layout by id. A saved file of the same id (the player's edits) wins over it.
+    pub fn builtin_mcpe(id: &str) -> Option<Self> {
+        let (id, name, description) = Self::BUILTIN_MCPE.into_iter().find(|b| b.0 == id)?;
+        let mut s = Self {
+            // The cross pad crouches and stands on a double tap.
+            mode: Mode::Dpad,
+            preset_id: id.into(),
+            active_profile: id.into(),
+            active_mcpe_preset: id.into(),
+            preset_name: name.into(),
+            preset_description: description.into(),
+            ..Self::default()
+        };
+        let row = &mut s.layouts[Mode::Dpad.index()];
+        let mut put = |c: Control, x: f32, y: f32, size: f32| {
+            row[c as usize].center = [x, y];
+            row[c as usize].size = size;
+        };
+        if id == "pojav" {
+            put(Control::Move, 0.17, 0.66, 0.34);
+            put(Control::Sneak, 0.17, 0.66, 0.11);
+            put(Control::Jump, 0.05, 0.90, 0.15);
+            put(Control::Attack, 0.93, 0.60, 0.15);
+            put(Control::Use, 0.83, 0.72, 0.15);
+            put(Control::Inventory, 0.70, 0.93, 0.10);
+            s.button_visibility[Control::Attack as usize] = 1;
+            s.button_visibility[Control::Use as usize] = 1;
+        } else {
+            put(Control::Move, 0.14, 0.73, 0.38);
+            put(Control::Sneak, 0.14, 0.73, 0.12);
+            put(Control::Jump, 0.90, 0.74, 0.18);
+        }
+        s.sanitize();
+        Some(s)
+    }
+
     /// Protected factory Default layout for GoyControl.
     pub fn default_goycontrol() -> Self {
         let mut s = Self {
@@ -1056,6 +1106,19 @@ impl Settings {
             is_default: true,
         }];
         let dir = Self::system_dir(game_home, style);
+        let builtins: &[(&str, &str, &str)] = match style {
+            ControlStyle::Mcpe => &Self::BUILTIN_MCPE,
+            ControlStyle::GoyControl => &[],
+        };
+        for (id, name, description) in builtins {
+            out.push(PresetMeta {
+                id: (*id).into(),
+                name: (*name).into(),
+                description: (*description).into(),
+                system: style,
+                is_default: false,
+            });
+        }
         let mut user_presets = Vec::new();
         for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
             if !entry.file_type().is_ok_and(|t| t.is_file()) {
@@ -1066,7 +1129,7 @@ impl Settings {
                 continue;
             };
             let clean = Self::sanitize_profile_name(stem);
-            if clean == "default" {
+            if clean == "default" || builtins.iter().any(|b| b.0 == clean) {
                 continue;
             }
             if let Ok(bytes) = std::fs::read(entry.path())
@@ -1121,7 +1184,10 @@ impl Settings {
             loaded.sanitize();
             loaded
         } else {
-            Self::default_for_style(style)
+            Some(clean.as_str())
+                .filter(|_| style == ControlStyle::Mcpe)
+                .and_then(Self::builtin_mcpe)
+                .unwrap_or_else(|| Self::default_for_style(style))
         }
     }
 
@@ -1139,7 +1205,8 @@ impl Settings {
             base_raw
         };
         let dir = Self::system_dir(game_home, style);
-        if !dir.join(format!("{base}.json")).exists() {
+        let shipped = Self::BUILTIN_MCPE.iter().any(|b| b.0 == base);
+        if !shipped && !dir.join(format!("{base}.json")).exists() {
             return base;
         }
         for index in 2..=999 {
@@ -2138,6 +2205,26 @@ pub fn contains([x, y, w, h]: [f32; 4], p: [f32; 2]) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn shipped_layouts_load_and_keep_the_players_edits() {
+        use super::{Control, ControlStyle, Mode, Settings};
+        let home = std::env::temp_dir().join(format!("cubex-presets-{}", std::process::id()));
+        let mut pojav = Settings::load_preset(&home, ControlStyle::Mcpe, "pojav");
+        assert_eq!(pojav.mode, Mode::Dpad);
+        assert!(pojav.visible(Control::Attack) && pojav.visible(Control::Sneak));
+        let ids: Vec<_> = Settings::list_presets(&home, ControlStyle::Mcpe)
+            .into_iter()
+            .map(|p| p.id)
+            .collect();
+        assert_eq!(ids, ["default", "pojav", "pocket"]);
+        pojav.layouts[2][Control::Jump as usize].center = [0.5, 0.5];
+        let file = Settings::system_dir(&home, ControlStyle::Mcpe).join("pojav.json");
+        pojav.save_to(&file).unwrap();
+        let again = Settings::load_preset(&home, ControlStyle::Mcpe, "pojav");
+        assert_eq!(again.layouts[2][Control::Jump as usize].center, [0.5, 0.5]);
+        let _ = std::fs::remove_dir_all(home);
+    }
+
     #[test]
     fn gyro_preferences_roundtrip_and_reject_bad_values() {
         let mut s = super::Settings::default();
