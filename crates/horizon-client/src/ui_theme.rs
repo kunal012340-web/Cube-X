@@ -1451,7 +1451,7 @@ impl<'a> Ui<'a> {
         self.rounded(x, top, size, h, size * 0.22, color::with_alpha(color::hex(0x145A86, 255), a));
         if reveal >= 0.99 {
             let text = size * 0.62;
-            let w = self.text_width(Face::SemiBold, text, "X");
+            let w = self.measure(Face::SemiBold, text, "X");
             self.text(
                 Face::SemiBold,
                 text,
