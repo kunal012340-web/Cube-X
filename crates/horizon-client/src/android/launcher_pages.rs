@@ -9014,15 +9014,15 @@ fn custom_background_poll(home: &std::path::Path) {
     });
 }
 
-/// Decodes a GIF into at most 150 frames of an 80x45 colour grid (centre-cropped to 16:9,
-/// colours reduced to 12 bits so neighbouring cells merge into long runs).
+/// Decodes a GIF into at most 150 frames of an 160x90 colour grid (centre-cropped to 16:9,
+/// colours reduced to 15 bits so neighbouring cells merge into long runs).
 fn decode_custom_gif(
     path: &std::path::Path,
 ) -> std::result::Result<horizon_client::ui_theme::CustomBackground, String> {
     use image::{AnimationDecoder, imageops};
-    const COLS: u32 = 80;
-    const ROWS: u32 = 45;
-    const MAX_FRAMES: usize = 48;
+    const COLS: u32 = 160;
+    const ROWS: u32 = 90;
+    const MAX_FRAMES: usize = 90;
     let size = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
     if size > 40 * 1024 * 1024 {
         return Err("GIF is larger than 40 MB".into());
@@ -9056,7 +9056,7 @@ fn decode_custom_gif(
                 cells.push(0);
                 continue;
             }
-            let q = |v: u8| ((v >> 4) as u32) * 17;
+            let q = |v: u8| (v & 0xF8) as u32;
             cells.push((q(r) << 16) | (q(g) << 8) | q(b));
         }
         frames.push(cells);

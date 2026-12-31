@@ -206,7 +206,13 @@ pub fn read_mod_archive_id(path: &Path, original_name: &str) -> crate::Result<(S
     }
     if has_native_json && has_hmod_toml {
         let pkg = horizon_mods::Package::read(path)
-            .map_err(|e| format!("Invalid Horizon mod: {e}"))?;
+            .map_err(|e| {
+                if e.to_string().contains("unknown field") {
+                    "Mod needs a newer PC Horizon".to_owned()
+                } else {
+                    format!("Invalid mod: {e}")
+                }
+            })?;
         return Ok((pkg.manifest.id, "hmod"));
     }
 
@@ -234,7 +240,13 @@ pub fn read_mod_archive_id(path: &Path, original_name: &str) -> crate::Result<(S
     }
 
     // Standard .hmod (sandboxed WASM or content-only package)
-    let pkg = horizon_mods::Package::read(path).map_err(|e| format!("Invalid Horizon mod: {e}"))?;
+    let pkg = horizon_mods::Package::read(path).map_err(|e| {
+                if e.to_string().contains("unknown field") {
+                    "Mod needs a newer PC Horizon".to_owned()
+                } else {
+                    format!("Invalid mod: {e}")
+                }
+            })?;
     Ok((pkg.manifest.id, "hmod"))
 }
 pub fn copy_bounded(

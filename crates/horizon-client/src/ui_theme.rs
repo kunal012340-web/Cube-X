@@ -159,33 +159,23 @@ struct Fonts {
 impl Fonts {
     fn load() -> Self {
         let f = |b: &'static [u8]| FontRef::try_from_slice(b).expect("bundled font");
-        // `horizon_theme::fonts::PIXEL_*` aliases the bundled Monocraft v4.2.1 Minecraft
-        // pixel typeface (SIL OFL 1.1) across Regular, SemiBold, Bold, and Mono faces.
         Self {
             faces: [
-                f(horizon_theme::fonts::PIXEL_MEDIUM),
-                f(horizon_theme::fonts::PIXEL_SEMIBOLD),
-                f(horizon_theme::fonts::PIXEL_BOLD),
-                f(horizon_theme::fonts::PIXEL_MEDIUM),
+                f(horizon_theme::fonts::GEIST_REGULAR),
+                f(horizon_theme::fonts::GEIST_MEDIUM),
+                f(horizon_theme::fonts::GEIST_SEMIBOLD),
+                f(horizon_theme::fonts::GEIST_MONO),
             ],
         }
     }
     fn face(&self, f: Face) -> &FontRef<'static> {
         &self.faces[f as usize]
     }
-    /// The ab_glyph scale for an em size in physical pixels, optically calibrated
-    /// for Monocraft's 6x9 Minecraft pixel grid (`units_per_em = 1080`, `ascent = 1200`)
-    /// and snapped to exact 9px grid multiples when within ±1.5px so pixel strokes
-    /// lock 1:1 onto physical screen pixels without subpixel blur.
+    /// The ab_glyph scale for an em size in physical pixels.
     fn scale(&self, f: Face, px: f32) -> PxScale {
         let font = self.face(f);
         let upem = font.units_per_em().unwrap_or(1000.0);
-        let mut em_px = (px * 0.88).max(7.0);
-        let nearest_grid = (em_px / 9.0).round() * 9.0;
-        if nearest_grid >= 9.0 && (em_px - nearest_grid).abs() <= 1.5 {
-            em_px = nearest_grid;
-        }
-        PxScale::from(em_px * font.height_unscaled() / upem)
+        PxScale::from(px.max(7.0) * font.height_unscaled() / upem)
     }
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -3951,14 +3941,14 @@ impl Default for LauncherThemeConfig {
         Self {
             preset: ThemePreset::EmeraldForest,
             appearance: ThemeAppearance::Dark,
-            background_mode: BackgroundMode::Solid,
-            custom_bg_hex: "#0D1714".into(),
-            custom_surface_hex: "#152620".into(),
-            custom_accent_hex: "#34D399".into(),
+            background_mode: BackgroundMode::Gradient,
+            custom_bg_hex: "#07131F".into(),
+            custom_surface_hex: "#0F2233".into(),
+            custom_accent_hex: "#5EE0FF".into(),
             gradient_direction: GradientDirection::DiagonalDown,
-            gradient_start_hex: "#0F231C".into(),
-            gradient_mid_hex: "#163329".into(),
-            gradient_end_hex: "#0A120F".into(),
+            gradient_start_hex: "#0D2438".into(),
+            gradient_mid_hex: "#123E5E".into(),
+            gradient_end_hex: "#050D17".into(),
             gradient_mid_pos: 0.50,
             use_three_stops: true,
         }
@@ -4069,6 +4059,13 @@ impl Default for ResolvedTheme {
 
 impl LauncherThemeConfig {
     pub fn sanitize(&mut self) {
+        // Settings saved by the first CubeX build still hold the old green colours.
+        if self.preset == ThemePreset::EmeraldForest
+            && self.custom_accent_hex.eq_ignore_ascii_case("#34D399")
+        {
+            self.apply_preset(ThemePreset::EmeraldForest);
+            self.background_mode = BackgroundMode::Gradient;
+        }
         if !self.gradient_mid_pos.is_finite() {
             self.gradient_mid_pos = 0.50;
         }
