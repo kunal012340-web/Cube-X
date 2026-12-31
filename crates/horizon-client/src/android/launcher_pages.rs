@@ -126,7 +126,7 @@ impl Default for AnimState {
             shimmer_phase: 0.0,
             section_expand: [0.0; 3],
             theme_pulse: 1.0,
-            intro_start: Some(std::time::Instant::now()),
+            intro_start: None,
             intro_elapsed: 0.0,
             intro_done: false,
             switches: std::collections::HashMap::new(),
@@ -144,8 +144,10 @@ impl AnimState {
         sections: [bool; 3],
     ) {
         let now = std::time::Instant::now();
-        let intro_t0 = *self.intro_start.get_or_insert(now);
-        self.intro_elapsed = now.duration_since(intro_t0).as_secs_f32();
+        let since_last = now.duration_since(self.last_tick).as_secs_f32();
+        if self.intro_start.replace(now).is_some() && !self.intro_done {
+            self.intro_elapsed += since_last.min(0.05);
+        }
         let raw_dt = now
             .duration_since(self.last_tick)
             .as_secs_f32()
@@ -2762,7 +2764,7 @@ impl Launcher {
                 0.55
             };
             let loading_progress = (0.45f32 + session_prog).clamp(0.0, 1.0);
-            if loading_progress >= 0.999 && self.anim.intro_elapsed >= 3.05 {
+            if loading_progress >= 0.999 && self.anim.intro_elapsed >= horizon_client::ui_theme::INTRO_SECONDS {
                 self.anim.intro_done = true;
             } else {
                 let intro_status = if self.session_worker.is_some() {

@@ -80,6 +80,9 @@ pub(crate) const MICRO: f32 = horizon_theme::MICRO.px;
 pub(crate) const RADIUS: f32 = horizon_theme::RADIUS;
 pub(crate) const RADIUS_PLATE: f32 = horizon_theme::RADIUS_PLATE;
 
+/// How long the opening animation plays.
+pub const INTRO_SECONDS: f32 = 4.5;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Face {
     Regular,
@@ -2889,8 +2892,9 @@ impl<'a> Ui<'a> {
     /// with a smooth 60fps animating dynamic tonal mesh & ambient glow orbs over `[x, y, w, h]` dp.
     pub fn draw_theme_background(&mut self, x: f32, y: f32, w: f32, h: f32, theme: &ResolvedTheme) {
         // The video is drawn by the renderer underneath: only dim it so text stays readable.
-        if theme.video_tint.is_some() {
+        if let Some(tint) = theme.video_tint {
             self.fill(x, y, w, h, color::hex(0x050B14, 70));
+            self.draw_motes(x, y, w, h, tint);
             return;
         }
         // The picture backgrounds replace the Material You tonal mesh entirely.
@@ -3476,96 +3480,186 @@ impl<'a> Ui<'a> {
         self.draw_horizon_logo_art(cx - logo * 0.5, cy - logo * 0.5, logo, a, reveal);
     }
 
-    /// Renders a clean, modern, minimal animated Horizon intro screen centered on the
-    /// procedural Horizon `H` logo with real initialization progress and smooth cross-dissolve.
+    /// The CubeX opening: rings and sparks burst out, the logo drops in, the title arrives
+    /// letter by letter, then the whole screen dissolves into the launcher.
     pub fn draw_horizon_intro(&mut self, elapsed: f32, loading_progress: f32, status_text: &str) {
-        let real_prog = loading_progress.clamp(0.0, 1.0);
-        let dissolve = if real_prog >= 0.999 && elapsed > 2.6 {
-            1.0 - motion::ease_out_cubic(((elapsed - 2.6) / 0.40).clamp(0.0, 1.0))
+        let progress = loading_progress.clamp(0.0, 1.0);
+        let dissolve = if progress >= 0.999 && elapsed > INTRO_SECONDS - 0.6 {
+            1.0 - motion::ease_out_cubic(((elapsed - (INTRO_SECONDS - 0.6)) / 0.6).clamp(0.0, 1.0))
         } else {
             1.0
         };
         if dissolve <= 0.01 {
             return;
         }
-        let theme = active_theme();
         let (w, h) = (self.w, self.h);
-        self.fill(
-            0.0,
-            0.0,
-            w,
-            h,
-            color::with_alpha(theme.bg_solid, 0.97 * dissolve),
-        );
+        let step = |from: f32, length: f32| {
+            motion::ease_out_cubic(((elapsed - from) / length).clamp(0.0, 1.0))
+        };
+        self.fill(0.0, 0.0, w, h, color::with_alpha(color::hex(0x050912, 255), dissolve));
 
         let cx = w * 0.5;
-        let cy = (h * 0.37).clamp(110.0, h - 150.0);
-        let mark_size = (h * 0.19).clamp(64.0, 88.0);
-        self.draw_animated_horizon_mark(cx, cy, mark_size, elapsed, dissolve);
+        let cy = h * 0.36;
+        let size = (h * 0.34).clamp(96.0, 180.0);
+        let cyan = color::hex(0x5EE0FF, 255);
+        let violet = color::hex(0xC46BFF, 255);
 
-        let title_t =
-            motion::ease_out_cubic(((elapsed - 0.18).max(0.0) / 0.42).clamp(0.0, 1.0)) * dissolve;
-        if title_t > 0.02 {
-            let slide = (1.0 - title_t) * 8.0;
-            let title_y = cy + mark_size * 0.68 + slide;
-            self.text_centered(
-                Face::SemiBold,
-                24.0,
-                cx,
-                title_y,
-                color::with_alpha(theme.text_primary, title_t),
-                "CUBE X",
+        // Three rings that keep expanding from behind the logo.
+        for ring in 0..3 {
+            let t = ((elapsed - 0.45) * 0.55 - ring as f32 / 3.0).rem_euclid(1.0);
+            if elapsed < 0.45 + ring as f32 * 0.6 {
+                continue;
+            }
+            let r = size * (0.4 + t);
+            let tint = if ring == 1 { violet } else { cyan };
+            self.stroke_rounded(
+                cx - r,
+                cy - r,
+                r * 2.0,
+                r * 2.0,
+                r,
+                2.0,
+                color::with_alpha(tint, 0.35 * (1.0 - t) * dissolve),
             );
-            let sub_y = title_y + 32.0;
-            self.text_centered(
-                Face::Medium,
-                11.5,
-                cx,
-                sub_y,
-                color::with_alpha(theme.text_muted, title_t * 0.9),
-                "MINECRAFT RUST EDITION  •  BETTER PERFORMANCE",
-            );
+        }
 
-            // Real initialization progress indicator
-            let bar_w = (w * 0.34).clamp(180.0, 260.0);
-            let bar_h = 6.0;
-            let bar_x = cx - bar_w * 0.5;
-            let bar_y = sub_y + 28.0;
+        // Sparks flying out of the centre.
+        for i in 0..48 {
+            let seed = i as f32 * 2.399_963;
+            let t = ((elapsed - 0.55) * (0.35 + (i % 5) as f32 * 0.06) + i as f32 * 0.137)
+                .rem_euclid(1.0);
+            if elapsed < 0.55 {
+                break;
+            }
+            let distance = size * (0.35 + t * 1.6);
+            let dot = 2.0 + (i % 3) as f32 * 1.5;
+            let tint = if i % 2 == 0 { cyan } else { violet };
             self.rounded(
-                bar_x,
-                bar_y,
-                bar_w,
-                bar_h,
-                3.0,
-                color::with_alpha(theme.surface_bright, title_t),
+                cx + seed.cos() * distance - dot * 0.5,
+                cy + seed.sin() * distance * 0.7 - dot * 0.5,
+                dot,
+                dot,
+                dot * 0.5,
+                color::with_alpha(tint, (1.0 - t) * dissolve),
             );
-            let fill_w = (bar_w * real_prog.max(0.05)).clamp(bar_h, bar_w);
-            self.rounded(
-                bar_x,
-                bar_y,
-                fill_w,
-                bar_h,
-                3.0,
-                color::with_alpha(theme.accent, title_t),
-            );
+        }
 
-            let msg = if status_text.trim().is_empty() {
-                if real_prog >= 0.999 {
-                    "Ready • Tap anywhere to continue".to_owned()
-                } else {
-                    format!("Initializing workspace... {:.0}%", real_prog * 100.0)
-                }
+        // The logo drops in and bounces.
+        let p = (elapsed / 0.9).clamp(0.0, 1.0);
+        let drop = 1.0 - (-6.0 * p).exp() * (p * 11.0).cos();
+        let float = (elapsed * 2.2).sin() * 3.0 * step(1.0, 0.5);
+        let y = -size + (cy + size * 0.5) * drop + float;
+        self.draw_horizon_logo_art(cx - size * 0.5, y - size * 0.5, size, dissolve, p);
+
+        // A flash as it lands.
+        let flash = (1.0 - ((elapsed - 0.55) / 0.35).abs()).max(0.0);
+        if flash > 0.0 {
+            self.fill(0.0, 0.0, w, h, color::with_alpha(cyan, 0.16 * flash * dissolve));
+        }
+
+        // The title, one letter at a time.
+        let title_size = 34.0;
+        let letters = ["C", "U", "B", "E", " ", "X"];
+        let spacing = 8.0;
+        let width: f32 = letters
+            .iter()
+            .map(|c| self.measure(Face::SemiBold, title_size, c) + spacing)
+            .sum::<f32>()
+            - spacing;
+        let title_y = cy + size * 0.62;
+        let mut x = cx - width * 0.5;
+        for (i, letter) in letters.iter().enumerate() {
+            let t = step(0.9 + i as f32 * 0.11, 0.35);
+            let tint = if i < 4 { cyan } else { violet };
+            if t > 0.02 {
+                self.text(
+                    Face::SemiBold,
+                    title_size,
+                    x,
+                    title_y + (1.0 - t) * 18.0,
+                    color::with_alpha(tint, t * dissolve),
+                    letter,
+                );
+            }
+            x += self.measure(Face::SemiBold, title_size, letter) + spacing;
+        }
+
+        let white = color::hex(0xF4F2FF, 255);
+        for (from, dy, text) in [
+            (1.7, 52.0, "Minecraft Rust Edition"),
+            (2.2, 74.0, "Better Performance"),
+        ] {
+            let t = step(from, 0.45);
+            if t > 0.02 {
+                self.text_centered(
+                    Face::Medium,
+                    14.0,
+                    cx + (1.0 - t) * 40.0,
+                    title_y + dy,
+                    color::with_alpha(white, t * dissolve),
+                    text,
+                );
+            }
+        }
+
+        // Loading bar with a moving shine.
+        let filled = progress.min(elapsed / (INTRO_SECONDS - 0.8)).clamp(0.02, 1.0);
+        let bar_w = (w * 0.34).clamp(180.0, 280.0);
+        let bar_x = cx - bar_w * 0.5;
+        let bar_y = (title_y + 108.0).min(h - 36.0);
+        self.rounded(bar_x, bar_y, bar_w, 5.0, 2.5, color::with_alpha(white, 0.12 * dissolve));
+        let fill_w = (bar_w * filled).max(5.0);
+        self.rounded(bar_x, bar_y, fill_w, 5.0, 2.5, color::with_alpha(cyan, dissolve));
+        let shine = (elapsed * 0.9).fract() * fill_w;
+        self.rounded(
+            bar_x + shine,
+            bar_y,
+            (fill_w - shine).min(26.0),
+            5.0,
+            2.5,
+            color::with_alpha(white, 0.65 * dissolve),
+        );
+        let message = if progress >= 0.999 {
+            "Tap anywhere to skip"
+        } else {
+            status_text
+        };
+        self.text_centered(
+            Face::Regular,
+            11.0,
+            cx,
+            bar_y + 12.0,
+            color::with_alpha(white, 0.55 * dissolve),
+            message,
+        );
+    }
+
+    /// Slow drifting motes over the video: leaves by day, fireflies at night.
+    fn draw_motes(&mut self, x: f32, y: f32, w: f32, h: f32, tint: [f32; 3]) {
+        if motion::reduced_motion() {
+            return;
+        }
+        let t = motion::ambient_time();
+        let night = tint[0] < 0.5;
+        for i in 0..28 {
+            let n = i as f32;
+            let speed = 0.025 + (i % 7) as f32 * 0.006;
+            let fall = (n * 0.618_034 + t * speed).fract();
+            let across = (n * 0.381_966 + t * speed * 0.35).fract();
+            let sway = (t * 0.9 + n).sin() * 14.0;
+            let dot = 2.0 + (i % 4) as f32;
+            let (rgb, alpha) = if night {
+                (0xD8FF7A, 0.25 + 0.55 * (t * 2.0 + n * 1.7).sin().abs())
             } else {
-                format!("{status_text} ({:.0}%)", real_prog * 100.0)
+                ([0xFFB347, 0xFF7A45, 0xFFE08A][i % 3], 0.7)
             };
-            let fitted_msg = self.fit_text(Face::Regular, 11.0, &msg, (w - 48.0).max(120.0));
-            self.text_centered(
-                Face::Regular,
-                11.0,
-                cx,
-                bar_y + 12.0,
-                color::with_alpha(theme.text_muted, title_t * 0.88),
-                &fitted_msg,
+            self.rounded(
+                x + across * w + sway,
+                y + fall * h,
+                dot,
+                dot,
+                if night { dot * 0.5 } else { 1.0 },
+                color::with_alpha(color::hex(rgb, 255), alpha),
             );
         }
     }
