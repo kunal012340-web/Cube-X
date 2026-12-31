@@ -278,6 +278,7 @@ impl Launcher {
     /// Releases launcher-only decoded image caches, catalog listings, and transient
     /// UI allocations before handing the native window to the game engine.
     fn release_launcher_memory(&mut self) {
+        crate::video_backdrop::stop();
         horizon_client::ui_theme::release_launcher_caches();
         self.catalog.icons.clear();
         self.catalog.icons.shrink_to_fit();
@@ -1063,7 +1064,10 @@ impl ApplicationHandler for Launcher {
                 || self.anim.is_active()
                 || ({
                     let theme = horizon_client::ui_theme::active_theme();
-                    (theme.is_horizon || theme.is_nightly || theme.is_custom)
+                    (theme.is_horizon
+                        || theme.is_nightly
+                        || theme.is_custom
+                        || theme.video_tint.is_some())
                         && !horizon_client::ui_theme::motion::reduced_motion()
                         && !horizon_client::ui_theme::motion::launcher_animations_disabled()
                 })

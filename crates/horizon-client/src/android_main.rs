@@ -64,6 +64,8 @@ mod secure_store;
 mod shader_catalog;
 #[path = "android/updater.rs"]
 mod updater;
+#[path = "android/video_backdrop.rs"]
+mod video_backdrop;
 #[rustfmt::skip]
 #[allow(dead_code)]
 #[path = "../../../launcher/src/skins.rs"]

@@ -287,6 +287,7 @@ mod stars;
 mod sunrise_fan;
 mod timing;
 pub mod translucency;
+pub mod video;
 pub(crate) mod upload;
 mod view;
 mod wgsl_prefix;
@@ -799,6 +800,7 @@ pub struct Renderer {
     /// The glowing entities' outline (`LevelRenderer.entityOutlineTarget`).
     entity_outline: entity_outline::EntityOutline,
     panorama: panorama::Panorama,
+    video: video::Layer,
     /// `RenderPipelines.WORLD_BORDER` and its buffers.
     border_pipeline: wgpu::RenderPipeline,
     border_bindings: wgpu::BindGroupLayout,
@@ -4206,6 +4208,7 @@ impl Renderer {
             stars,
             entity_outline,
             panorama,
+            video: Default::default(),
             border_pipeline,
             border_bindings,
             border_group,
@@ -6704,6 +6707,12 @@ impl Renderer {
             frame.camera,
         ) * view_proj;
         if frame.title {
+            self.video.prepare(
+                &self.device,
+                &self.queue,
+                self.config.format.remove_srgb_suffix(),
+                (self.config.width, self.config.height),
+            );
             self.panorama.prepare(
                 &self.queue,
                 self.config.width,
@@ -8335,7 +8344,9 @@ impl Renderer {
                     }
                 }
                 if frame.title {
-                    self.panorama.draw(&mut pass);
+                    if !self.video.draw(&mut pass) {
+                        self.panorama.draw(&mut pass);
+                    }
                     pass.set_bind_group(0, &self.group, &[]);
                 } else if celestial_vertices > 0 || frame.end_sky {
                     pass.set_pipeline(&self.celestial_pipeline);

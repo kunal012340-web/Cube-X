@@ -109,8 +109,9 @@ pub fn set_android_dpi(dpi: f32) {
 }
 
 pub fn set_ui_scale_percent(percent: u32) {
+    // Automatic is a little smaller than the phone's density asks for.
     let clamped = if percent == 0 {
-        100
+        88
     } else {
         percent.clamp(75, 165)
     };
@@ -979,7 +980,7 @@ impl Cache {
         }
         // Fit project icons (<= 48x48) and wide gallery screenshots (<= 96x54) into the dedicated
         // bottom image band (`y: 320..512`) so they never overflow the atlas shelf.
-        let (max_w, max_h) = if w > h * 4 / 3 { (96u32, 54u32) } else { (48u32, 48u32) };
+        let (max_w, max_h) = if key == "cubex-logo" { (128u32, 128u32) } else if w > h * 4 / 3 { (96u32, 54u32) } else { (48u32, 48u32) };
         let (tw, th, mut masked) = if w > max_w || h > max_h {
             let scale = (max_w as f32 / w as f32).min(max_h as f32 / h as f32);
             let nw = ((w as f32 * scale).round() as u32).clamp(1, max_w);
@@ -1432,24 +1433,20 @@ impl<'a> Ui<'a> {
         if a <= 0.01 || size <= 1.0 {
             return;
         }
-        // CubeX mark: a blue tile with an X, uncovered from the bottom up.
-        let h = size * reveal.clamp(0.0, 1.0);
-        if h <= 0.5 {
-            return;
-        }
-        let top = y + size - h;
-        self.rounded(x, top, size, h, size * 0.22, color::with_alpha(color::hex(0x145A86, 255), a));
-        if reveal >= 0.99 {
-            let text = size * 0.62;
-            let w = self.measure(Face::SemiBold, text, "X");
-            self.text(
-                Face::SemiBold,
-                text,
-                x + (size - w) / 2.0,
-                y + (size - text * 1.45) / 2.0,
-                color::with_alpha(color::hex(0xFFFFFF, 255), a),
-                "X",
-            );
+        static LOGO: std::sync::OnceLock<Option<(u32, u32, Vec<u8>)>> = std::sync::OnceLock::new();
+        let logo = LOGO.get_or_init(|| {
+            let bytes: &[u8] = include_bytes!("android/cubex_logo.png");
+            let mut reader = png::Decoder::new(std::io::Cursor::new(bytes)).read_info().ok()?;
+            let mut pixels = vec![0; reader.output_buffer_size()?];
+            let info = reader.next_frame(&mut pixels).ok()?;
+            pixels.truncate(info.buffer_size());
+            Some((info.width, info.height, pixels))
+        });
+        if let Some((w, h, pixels)) = logo {
+            // Grows into place as `reveal` runs from 0 to 1.
+            let s = size * (0.6 + 0.4 * reveal.clamp(0.0, 1.0));
+            let inset = (size - s) * 0.5;
+            self.image("cubex-logo", *w, *h, pixels, x + inset, y + inset, s, s);
         }
     }
 
@@ -2891,6 +2888,11 @@ impl<'a> Ui<'a> {
     /// Paints the active Jetpack Compose Material You (Material 3 Expressive 2026) theme background
     /// with a smooth 60fps animating dynamic tonal mesh & ambient glow orbs over `[x, y, w, h]` dp.
     pub fn draw_theme_background(&mut self, x: f32, y: f32, w: f32, h: f32, theme: &ResolvedTheme) {
+        // The video is drawn by the renderer underneath: only dim it so text stays readable.
+        if theme.video_tint.is_some() {
+            self.fill(x, y, w, h, color::hex(0x050B14, 70));
+            return;
+        }
         // The picture backgrounds replace the Material You tonal mesh entirely.
         if theme.is_horizon {
             self.draw_horizon_sunset(x, y, w, h);
@@ -3478,8 +3480,8 @@ impl<'a> Ui<'a> {
     /// procedural Horizon `H` logo with real initialization progress and smooth cross-dissolve.
     pub fn draw_horizon_intro(&mut self, elapsed: f32, loading_progress: f32, status_text: &str) {
         let real_prog = loading_progress.clamp(0.0, 1.0);
-        let dissolve = if real_prog >= 0.999 && elapsed > 1.15 {
-            1.0 - motion::ease_out_cubic(((elapsed - 1.15) / 0.40).clamp(0.0, 1.0))
+        let dissolve = if real_prog >= 0.999 && elapsed > 2.6 {
+            1.0 - motion::ease_out_cubic(((elapsed - 2.6) / 0.40).clamp(0.0, 1.0))
         } else {
             1.0
         };
@@ -3512,7 +3514,7 @@ impl<'a> Ui<'a> {
                 cx,
                 title_y,
                 color::with_alpha(theme.text_primary, title_t),
-                "HORIZON",
+                "CUBE X",
             );
             let sub_y = title_y + 32.0;
             self.text_centered(
@@ -3521,7 +3523,7 @@ impl<'a> Ui<'a> {
                 cx,
                 sub_y,
                 color::with_alpha(theme.text_muted, title_t * 0.9),
-                "RUST EDITION  •  ANDROID LAUNCHER",
+                "MINECRAFT RUST EDITION  •  BETTER PERFORMANCE",
             );
 
             // Real initialization progress indicator
@@ -3838,6 +3840,10 @@ pub enum BackgroundMode {
     Nightly,
     /// A GIF chosen by the user, drawn as a low-resolution pixel-art animation.
     Custom,
+    /// The bundled Minecraft video, and two colour grades of it.
+    Video,
+    VideoSunset,
+    VideoNight,
 }
 
 impl BackgroundMode {
@@ -3848,6 +3854,9 @@ impl BackgroundMode {
             Self::Horizon => "Horizon Sunset",
             Self::Nightly => "Nightly Sky",
             Self::Custom => "Custom GIF",
+            Self::Video => "Video Day",
+            Self::VideoSunset => "Video Sunset",
+            Self::VideoNight => "Video Night",
         }
     }
 }
@@ -3934,6 +3943,8 @@ pub struct LauncherThemeConfig {
     pub gradient_end_hex: String,
     pub gradient_mid_pos: f32,
     pub use_three_stops: bool,
+    /// The video backdrop has been made the default once; later choices are kept.
+    pub video_default_applied: bool,
 }
 
 impl Default for LauncherThemeConfig {
@@ -3941,7 +3952,7 @@ impl Default for LauncherThemeConfig {
         Self {
             preset: ThemePreset::EmeraldForest,
             appearance: ThemeAppearance::Dark,
-            background_mode: BackgroundMode::Gradient,
+            background_mode: BackgroundMode::Video,
             custom_bg_hex: "#07131F".into(),
             custom_surface_hex: "#0F2233".into(),
             custom_accent_hex: "#5EE0FF".into(),
@@ -3951,6 +3962,7 @@ impl Default for LauncherThemeConfig {
             gradient_end_hex: "#050D17".into(),
             gradient_mid_pos: 0.50,
             use_three_stops: true,
+            video_default_applied: false,
         }
     }
 }
@@ -4024,6 +4036,8 @@ pub struct ResolvedTheme {
     pub is_nightly: bool,
     /// The user's own "Custom" GIF background is active.
     pub is_custom: bool,
+    /// Colour the bundled video is multiplied by, when it is the background.
+    pub video_tint: Option<[f32; 3]>,
     pub is_gradient: bool,
     pub gradient_direction: GradientDirection,
     pub use_three_stops: bool,
@@ -4064,7 +4078,10 @@ impl LauncherThemeConfig {
             && self.custom_accent_hex.eq_ignore_ascii_case("#34D399")
         {
             self.apply_preset(ThemePreset::EmeraldForest);
-            self.background_mode = BackgroundMode::Gradient;
+        }
+        if !self.video_default_applied {
+            self.video_default_applied = true;
+            self.background_mode = BackgroundMode::Video;
         }
         if !self.gradient_mid_pos.is_finite() {
             self.gradient_mid_pos = 0.50;
@@ -4237,6 +4254,12 @@ impl LauncherThemeConfig {
             is_horizon: self.background_mode == BackgroundMode::Horizon,
             is_nightly: self.background_mode == BackgroundMode::Nightly,
             is_custom: self.background_mode == BackgroundMode::Custom,
+            video_tint: match self.background_mode {
+                BackgroundMode::Video => Some([1.0, 1.0, 1.0]),
+                BackgroundMode::VideoSunset => Some([1.0, 0.76, 0.62]),
+                BackgroundMode::VideoNight => Some([0.30, 0.42, 0.72]),
+                _ => None,
+            },
             is_gradient: self.background_mode == BackgroundMode::Gradient,
             gradient_direction: self.gradient_direction,
             use_three_stops: self.use_three_stops,
@@ -4296,6 +4319,7 @@ pub fn custom_background_loaded() -> bool {
 /// Releases launcher-only cached background frames before entering gameplay to
 /// minimize RAM footprint on low-memory Android devices (e.g. 4 GB Helio G85).
 pub fn release_launcher_caches() {
+    crate::gfx::video::set(None);
     set_custom_background(None);
 }
 

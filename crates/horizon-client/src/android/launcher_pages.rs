@@ -1252,6 +1252,7 @@ impl Launcher {
             return Ok(());
         }
         custom_background_poll(&self.home);
+        crate::video_backdrop::update(horizon_client::ui_theme::active_theme().video_tint);
         self.targets.clear();
         SLIDER_TRACK_TARGETS.with(|t| t.borrow_mut().clear());
         self.list_targets.clear();
@@ -2761,7 +2762,7 @@ impl Launcher {
                 0.55
             };
             let loading_progress = (0.45f32 + session_prog).clamp(0.0, 1.0);
-            if loading_progress >= 0.999 && self.anim.intro_elapsed >= 1.55 {
+            if loading_progress >= 0.999 && self.anim.intro_elapsed >= 3.05 {
                 self.anim.intro_done = true;
             } else {
                 let intro_status = if self.session_worker.is_some() {
@@ -5531,18 +5532,18 @@ impl Launcher {
                 let theme_cfg = self.catalog.config.theme.clone();
                 let resolved = theme_cfg.resolve();
                 let total_h = if theme_cfg.background_mode == BackgroundMode::Gradient {
-                    740.0
+                    784.0
                 } else {
-                    630.0
+                    674.0
                 };
                 let extra_ime = if ime_top_dp.is_some() { 200.0 } else { 0.0 };
                 let max_scroll = (total_h + extra_ime - (list_bottom - list_top)).max(0.0);
                 if let Some(ime_y) = ime_top_dp {
                     let target_row_y = match self.catalog.editing {
-                        Some("theme_accent") => Some(list_top + 370.0),
-                        Some("theme_bg" | "theme_surface") => Some(list_top + 454.0),
+                        Some("theme_accent") => Some(list_top + 414.0),
+                        Some("theme_bg" | "theme_surface") => Some(list_top + 498.0),
                         Some("theme_grad_start" | "theme_grad_mid" | "theme_grad_end") => {
-                            Some(list_top + 582.0)
+                            Some(list_top + 626.0)
                         }
                         _ => None,
                     };
@@ -5683,8 +5684,23 @@ impl Launcher {
                 }
                 cy += 50.0;
                 if cy + 44.0 >= list_top && cy <= list_bottom {
-                    let fifth = (content_w - 24.0) / 5.0;
+                    let fourth = (content_w - 18.0) / 4.0;
                     for (i, (lbl, bmode, active)) in [
+                        (
+                            "Video Day",
+                            BackgroundMode::Video,
+                            theme_cfg.background_mode == BackgroundMode::Video,
+                        ),
+                        (
+                            "Video Sunset",
+                            BackgroundMode::VideoSunset,
+                            theme_cfg.background_mode == BackgroundMode::VideoSunset,
+                        ),
+                        (
+                            "Video Night",
+                            BackgroundMode::VideoNight,
+                            theme_cfg.background_mode == BackgroundMode::VideoNight,
+                        ),
                         (
                             "Solid BG",
                             BackgroundMode::Solid,
@@ -5714,7 +5730,12 @@ impl Launcher {
                     .into_iter()
                     .enumerate()
                     {
-                        let r = [content_x + i as f32 * (fifth + 6.0), cy, fifth, 38.0];
+                        let r = [
+                            content_x + (i % 4) as f32 * (fourth + 6.0),
+                            cy + (i / 4) as f32 * 44.0,
+                            fourth,
+                            38.0,
+                        ];
                         button(
                             ui,
                             &mut self.targets,
@@ -5727,7 +5748,7 @@ impl Launcher {
                             .push((r, Action::SetThemeBackgroundMode(bmode)));
                     }
                 }
-                cy += 50.0;
+                cy += 94.0;
 
                 // 3. Preset Themes Grid (8 Presets: 2 rows x 4 columns on wide, or 4 rows x 2 columns on compact)
                 ui.text(
