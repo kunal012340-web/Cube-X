@@ -1,4 +1,5 @@
 use super::*;
+use horizon_client::launcher_logic::Pager;
 use crate::catalog::SettingsCategory;
 use horizon_client::{
     gfx::Renderer,
@@ -305,6 +306,8 @@ pub(super) enum Action {
     RecordPerformance,
     ExportPerformance,
     ExportDiagnostics,
+    BackupProfile,
+    RestoreProfile,
     Account,
     AddAccount,
     SignIn,
@@ -1493,7 +1496,7 @@ impl Launcher {
             .catalog
             .downloading
             .as_ref()
-            .filter(|_| self.catalog.busy())
+            .filter(|_| self.catalog.busy() && !page.is_catalog())
         {
             let frac = self.catalog.progress_fraction().clamp(0.0, 1.0);
             self.anim.progress_smooth += (frac - self.anim.progress_smooth) * 0.25;
@@ -1952,8 +1955,10 @@ impl Launcher {
                         ),
                         right_w - 28.0,
                     );
-                    ui.text(Face::Medium, 11.2, rx + 14.0, bento_y + 45.0, my3_text(), &stat1);
-                    if bento_h >= 118.0 {
+                    if bento_h >= 112.0 {
+                        ui.text(Face::Medium, 11.2, rx + 14.0, bento_y + 45.0, my3_text(), &stat1);
+                    }
+                    if bento_h >= 130.0 {
                         ui.text(
                             Face::Medium,
                             11.2,
@@ -2071,6 +2076,42 @@ impl Launcher {
                 _ => horizon_client::content_files::Kind::Packs,
             };
             let sub_y = 140.0 + slide_y;
+            if self.catalog.downloading.is_some() && self.catalog.busy() {
+                let done = f64::from(self.catalog.progress_fraction().clamp(0.0, 1.0));
+                let total = f64::from(self.catalog.downloading_size_mib.max(1.0));
+                let waiting = match self.catalog.queued() {
+                    0 => String::new(),
+                    n => format!(" • {n} queued"),
+                };
+                let line = format!(
+                    "{} {:.0}% • {} • {}{waiting}",
+                    self.catalog.downloading_title,
+                    done * 100.0,
+                    self.catalog.transfer.speed_label(),
+                    self.catalog.transfer.eta_label(total * done, total),
+                );
+                let text_w = (content_w - 188.0).max(60.0);
+                let line = ui.fit_text(Face::Medium, 12.5, &line, text_w);
+                ui.text(Face::Medium, 12.5, content_x, sub_y + 8.0, my3_text(), &line);
+                ui.rounded(content_x, sub_y + 31.0, text_w, 4.0, 2.0, my3_border());
+                ui.rounded(content_x, sub_y + 31.0, text_w * done as f32, 4.0, 2.0, my3_accent());
+                button(
+                    &mut ui,
+                    &mut self.targets,
+                    [content_x + content_w - 180.0, sub_y, 86.0, 36.0],
+                    if self.catalog.is_paused() { "Resume" } else { "Pause" },
+                    Action::PauseCatalogDownload,
+                    false,
+                );
+                button(
+                    &mut ui,
+                    &mut self.targets,
+                    [content_x + content_w - 88.0, sub_y, 88.0, 36.0],
+                    "Cancel",
+                    Action::CancelCatalogDownload,
+                    false,
+                );
+            } else {
             button(
                 &mut ui,
                 &mut self.targets,
@@ -2103,6 +2144,8 @@ impl Launcher {
                     my3_muted(),
                     &fitted_status,
                 );
+            }
+
             }
 
             let bundled: Vec<_> = if page == Page::Mods {
@@ -2286,7 +2329,7 @@ impl Launcher {
                 let card_rect = [content_x, y, content_w - 122.0, 74.0];
                 let btn_rect = [content_x + content_w - 114.0, y + 16.0, 102.0, 42.0];
                 self.list_targets.push((card_rect, Action::OpenProject(i)));
-                if download.is_none() {
+                if download.as_deref().is_none_or(|state| state == "Queued") {
                     self.list_targets.push((btn_rect, Action::Install(i)));
                 }
                 if y + 74.0 < top || y > bottom {
@@ -2377,7 +2420,16 @@ impl Launcher {
                     self.targets.push((c, Action::OpenProject(i)));
                 }
 
-                if let Some(state) = download {
+                if download.as_deref() == Some("Queued") {
+                    button(
+                        &mut ui,
+                        &mut self.targets,
+                        btn_rect,
+                        "Queued ×",
+                        Action::Install(i),
+                        false,
+                    );
+                } else if let Some(state) = download {
                     ui.rounded(
                         btn_rect[0],
                         btn_rect[1],
@@ -2418,41 +2470,29 @@ impl Launcher {
 
             ui.set_clip(None);
             let pager_y = h - 46.0;
-            let has_prev = self.catalog.offset >= crate::catalog::CATALOG_PAGE_SIZE;
-            let has_next = if is_horizon_paged {
-                self.catalog.offset + crate::catalog::CATALOG_PAGE_SIZE < total_horizon_items
-            } else {
-                self.catalog.results.len() >= crate::catalog::CATALOG_PAGE_SIZE
-            };
-            button(
-                &mut ui,
-                &mut self.targets,
-                [content_x, pager_y, 106.0, 38.0],
-                "Previous",
-                Action::Previous,
-                has_prev,
-            );
-            button(
-                &mut ui,
-                &mut self.targets,
-                [content_x + 114.0, pager_y, 106.0, 38.0],
-                "Next",
-                Action::Next,
-                has_next,
-            );
-            let page_num = (self.catalog.offset / crate::catalog::CATALOG_PAGE_SIZE) + 1;
-            let page_info = if is_horizon_paged {
-                let shown_first = if total_horizon_items == 0 {
-                    0
+            let pager = Pager {
+                offset: self.catalog.offset,
+                page_size: crate::catalog::CATALOG_PAGE_SIZE,
+                shown: row_count,
+                total: if is_horizon_paged {
+                    Some(total_horizon_items)
                 } else {
-                    page_start + 1
-                };
-                format!(
-                    "Page {page_num} of {total_pages}  •  Showing {shown_first}–{page_end} of {total_horizon_items}"
-                )
-            } else {
-                format!("Page {page_num}  •  {} per page", crate::catalog::CATALOG_PAGE_SIZE)
+                    self.catalog.total_hits
+                },
             };
+            for (x, label, action, enabled) in [
+                (content_x, "Previous", Action::Previous, pager.has_previous()),
+                (content_x + 114.0, "Next", Action::Next, pager.has_next()),
+            ] {
+                let rect = [x, pager_y, 106.0, 38.0];
+                if enabled {
+                    button(&mut ui, &mut self.targets, rect, label, action, true);
+                } else {
+                    ui.stroke_rounded(x, pager_y, 106.0, 38.0, 8.0, 1.0, my3_border());
+                    ui.centered_fit(Face::Medium, 13.5, rect, my3_muted(), label);
+                }
+            }
+            let page_info = pager.label();
             let fitted_page_info = ui.fit_text(
                 Face::Medium,
                 12.5,
@@ -2479,7 +2519,7 @@ impl Launcher {
 
         // Bottom status strip when not in a full-screen progress dialog.
         let in_progress_dialog = (page == Page::Play && self.worker.is_some())
-            || (self.catalog.downloading.is_some() && self.catalog.busy());
+            || (self.catalog.downloading.is_some() && self.catalog.busy() && !page.is_catalog());
         if !in_progress_dialog {
             let show_corner_links = page == Page::Settings
                 && self.catalog.settings_category == SettingsCategory::Overview;
@@ -2490,14 +2530,39 @@ impl Launcher {
                 } else {
                     content_w.max(160.0)
                 };
-                ui.m3_snackbar_toast(
-                    content_x,
-                    h - 38.0,
-                    max_snack_w,
-                    status,
-                    self.error.is_some(),
-                    self.anim.toast_anim,
-                );
+                let text_w = (max_snack_w - 24.0).max(60.0);
+                if ui.measure(Face::SemiBold, 12.0, status) <= text_w - 24.0 {
+                    ui.m3_snackbar_toast(
+                        content_x,
+                        h - 38.0,
+                        max_snack_w,
+                        status,
+                        self.error.is_some(),
+                        self.anim.toast_anim,
+                    );
+                } else {
+                    let mut lines = wrap_text_lines(&ui, Face::SemiBold, 12.0, status, text_w);
+                    let more = lines.len() > 3;
+                    lines.truncate(3);
+                    if more && let Some(last) = lines.last_mut() {
+                        last.push('…');
+                    }
+                    let box_h = lines.len() as f32 * 17.0 + 12.0;
+                    let top = h - 2.0 - box_h;
+                    let rect = [content_x, top, max_snack_w, box_h];
+                    ui.rounded(content_x, top, max_snack_w, box_h, 6.0, my3_surface_high());
+                    let edge = if self.error.is_some() { my3_cancel_bg() } else { my3_accent() };
+                    ui.stroke_rounded(content_x, top, max_snack_w, box_h, 6.0, 2.0, edge);
+                    for (i, line) in lines.iter().enumerate() {
+                        let line = ui.fit_text(Face::SemiBold, 12.0, line, text_w);
+                        let y = top + 6.0 + i as f32 * 17.0;
+                        ui.text(Face::SemiBold, 12.0, content_x + 12.0, y, my3_text(), &line);
+                    }
+                    // The whole message and its causes are in the diagnostics dialog.
+                    if self.error.is_some() {
+                        self.targets.push((rect, Action::Logs));
+                    }
+                }
             }
             if show_corner_links {
                 button(
@@ -4951,6 +5016,18 @@ impl Launcher {
             &fit_err,
         );
 
+        let mut log = std::fs::read_to_string(self.home.join("android-error.txt")).unwrap_or_default();
+        log.push_str(
+            &std::fs::read_to_string(self.home.join("performance/last-rust-panic.txt"))
+                .unwrap_or_default(),
+        );
+        if log_h >= 78.0
+            && let Some(hint) = horizon_client::launcher_logic::crash_hints(&log).first()
+        {
+            let hint = ui.fit_text(Face::Medium, 11.5, &format!("Likely cause: {hint}"), gw - 24.0);
+            ui.text(Face::Medium, 11.5, gx + 12.0, log_y + 60.0, my3_accent(), &hint);
+        }
+
         // Bottom Action Buttons (>=44dp): Close | Open Reports | Export ZIP
         let btn_y = my + mh - 56.0;
         let bw3 = (gw - 16.0) / 3.0;
@@ -6699,7 +6776,7 @@ impl Launcher {
             }
             SettingsCategory::Diagnostics => {
                 let c = &self.catalog.config;
-                let count = 7;
+                let count = 9;
                 let max_scroll = (count as f32 * step_y - (list_bottom - list_top)).max(0.0);
                 self.catalog.scroll = self.catalog.scroll.clamp(0.0, max_scroll);
                 self.list_view = Some([list_top, list_bottom, max_scroll]);
@@ -6711,7 +6788,7 @@ impl Launcher {
                     "Runtime Healthy"
                 };
 
-                let rows: [(&str, &str, SettingControl<'_>); 7] = [
+                let rows: [(&str, &str, SettingControl<'_>); 9] = [
                     (
                         "RUNTIME HEALTH & CRASH DIAGNOSTICS",
                         "Live engine summary, shader/Vulkan health check, crash logs & ZIP bundle export",
@@ -6746,6 +6823,16 @@ impl Launcher {
                         "World backup & file manager",
                         "Open worlds folder in system Files to back up or copy saves",
                         SettingControl::Button("World Files", Action::WorldFiles, false),
+                    ),
+                    (
+                        "Back up this profile (.zip)",
+                        "Worlds, config, mods and shaders, saved to the Reports folder",
+                        SettingControl::Button("Back up", Action::BackupProfile, false),
+                    ),
+                    (
+                        "Restore the newest backup",
+                        "Replaced folders are kept beside the restored ones",
+                        SettingControl::Button("Restore", Action::RestoreProfile, false),
                     ),
                 ];
 
@@ -7957,7 +8044,14 @@ impl Launcher {
                         self.catalog.offset += crate::catalog::CATALOG_PAGE_SIZE;
                         self.catalog.scroll = 0.0;
                     }
-                } else if self.catalog.results.len() >= crate::catalog::CATALOG_PAGE_SIZE {
+                } else if (Pager {
+                    offset: self.catalog.offset,
+                    page_size: crate::catalog::CATALOG_PAGE_SIZE,
+                    shown: self.catalog.results.len(),
+                    total: self.catalog.total_hits,
+                })
+                .has_next()
+                {
                     self.catalog.offset += crate::catalog::CATALOG_PAGE_SIZE;
                     self.catalog.scroll = 0.0;
                     self.catalog.search(&self.home);
@@ -8083,15 +8177,37 @@ impl Launcher {
                     "Preparing local diagnostic ZIP. No upload; review before sharing.".into();
                 std::thread::spawn(move || {
                     let result = crate::diagnostics::export(&home).map(|p| {
-                        p.file_name()
-                            .unwrap_or_default()
-                            .to_string_lossy()
-                            .into_owned()
+                        format!(
+                            "Saved {} in Reports. Review the ZIP before sharing; nothing was uploaded.",
+                            p.file_name().unwrap_or_default().to_string_lossy()
+                        )
                     });
                     let _ = sender.send(result);
                 });
             }
             Some(Action::ExportDiagnostics) => {}
+            Some(action @ (Action::BackupProfile | Action::RestoreProfile))
+                if self.diagnostic_export.is_none() && !self.catalog.busy() =>
+            {
+                let profile = self.catalog.config.profile;
+                let root = self.catalog.config.game_home(&self.home);
+                let reports = self.home.join("performance");
+                let restore = action == Action::RestoreProfile;
+                let (sender, receiver) = mpsc::channel();
+                self.diagnostic_export = Some(receiver);
+                self.catalog.status = if restore {
+                    "Restoring the newest backup..."
+                } else {
+                    "Backing up this profile..."
+                }
+                .into();
+                std::thread::spawn(move || {
+                    let _ = sender.send(crate::diagnostics::profile_backup(
+                        &reports, &root, profile, restore,
+                    ));
+                });
+            }
+            Some(Action::BackupProfile | Action::RestoreProfile) => {}
             Some(Action::RecordPerformance) => {
                 self.catalog.config.record_performance = !self.catalog.config.record_performance;
                 if !self.catalog.config.record_performance {

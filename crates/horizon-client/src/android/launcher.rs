@@ -900,14 +900,15 @@ impl ApplicationHandler for Launcher {
             .and_then(|r| r.try_recv().ok())
         {
             self.diagnostic_export = None;
+            self.catalog.refresh(&self.home);
             self.catalog.status = match result {
-                Ok(name) => {
-                    let _ = crate::platform::open_documents("reports");
-                    format!(
-                        "Saved {name} in Reports. Review the ZIP before sharing; nothing was uploaded."
-                    )
+                Ok(message) => {
+                    if message.contains("in Reports") {
+                        let _ = crate::platform::open_documents("reports");
+                    }
+                    message
                 }
-                Err(error) => format!("Diagnostic export failed: {error}"),
+                Err(error) => format!("Failed: {error}"),
             };
         }
         crate::platform::poll_gamepad_connections();

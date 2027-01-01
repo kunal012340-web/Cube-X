@@ -1,6 +1,7 @@
 //! Horizon native client: resources, world streaming, rendering and the
 //! bindings between the validated simulation pieces and the game loop.
 #![cfg_attr(not(target_os = "android"), forbid(unsafe_code))]
+pub mod launcher_logic;
 pub mod advancements;
 pub mod ambience;
 pub mod android_resources;

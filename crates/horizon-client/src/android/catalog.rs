@@ -1,4 +1,5 @@
 //! Mobile launcher state. Browser operations reuse the desktop backend unchanged.
+use horizon_client::launcher_logic::DownloadQueue;
 use crate::browser::{self, Kind, Project, Query, Source, installed::Installed};
 use serde::{Deserialize, Serialize};
 use std::io::Read;
@@ -429,6 +430,8 @@ impl Page {
         matches!(self, Self::Packs | Self::Mods | Self::Shaders)
     }
 }
+type SearchPage = (Vec<Project>, Option<usize>);
+
 enum Reply {
     Done(String, horizon_client::content_files::Kind),
     PortDone(
@@ -695,6 +698,10 @@ pub struct Catalog {
     paused: Arc<AtomicBool>,
     cancelled: Arc<AtomicBool>,
     failed: Option<(browser::SourceId, String)>,
+    /// Installs waiting for the running one, with the profile folder chosen at tap time.
+    queue: DownloadQueue<(browser::SourceId, String), (Project, PathBuf)>,
+    /// Match count reported by the current paged search.
+    pub total_hits: Option<usize>,
     pub page: Page,
     pub query: String,
     pub results: Vec<Project>,
@@ -719,9 +726,9 @@ pub struct Catalog {
     pub compiler_logs: Vec<String>,
     pub last_port_result: Option<horizon_port_pack::android_port::AndroidPortResult>,
     worker: Option<mpsc::Receiver<Result<Reply, String>>>,
-    search_worker: Option<mpsc::Receiver<Result<Vec<Project>, String>>>,
+    search_worker: Option<mpsc::Receiver<Result<SearchPage, String>>>,
     icon_worker: Option<mpsc::Receiver<IconData>>,
-    searches: crate::search_queue::Queue<(Page, browser::SourceId, String, usize), Vec<Project>>,
+    searches: crate::search_queue::Queue<(Page, browser::SourceId, String, usize), SearchPage>,
 }
 #[derive(Clone)]
 pub struct LocalItem {
@@ -762,6 +769,8 @@ impl Catalog {
             paused: Arc::new(AtomicBool::new(false)),
             cancelled: Arc::new(AtomicBool::new(false)),
             failed: None,
+            queue: Default::default(),
+            total_hits: None,
             page: Page::Play,
             query: String::new(),
             results: vec![],
@@ -1405,6 +1414,9 @@ impl Catalog {
                 *self.progress.lock().unwrap_or_else(|e| e.into_inner()) * 100.0
             ));
         }
+        if self.queue.contains(&(project.source, project.id.clone())) {
+            return Some("Queued".into());
+        }
         if self
             .downloaded
             .iter()
@@ -1556,6 +1568,11 @@ impl Catalog {
             }
             self.refresh(home);
         }
+        if !self.busy()
+            && let Some((project, game)) = self.queue.pop()
+        {
+            self.start_install(project, game);
+        }
         let result = self
             .search_worker
             .as_ref()
@@ -1567,7 +1584,7 @@ impl Catalog {
         if let Some(result) = result {
             self.search_worker = None;
             let visible = self.searches.finish(result.as_ref().ok().cloned());
-            if visible && self.page.is_catalog() && !self.busy() {
+            if visible && self.page.is_catalog() && (!self.busy() || self.downloading.is_some()) {
                 match result {
                     Ok(items) => {
                         self.show_results(items);
@@ -1960,11 +1977,13 @@ impl Catalog {
             self.fetch_icons(home);
         } else {
             self.results.clear();
+            self.total_hits = None;
             self.status = "Searching... You can switch tabs while results load.".into();
         }
         self.start_search();
     }
-    fn show_results(&mut self, items: Vec<Project>) {
+    fn show_results(&mut self, (items, total): SearchPage) {
+        self.total_hits = total;
         self.status = if self.page == Page::Shaders
             && items.is_empty()
             && self.config.shader_source == crate::shader_catalog::Origin::Horizon
@@ -1996,7 +2015,7 @@ impl Catalog {
         self.results = items;
     }
     fn start_search(&mut self) {
-        if self.busy() || self.search_worker.is_some() {
+        if (self.busy() && self.downloading.is_none()) || self.search_worker.is_some() {
             return;
         }
         let Some((page, source, text, offset)) = self.searches.take_next() else {
@@ -2012,18 +2031,17 @@ impl Catalog {
             };
             let mut query = Query::new(&text, kind);
             query.everything = true;
-            let result = if page == Page::Shaders && source == browser::SourceId::Modrinth {
+            let paged = (page == Page::Shaders && source == browser::SourceId::Modrinth)
+                || (page == Page::Mods && source == browser::SourceId::Modrinth)
+                || page == Page::Packs;
+            let mut total = None;
+            let result = if paged {
                 query.offset = offset;
                 query.limit = CATALOG_PAGE_SIZE;
-                browser::modrinth::search_shader_packs(&query)
-            } else if page == Page::Mods && source == browser::SourceId::Modrinth {
-                query.offset = offset;
-                query.limit = CATALOG_PAGE_SIZE;
-                browser::modrinth::Modrinth.search(&query)
-            } else if page == Page::Packs {
-                query.offset = offset;
-                query.limit = CATALOG_PAGE_SIZE;
-                browser::modrinth::Modrinth.search(&query)
+                browser::modrinth::search_with_total(&query).map(|(items, count)| {
+                    total = count;
+                    items
+                })
             } else if page == Page::Shaders {
                 query.offset = 0;
                 query.limit = 200;
@@ -2133,13 +2151,34 @@ impl Catalog {
             return;
         };
 
-        if self.busy() || self.download_label(&project).is_some() {
+        let key = (project.source, project.id.clone());
+        // A second tap on a waiting install takes it out of the queue.
+        if self.queue.remove(&key) {
+            self.status = format!("Removed {} from the queue.", project.title);
+            return;
+        }
+        if self.download_label(&project).is_some()
+            || !matches!(
+                project.kind,
+                Kind::ResourcePack | Kind::Shader | Kind::Mod | Kind::Modpack
+            )
+        {
             return;
         }
         let game = self.config.game_home(home);
-        if !matches!(project.kind, Kind::ResourcePack | Kind::Shader | Kind::Mod | Kind::Modpack) {
+        if self.busy() {
+            if self.downloading.is_some() {
+                self.status = format!("Queued {}.", project.title);
+                self.queue.push(key, (project, game));
+            }
             return;
         }
+        self.start_install(project, game);
+    }
+    pub fn queued(&self) -> usize {
+        self.queue.len()
+    }
+    fn start_install(&mut self, project: Project, game: PathBuf) {
         self.downloading = Some((project.source, project.id.clone()));
         self.downloading_title = project.title.clone();
         self.downloading_size_mib = match project.kind {

@@ -126,6 +126,23 @@ pub fn search_shader_packs(query: &Query) -> Result<Vec<Project>, String> {
     let found = get(&search_url(query))?;
     Ok(shader_hits(&found))
 }
+/// One page of results together with Modrinth's total match count.
+#[allow(dead_code)]
+pub fn search_with_total(query: &Query) -> Result<(Vec<Project>, Option<usize>), String> {
+    let found = get(&search_url(query))?;
+    let total = found["total_hits"].as_u64().map(|n| n as usize);
+    let hits = if query.kind == Kind::Shader {
+        shader_hits(&found)
+    } else {
+        found["hits"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(parse_hit)
+            .collect()
+    };
+    Ok((hits, total))
+}
 fn shader_hits(found: &Value) -> Vec<Project> {
     found["hits"]
         .as_array()

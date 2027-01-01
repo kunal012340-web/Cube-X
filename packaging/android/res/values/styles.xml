@@ -1,8 +1,14 @@
 <resources>
+    <color name="horizon_window">#0B1220</color>
     <style name="HorizonGameTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:windowFullscreen">true</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:colorAccent">#9a86ff</item>
+        <!-- Dark from the first window frame, drawn into the cutout so rotation does not letterbox. -->
+        <item name="android:windowBackground">@color/horizon_window</item>
+        <item name="android:statusBarColor">@color/horizon_window</item>
+        <item name="android:navigationBarColor">@color/horizon_window</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
 </resources>
