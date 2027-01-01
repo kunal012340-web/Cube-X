@@ -1,0 +1,7 @@
+Starting: Intent { cmp=dev.horizon.android.dev/com.google.androidgamesdk.GameActivity }
+Status: ok
+LaunchState: COLD
+Activity: dev.horizon.android.dev/dev.horizon.android.HorizonActivity
+TotalTime: 2690
+WaitTime: 2706
+Complete

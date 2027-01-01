@@ -1,0 +1,4 @@
+01-01 10:47:20.925  4309  4405 E Horizon : horizon_client_render::crash: Caught previously unhandled exception in thread Render thread: panicked at /build/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wgpu-30.0.1/src/backend/wgpu_core.rs:1414:26:
+01-01 10:47:20.925  4309  4402 I RustStdoutStderr: thread '<unnamed>' (4405) panicked at /build/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wgpu-30.0.1/src/backend/wgpu_core.rs:1414:26:
+01-01 10:48:40.066  5884  5914 E Horizon : horizon_client_render::crash: Caught previously unhandled exception in thread Render thread: panicked at /build/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wgpu-30.0.1/src/backend/wgpu_core.rs:1414:26:
+01-01 10:48:40.069  5884  5913 I RustStdoutStderr: thread '<unnamed>' (5914) panicked at /build/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wgpu-30.0.1/src/backend/wgpu_core.rs:1414:26:

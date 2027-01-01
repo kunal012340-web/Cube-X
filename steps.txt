@@ -1,0 +1,14 @@
+01-after-2s pid=
+02-after-10s pid=
+03-after-70s pid=
+04-resumed pid=
+05-rotated pid=
+06-rotated-back pid=
+screen 1080 x 2400
+07-mods pid=
+08-packs pid=
+09-shaders pid=
+10-installed pid=
+11-settings pid=
+12-skins pid=
+13-play pid=
