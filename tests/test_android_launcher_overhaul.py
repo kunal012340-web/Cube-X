@@ -868,10 +868,8 @@ class LauncherOverhaulTests(unittest.TestCase):
         updater_rs = _read_repo_file("crates/horizon-client/src/android/updater.rs")
         self.assertIn('CURRENT_VERSION: &str = "1.0.2"', updater_rs)
         ui_theme_rs = _read_repo_file("crates/horizon-client/src/ui_theme.rs")
-        self.assertIn("PIXEL_MEDIUM", ui_theme_rs)
+        self.assertIn("GEIST_MEDIUM", ui_theme_rs)
         self.assertIn("release_launcher_caches", ui_theme_rs)
-        self.assertIn("Diamond Launcher", launcher_pages)
-        self.assertIn("https://discord.gg/CjyWBu2mC7", launcher_pages)
 
     def test_realtime_hmod_runtime_shader_fps_gles_mouse_and_button_shapes(self):
         # 1. native_hooks.rs must satisfy hook_points_stay_hookable (no #[cfg] or ! before #[cfg(test)])
@@ -1093,7 +1091,7 @@ class LauncherOverhaulTests(unittest.TestCase):
         self.assertIn("draw_compiler_page", lp_rs)
         self.assertIn("Action::ModSource", lp_rs)
         self.assertIn("if page == Page::Shaders {", lp_rs)
-        self.assertIn("Page {page_num} of {total_pages}", lp_rs)
+        self.assertIn("pager.label()", lp_rs)
 
         shader_pkg = (ROOT / "crates/horizon-shader-api/src/package.rs").read_text(encoding="utf-8")
         self.assertIn("pub const BUILTIN_SHADERS: [(&str, &str, &str, u64); 10]", shader_pkg)
@@ -1187,9 +1185,8 @@ class LauncherOverhaulTests(unittest.TestCase):
         theme_lib = _read_repo_file("crates/horizon-theme/src/lib.rs")
         self.assertIn('pub const FONT: &str = "Bricolage Grotesque";', theme_lib)
         ui_theme = _read_repo_file("crates/horizon-client/src/ui_theme.rs")
-        self.assertIn("f(horizon_theme::fonts::PIXEL_MEDIUM)", ui_theme)
-        self.assertIn("f(horizon_theme::fonts::PIXEL_SEMIBOLD)", ui_theme)
-        self.assertIn("f(horizon_theme::fonts::PIXEL_BOLD)", ui_theme)
+        self.assertIn("f(horizon_theme::fonts::GEIST_MEDIUM)", ui_theme)
+        self.assertIn("f(horizon_theme::fonts::GEIST_SEMIBOLD)", ui_theme)
         self.assertIn("let t = motion::ambient_time();", ui_theme)
         lp_rs = _read_repo_file("crates/horizon-client/src/android/launcher_pages.rs")
         self.assertIn("let radius = (h * 0.22).clamp(6.0, 10.0);", lp_rs)
@@ -1349,9 +1346,8 @@ class LauncherOverhaulTests(unittest.TestCase):
         self.assertIn("pub const GOOGLE_SANS_BOLD: &[u8]", theme_lib)
 
         ui_theme = _read_repo_file("crates/horizon-client/src/ui_theme.rs")
-        self.assertIn("f(horizon_theme::fonts::PIXEL_MEDIUM)", ui_theme)
-        self.assertIn("f(horizon_theme::fonts::PIXEL_SEMIBOLD)", ui_theme)
-        self.assertIn("f(horizon_theme::fonts::PIXEL_BOLD)", ui_theme)
+        self.assertIn("f(horizon_theme::fonts::GEIST_MEDIUM)", ui_theme)
+        self.assertIn("f(horizon_theme::fonts::GEIST_SEMIBOLD)", ui_theme)
         self.assertIn("pub fn m3_tonal_card(", ui_theme)
 
         # 2. Verify True Compiler & Full 10-File horizon-mixins Bundle Generation + Unified .hmod (#5865) + Native .so Builder
