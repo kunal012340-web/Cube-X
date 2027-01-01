@@ -1695,7 +1695,7 @@ impl Launcher {
                     } else if self.error.is_some() {
                         "Retry installation"
                     } else {
-                        "Download Minecraft 26.3"
+                        "Download 26.3"
                     };
                     let prof_label = format!("Profile {} v", self.catalog.config.profile + 1);
                     let (lead_r, trail_r) = ui.m3_split_button(
