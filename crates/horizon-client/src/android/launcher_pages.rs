@@ -8202,7 +8202,7 @@ impl Launcher {
                 }
                 .into();
                 std::thread::spawn(move || {
-                    let _ = sender.send(crate::diagnostics::profile_backup(
+                    let _ = sender.send(crate::profile_backup::profile_backup(
                         &reports, &root, profile, restore,
                     ));
                 });

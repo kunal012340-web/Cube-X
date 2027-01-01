@@ -22,8 +22,22 @@ edition = "2024"
 serde_json = "1"
 log = "0.4"
 regex = "1"
+horizon_client = {{ path = "client" }}
 zip = {{ version = "={version}", default-features = false, features = ["deflate"] }}
 ''', encoding='utf-8')
+    # The one part of horizon-client the exporter uses, as a crate of that name.
+    client = harness / 'client'
+    (client / 'src').mkdir(parents=True, exist_ok=True)
+    (client / 'Cargo.toml').write_text(f'''[package]
+name = "horizon_client"
+version = "0.0.0"
+edition = "2024"
+[dependencies]
+zip = {{ version = "={version}", default-features = false, features = ["deflate"] }}
+''', encoding='utf-8')
+    (client / 'src/lib.rs').write_text(
+        '#[path = "../../../../../crates/horizon-client/src/launcher_logic.rs"] pub mod launcher_logic;\n',
+        encoding='utf-8')
     (harness / 'src/lib.rs').write_text('''#![allow(dead_code)]
 mod backend { pub const VERSION: &str = "diagnostics-test"; }
 #[path = "../../../../crates/horizon-client/src/android/diagnostics.rs"] mod diagnostics;

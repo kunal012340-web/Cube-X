@@ -30,6 +30,8 @@ mod catalog;
 mod device_preferences;
 #[path = "android/device_runtime.rs"]
 mod device_runtime;
+#[path = "android/profile_backup.rs"]
+mod profile_backup;
 #[path = "android/diagnostics.rs"]
 mod diagnostics;
 #[path = "android/display.rs"]

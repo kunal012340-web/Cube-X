@@ -342,40 +342,14 @@ pub fn redact(text: &str) -> String {
         .collect::<Vec<_>>()
         .join("\n")
 }
-/// Backs up the profile into Reports, or restores its newest backup.
-pub fn profile_backup(
-    reports: &Path,
-    profile_root: &Path,
-    profile: u32,
-    restore: bool,
-) -> Result<String, String> {
-    use horizon_client::launcher_logic::{backup_profile, restore_profile};
-    let prefix = format!("horizon-backup-p{profile}-");
-    let stamp = timestamp();
-    if !restore {
-        let name = format!("{prefix}{stamp}.zip");
-        let files = backup_profile(profile_root, &reports.join(&name))?;
-        return Ok(format!("Saved {files} files as {name} in Reports."));
-    }
-    let newest = fs::read_dir(reports)
-        .map_err(|e| e.to_string())?
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| {
-            p.file_name().is_some_and(|n| {
-                let n = n.to_string_lossy();
-                n.starts_with(&prefix) && n.ends_with(".zip")
-            })
-        })
-        .max()
-        .ok_or("No backup of this profile yet")?;
-    let files = restore_profile(&newest, profile_root, stamp)?;
-    Ok(format!("Restored {files} files. Earlier folders were kept."))
-}
 /// Explicit user action only. No accounts/configuration/worlds, no uploads.
 pub fn export(home: &Path) -> Result<PathBuf, String> {
     flush();
-    let player = crate::catalog::Config::load(home).name;
+    let player = fs::read(home.join("android-launcher.json"))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+        .and_then(|v| v["name"].as_str().map(str::to_owned))
+        .unwrap_or_default();
     let dir = home.join("performance");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let path = dir.join(format!("horizon-diagnostics-{}.zip", timestamp()));
