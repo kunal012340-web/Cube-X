@@ -17,7 +17,8 @@ adb logcat -c
 adb shell am start -W -n "$activity" | tee results/start.txt
 sleep 2; shot 01-after-2s
 sleep 8; shot 02-after-10s
-sleep 30; shot 03-after-40s
+adb shell input tap 1200 540
+sleep 60; shot 03-after-70s
 adb shell input keyevent KEYCODE_HOME; sleep 3
 adb shell am start -n "$activity"; sleep 8; shot 04-resumed
 adb shell settings put system accelerometer_rotation 0
