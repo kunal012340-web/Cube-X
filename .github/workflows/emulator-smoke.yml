@@ -14,7 +14,6 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-        with:
       - uses: actions/download-artifact@v4
         with:
           run-id: ${{ inputs.run_id }}
