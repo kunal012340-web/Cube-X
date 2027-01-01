@@ -3,7 +3,9 @@
 set -u
 mkdir -p results
 pkg=dev.horizon.android.dev
-apk=$(find apk -name '*.apk' | head -1)
+apk=$(find apk -name '*-x86_64.apk' | head -1)
+[ -n "$apk" ] || apk=$(find apk -name '*.apk' | head -1)
+echo "apk $apk"
 adb install -r "$apk" 2>&1 | tee results/install.txt
 adb shell getprop ro.product.cpu.abilist | tee results/abi.txt
 activity=$(adb shell cmd package resolve-activity --brief "$pkg" | tail -1 | tr -d '\r')
