@@ -2089,7 +2089,7 @@ impl Catalog {
                 }
                 Ok(combined)
             };
-            let _ = tx.send(result);
+            let _ = tx.send(result.map(|items| (items, total)));
         });
     }
     pub fn import_native(&mut self, home: &Path) {
