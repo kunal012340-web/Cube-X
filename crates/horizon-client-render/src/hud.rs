@@ -1420,132 +1420,6 @@ impl HudAtlas {
             width = (width * 2).min(max);
         }
     }
-<<<<<<< HEAD
-    /// Pack against a skyline so space below shorter neighbours stays usable.
-    /// Pixel UI must not be reduced merely because tall shelves leave gaps.
-    #[cfg(any(target_os = "android", test))]
-    fn mobile_layout(images: &[PackedImage], maximum: u32) -> Result<(u32, Vec<(u32, u32)>, u32)> {
-        let width = maximum.min(4096);
-        // [x, occupied height, segment width]. Segments cover the complete width.
-        let mut skyline = vec![[0u32, 0, width]];
-        let mut placements = Vec::with_capacity(images.len());
-        let mut bottom = 0;
-        for (_, w, h, _) in images {
-            let (rw, rh) = (w + 1, h + 1);
-            let mut best: Option<(u32, u32, usize, u32)> = None;
-            for (i, node) in skyline.iter().enumerate() {
-                let x = node[0];
-                if x + rw > width {
-                    continue;
-                }
-                let (mut left, mut y, mut j) = (rw, 0, i);
-                while left > 0 {
-                    y = y.max(skyline[j][1]);
-                    left = left.saturating_sub(skyline[j][2]);
-                    j += 1;
-                }
-                let candidate = (y + rh, x, i, y);
-                if best.is_none_or(|previous| candidate < previous) {
-                    best = Some(candidate);
-                }
-            }
-            let Some((top, x, index, y)) = best else {
-                return Err("A GUI texture exceeds the mobile atlas width".into());
-            };
-            if top + GLYPH_ROWS > maximum {
-                return Err(format!(
-                    "GUI atlas needs {} rows; adapter permits {maximum}",
-                    top + GLYPH_ROWS
-                )
-                .into());
-            }
-            placements.push((x, y));
-            bottom = bottom.max(top);
-            let end = x + rw;
-            skyline.insert(index, [x, top, rw]);
-            let j = index + 1;
-            while j < skyline.len() && skyline[j][0] < end {
-                let covered = end - skyline[j][0];
-                if covered < skyline[j][2] {
-                    skyline[j][0] += covered;
-                    skyline[j][2] -= covered;
-                    break;
-                }
-                skyline.remove(j);
-            }
-            let mut j = 0;
-            while j + 1 < skyline.len() {
-                if skyline[j][1] == skyline[j + 1][1] {
-                    skyline[j][2] += skyline[j + 1][2];
-                    skyline.remove(j + 1);
-                } else {
-                    j += 1;
-                }
-            }
-        }
-        Ok((width, placements, bottom))
-    }
-    /// Fit static sprites to a small adapter without shrinking pixel icons, glyphs or dynamic
-    /// map/skin/GUI slots. Terrain uses separate texture arrays and is unchanged.
-    #[cfg(any(target_os = "android", test))]
-    fn fit_mobile_atlas(
-        images: &mut [PackedImage],
-        gui_sizes: &mut HashMap<String, (u32, u32)>,
-        flags: &HashMap<String, TextureFlags>,
-        limit: u32,
-    ) -> Result<()> {
-        loop {
-            let mut dimensions: Vec<PackedImage> = images
-                .iter()
-                .map(|(name, w, h, _)| {
-                    let border = if flags.get(name).is_some_and(|f| f.blur) {
-                        2
-                    } else {
-                        0
-                    };
-                    (name.clone(), w + border, h + border, Vec::new())
-                })
-                .collect();
-            dimensions.sort_by(|a, b| b.2.cmp(&a.2).then(b.1.cmp(&a.1)));
-            match Self::layout(&dimensions, limit) {
-                Ok(_) => return Ok(()),
-                Err(error) => {
-                    let mut changed = false;
-                    for (name, w, h, rgba) in images.iter_mut() {
-                        if name.starts_with("font/")
-                            || name.starts_with("gui/")
-                            || name.starts_with("ui/")
-                            || name.starts_with("horizon/")
-                            || (*w <= 32 && *h <= 32)
-                        {
-                            continue;
-                        }
-                        // Keep original GUI units and normalized UVs. Runtime patches
-                        // retain their full-size slots, so no coordinate remapping occurs.
-                        gui_sizes.entry(name.clone()).or_insert((*w, *h));
-                        let (old_w, old_h) = (*w, *h);
-                        *w = (*w / 2).max(1);
-                        *h = (*h / 2).max(1);
-                        let mut smaller = Vec::with_capacity((*w * *h * 4) as usize);
-                        for y in 0..*h {
-                            for x in 0..*w {
-                                let at = ((y * old_h / *h * old_w + x * old_w / *w) * 4) as usize;
-                                smaller.extend_from_slice(&rgba[at..at + 4]);
-                            }
-                        }
-                        *rgba = smaller;
-                        changed = true;
-                    }
-                    if !changed {
-                        return Err(error);
-                    }
-                    log::info!(
-                        "Reduced non-UI atlas sprites to fit the adapter's {limit}px texture limit"
-                    );
-                }
-            }
-        }
-=======
     /// `layout`'s shelves at one width: the placements and the first row below
     /// them. `first_fit` puts an image in the first shelf that is tall enough
     /// and has room, instead of only the last one.
@@ -1572,7 +1446,6 @@ impl HudAtlas {
         }
         let glyph_region = shelves.last().map_or(1, |s| s.0 + s.1 + 1);
         (placements, glyph_region)
->>>>>>> c666da0c
     }
     /// Pack the textures under these folders of `textures/`, and for the
     /// `full` atlas the generated sprites and the run-time slots too, within
@@ -2349,32 +2222,6 @@ fn clip_polygon(poly: &[HudVertex], axis: usize, limit: f32, keep_below: bool) -
     }
     out
 }
-<<<<<<< HEAD
-/// The GUI Scale option (0 = auto).
-pub static GUI_SCALE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-/// Layout only passive information inside a safe rectangle. The main HUD,
-/// touch controls, menu hit tests and world projection keep their full surface.
-pub fn inset_overlay(batch: &mut HudBatch, margins: [f32; 2], draw: impl FnOnce(&mut HudBatch)) {
-    let full = [batch.width, batch.height];
-    let padding: [f32; 2] = std::array::from_fn(|i| {
-        let margin = if margins[i].is_finite() {
-            margins[i].clamp(0.0, 0.12)
-        } else {
-            0.0
-        };
-        (full[i] * batch.scale * margin).round() / batch.scale
-    });
-    let start = batch.vertices.len();
-    batch.width -= padding[0] * 2.0;
-    batch.height -= padding[1] * 2.0;
-    draw(batch);
-    for v in &mut batch.vertices[start..] {
-        v.pos[0] += padding[0];
-        v.pos[1] += padding[1];
-    }
-    [batch.width, batch.height] = full;
-}
-=======
 /// Scale inputs for one view, copied from its owner's settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GuiScale {
@@ -2430,7 +2277,31 @@ impl HudGlyphScratch {
     }
 }
 
->>>>>>> c666da0c
+
+/// The GUI Scale option (0 = auto).
+pub static GUI_SCALE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+/// Layout only passive information inside a safe rectangle. The main HUD,
+/// touch controls, menu hit tests and world projection keep their full surface.
+pub fn inset_overlay(batch: &mut HudBatch, margins: [f32; 2], draw: impl FnOnce(&mut HudBatch)) {
+    let full = [batch.width, batch.height];
+    let padding: [f32; 2] = std::array::from_fn(|i| {
+        let margin = if margins[i].is_finite() {
+            margins[i].clamp(0.0, 0.12)
+        } else {
+            0.0
+        };
+        (full[i] * batch.scale * margin).round() / batch.scale
+    });
+    let start = batch.vertices.len();
+    batch.width -= padding[0] * 2.0;
+    batch.height -= padding[1] * 2.0;
+    draw(batch);
+    for v in &mut batch.vertices[start..] {
+        v.pos[0] += padding[0];
+        v.pos[1] += padding[1];
+    }
+    [batch.width, batch.height] = full;
+}
 /// One frame of overlay geometry in GUI pixels.
 pub struct HudBatch {
     pub pictures: Vec<Arc<pictures::Picture>>,
@@ -3203,44 +3074,6 @@ impl HudBatch {
             if range.start >= start_vertex {
                 blend.scissor_core(bounds);
             }
-<<<<<<< HEAD
-            // An axis-aligned 2D rectangle (depth == 0.0), its corners in any order.
-            // 3D quads (such as the inventory player model) carry non-zero per-vertex depth
-            // and must clip via `clip_polygon` so their 3D depth values are preserved and interpolated.
-            let is_2d = corners.iter().all(|v| v.depth == 0.0);
-            let find = |x: f32, y: f32| {
-                is_2d
-                    .then(|| corners.iter().find(|v| v.pos == [x, y]).copied())
-                    .flatten()
-            };
-            let rect = (
-                find(x_lo, y_lo),
-                find(x_hi, y_lo),
-                find(x_hi, y_hi),
-                find(x_lo, y_hi),
-            );
-            let (Some(tl), Some(tr), Some(br), Some(bl)) = rect else {
-                // Item geometry arrives as triangles: clip each against the
-                // rectangle and re-emit the fan, so a triangle straddling the
-                // edge keeps its visible part instead of vanishing whole.
-                for tri in [[q[0], q[1], q[2]], [q[3], q[4], q[5]]] {
-                    let area = (tri[1].pos[0] - tri[0].pos[0]) * (tri[2].pos[1] - tri[0].pos[1])
-                        - (tri[2].pos[0] - tri[0].pos[0]) * (tri[1].pos[1] - tri[0].pos[1]);
-                    if area == 0.0 {
-                        continue;
-                    }
-                    let mut poly = tri.to_vec();
-                    for (axis, limit, keep_below) in
-                        [(0, x0, false), (0, x1, true), (1, y0, false), (1, y1, true)]
-                    {
-                        poly = clip_polygon(&poly, axis, limit, keep_below);
-                    }
-                    for i in 1..poly.len().saturating_sub(1) {
-                        // A triangle as the quad `a, b, c, c`.
-                        let (a, b, c) = (poly[0], poly[i], poly[i + 1]);
-                        self.vertices.extend_from_slice(&[a, b, c, a, c, c]);
-                    }
-=======
         }
         let mut blends = self.blends[first..].iter().peekable();
         let mut scissored = |read: usize| {
@@ -3269,7 +3102,6 @@ impl HudBatch {
             let inside = if scissored(read) {
                 if !intersects_scissor(&q, bounds) {
                     continue;
->>>>>>> c666da0c
                 }
                 true
             } else {
@@ -4938,12 +4770,7 @@ impl HudRenderer {
         );
     }
     /// Draw part of the prepared batch, preserving its blend/depth runs.
-<<<<<<< HEAD
-    /// Consecutive `Blend::Depth` runs with pairwise-disjoint scissor rectangles
-    /// share a single cleared depth pass to avoid redundant tile-memory loads on mobile GPUs.
-=======
     #[allow(clippy::too_many_arguments)]
->>>>>>> c666da0c
     pub fn draw_range(
         &self,
         encoder: &mut wgpu::CommandEncoder,
