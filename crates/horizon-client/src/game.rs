@@ -15,7 +15,7 @@ use resource_load::{
 /// The content tables the world plays with, as field-level borrows: the
 /// world's data packs' over the game's own. The `Game::items`/`recipes`/
 /// `stations` methods read the same tables, but taking `&self` blocks a
-/// `&mut self.Ă˘â‚¬Â¦` in the same scope; these expand to a match on the fields,
+/// `&mut self.…` in the same scope; these expand to a match on the fields,
 /// which borrows stay disjoint from.
 macro_rules! world_items {
     ($s:ident) => {
@@ -101,8 +101,23 @@ fn pack_files(world_tables: &Option<Arc<WorldTables>>) -> horizon_world::loot::P
 }
 include!(concat!(env!("OUT_DIR"), "/game_modules.rs"));
 pub(crate) use inventory_add::{inventory_add, place_whole_in_empty};
+mod android_bundled;
+#[cfg(target_os = "android")]
+mod android_input;
+#[cfg(target_os = "android")]
+mod build_mining;
 mod host;
+#[cfg(target_os = "android")]
+mod native_builds;
 mod native_hooks;
+#[cfg(target_os = "android")]
+mod setup {
+    pub(super) mod fishing;
+}
+#[cfg(target_os = "android")]
+use android_bundled::{
+    official_minimap, official_recipes, official_recipes_glue, official_zoom, smartf3,
+};
 use editor_overlay::EditorOverlay;
 use event_loop::EventLoopCtl;
 use hand::interact_location;
@@ -2083,6 +2098,8 @@ struct Game<'a> {
     mod_phase: mod_api::__private::PhaseOwner,
     /// Private custom-book connection and placement state.
     native_net: native_net::NativeNet,
+    #[cfg(target_os = "android")]
+    native_builds: native_builds::NativeBuilds,
     /// The stock screen a mod screen replaced or covers, or `None` over the world.
     native_replaced_screen: Option<Screen>,
     /// The mod whose own screen is open (`Screen::Mod`).
@@ -2578,6 +2595,127 @@ fn rolled_camera(rotation: glam::Quat, roll: f32) -> glam::Quat {
     }
 }
 impl Game<'_> {
+    /// Visit a block's outline boxes in world space without heap allocation
+    /// (`getShape` plus the random offset).
+    pub(super) fn visit_outline_boxes(
+        &self,
+        pos: [i32; 3],
+        state: BlockStateId,
+        mut visit: impl FnMut([f64; 6]),
+    ) {
+        if let Some(b) = self.context_outline(pos, state) {
+            visit(std::array::from_fn(|i| f64::from(pos[i % 3]) + b[i]));
+            return;
+        }
+        let f = self.res.facts().get(state);
+        let o = if f.outline_offset {
+            self.pack
+                .context
+                .tables
+                .offset(state, pos[0], pos[2])
+                .unwrap_or([0.0; 3])
+        } else {
+            [0.0; 3]
+        };
+        let base = [
+            f64::from(pos[0]) + o[0],
+            f64::from(pos[1]) + o[1],
+            f64::from(pos[2]) + o[2],
+        ];
+        for b in f.outline.iter() {
+            visit(std::array::from_fn(|i| base[i % 3] + b[i]));
+        }
+    }
+
+    /// Whether a world hold should use the held item instead of mining.
+    #[cfg(target_os = "android")]
+    pub(super) fn touch_projectile_crosshair(&self) -> bool {
+        self.held()
+            .is_some_and(|s| horizon_client::touch::projectile_crosshair(&s.item))
+    }
+
+    #[cfg(target_os = "android")]
+    pub(super) fn touch_item_held_use(&self) -> bool {
+        self.held().is_some_and(|stack| {
+            if horizon_client::touch::item_uses_on_tap(&stack.item) {
+                return false;
+            }
+            let Some(info) = self.items().get(&stack.item) else {
+                return false;
+            };
+            remote::item_has_use(info)
+                || info.bundle
+                || matches!(
+                    &*stack.item,
+                    "minecraft:firework_rocket" | "minecraft:lead" | "minecraft:name_tag"
+                )
+                || info.block.is_some_and(|state| {
+                    let block = self.res.facts().get(state);
+                    ["CropBlock", "StemBlock", "NetherWartBlock", "CocoaBlock"]
+                        .iter()
+                        .any(|class| block.has_class(class))
+                })
+                || self.blocks_attacks(stack).is_some()
+        })
+    }
+
+    pub(super) fn touch_editing(&self) -> bool {
+        #[cfg(target_os = "android")]
+        {
+            self.pad.touch.editor.is_some()
+        }
+        #[cfg(not(target_os = "android"))]
+        {
+            false
+        }
+    }
+
+    pub(super) fn interaction_crosshair(&self) -> bool {
+        #[cfg(target_os = "android")]
+        {
+            crate::keyboard_mouse_input()
+                || self.settings.keypad.enabled
+                || self.pad.touch.settings.crosshair()
+                || self.touch_projectile_crosshair()
+        }
+        #[cfg(not(target_os = "android"))]
+        {
+            true
+        }
+    }
+
+    pub(super) fn interaction_direction(&self) -> [f64; 3] {
+        let forward = view_vector(self.yaw, self.pitch);
+        #[cfg(target_os = "android")]
+        if let Some(point) = self.pad.touch.aim.or(self.pad.touch_aim) {
+            let fov = self.locator_camera.map_or(70.0, |c| c.3);
+            let size = self.window.as_ref().map(|w| w.inner_size());
+            let aspect = size.map_or(16.0 / 9.0, |s| s.width as f64 / s.height.max(1) as f64);
+            return horizon_client::touch::screen_direction(
+                forward,
+                view_vector(self.yaw, self.pitch - 90.0),
+                point,
+                aspect,
+                fov as f64,
+            );
+        }
+        forward
+    }
+
+    pub(super) fn hud_safe_margins(&self) -> [f32; 2] {
+        #[cfg(target_os = "android")]
+        {
+            [
+                self.settings.touch.horizontal_margin,
+                self.settings.touch.vertical_margin,
+            ]
+        }
+        #[cfg(not(target_os = "android"))]
+        {
+            [0.0; 2]
+        }
+    }
+
     /// The level in place, by the identifier it is actually named: a remote
     /// client's level as its server named it, else this game's dimension
     /// (`Dim::id` already names a custom dimension). `MobWorld.level` asks
@@ -2670,7 +2808,7 @@ impl Game<'_> {
             let eye = [x, y + f64::from(e.eye_height), z];
             return Some((eye, pick_view_vector(e.y_rot, e.x_rot)));
         }
-        Some((self.eye_position()?, pick_view_vector(self.yaw, self.pitch)))
+        Some((self.eye_position()?, self.interaction_direction()))
     }
     /// `Player.blockInteractionRange`: the block pick's and mining's reach.
     fn reach(&self) -> f64 {
@@ -2817,8 +2955,7 @@ impl Game<'_> {
         )?;
         Some(Hit::from_block_hit(pos, &hit))
     }
-    /// Voxel traversal against non-air, non-fluid blocks, clipped against
-    /// each block's outline shape (`BlockGetter.clip` with `ClipContext.Block.OUTLINE`).
+    /// Voxel traversal against non-air, non-fluid block outline shapes.
     fn pick(&self) -> Option<Hit> {
         // A guest of a hosted world acts on the block their client targeted.
         if let Some(hit) = self.forced_hit {
@@ -8462,6 +8599,14 @@ impl Game<'_> {
     }
 
     fn render(&mut self) -> Result<bool> {
+        #[cfg(target_os = "android")]
+        let device_preferences = crate::device_runtime::preferences();
+        #[cfg(target_os = "android")]
+        let _native_frame = crate::device_runtime::frame(
+            device_preferences.performance_hints,
+            device_preferences.display_hz,
+            self.focused,
+        );
         if self.screenshot_sequence.is_some() {
             return self.render_sequence_frame();
         }
@@ -9057,28 +9202,16 @@ impl Game<'_> {
                 .map(|h| {
                     let state = self.world.block(h.pos[0], h.pos[1], h.pos[2]);
                     let f = self.res.facts().get(state);
-                    outline_after_terrain = match self.outline_translucent_memo.get() {
-                        Some((pos, cached_state, translucent))
-                            if pos == h.pos && cached_state == state =>
-                        {
-                            translucent
-                        }
-                        _ => {
-                            let translucent = self
-                                .pack
-                                .render
-                                .model_catalog
-                                .collect(state, BlockPos::new(h.pos[0], h.pos[1], h.pos[2]))
-                                .is_ok_and(|models| {
-                                    models
-                                        .iter()
-                                        .any(|(_, model)| model.faces.iter().any(|f| f.translucent))
-                                });
-                            self.outline_translucent_memo
-                                .set(Some((h.pos, state, translucent)));
-                            translucent
-                        }
-                    };
+                    outline_after_terrain = self
+                        .pack
+                        .render
+                        .model_catalog
+                        .collect(state, BlockPos::new(h.pos[0], h.pos[1], h.pos[2]))
+                        .is_ok_and(|models| {
+                            models
+                                .iter()
+                                .any(|(_, model)| model.faces.iter().any(|f| f.translucent))
+                        });
                     let o = if f.outline_offset {
                         self.pack
                             .context
@@ -9625,8 +9758,7 @@ impl Game<'_> {
             boss_darken: self
                 .boss_overlay
                 .darken_amount(self.clock.fraction() as f32),
-            menu_blur,
-            menu_blur_cache,
+            menu_blur: self.menu_blur(),
             post_effects: horizon_client::post_chain::Request {
                 effects: &requested_post_effects,
                 root: &self.pack.source,
@@ -9648,11 +9780,7 @@ impl Game<'_> {
                     ..Default::default()
                 },
             },
-            chunk_fade: if horizon_client::ui_theme::motion::game_animations_disabled() {
-                0.0
-            } else {
-                self.settings.chunk_fade
-            },
+            chunk_fade: self.settings.chunk_fade,
         };
         pr.lap("pr_frame");
         // Renderer encoding and GPU waiting belong to render, not prepare.
@@ -9735,6 +9863,113 @@ impl Game<'_> {
         horizon_client::spans::time("hud", || self.hud_into(size, &mut hud));
         if transient_overlay {
             self.screen_state.build.clear_drawn_widgets();
+        }
+        #[cfg(target_os = "android")]
+        {
+            self.pad.touch.auxiliary_only =
+                self.settings.keypad.enabled && self.pad.touch.editor.is_none();
+            self.pad.touch.update_visibility(
+                crate::touch_visible(),
+                (self.frame_ticks / 20.0).clamp(0.0, 0.25),
+            );
+        }
+        #[cfg(target_os = "android")]
+        if self.pad.touch.editor.is_some() {
+            let profile_name = self.pad.touch.settings.preset_name.clone();
+            horizon_client::touch_ui::draw_hud_editor(
+                &self.pad.touch,
+                &mut hud,
+                &self.gui.atlas,
+                &profile_name,
+                None,
+            );
+        } else {
+            #[cfg(target_os = "android")]
+            self.android_sync_pointer();
+            // Draw the virtual mouse pointer directly above the vanilla game/menu GUI layer
+            // and strictly underneath our touch controls and floating menu overlays.
+            #[cfg(target_os = "android")]
+            if self.pad.touch_ui.virtual_mouse && crate::touch_visible() {
+                horizon_client::touch_ui::draw_pointer(
+                    &mut hud,
+                    &self.gui.atlas,
+                    self.cursor,
+                    self.pad.touch.settings.virtual_mouse_pointer_scale,
+                );
+            }
+            let in_menu = self.pad_in_menu();
+            let waiting_for_key = self.screen == Screen::Options && self.options_waiting_for_key();
+            let hud_in_menu = in_menu && !waiting_for_key;
+            self.pad.touch.in_menu = hud_in_menu;
+            self.pad.touch.in_inventory =
+                matches!(self.screen, Screen::Inventory | Screen::Creative);
+            self.pad.touch.goy_rendered_by_ui = true;
+            if (in_menu || !self.ui.hide_gui)
+                && (self.player.is_some() || self.settings.keypad.enabled)
+                && (!hud_in_menu
+                    || self.android_inventory_controls()
+                    || self.pad.touch.in_inventory
+                    || self.pad.touch.settings.layouts[self.pad.touch.settings.mode.index()]
+                        .iter()
+                        .any(|p| p.visible_in_menu)
+                    || (0..self.pad.touch.settings.custom_buttons.len())
+                        .any(|i| self.pad.touch.custom_visible_for_state(i, hud_in_menu)))
+            {
+                self.pad.touch.context_use =
+                    self.pad.touch.settings.contextual_interact && self.touch_context_use();
+                self.pad.touch.vertical_movement = self.player.as_ref().is_some_and(|p| p.flying);
+                self.pad.touch.swimming = self.player.as_ref().is_some_and(|p| p.swimming);
+                self.pad.touch.mounted = self.riding.is_some();
+                self.pad.touch.shield_available = self.touch_shield_available();
+                self.pad.touch.sneaking = self.keys.contains(&KeyCode::ShiftLeft);
+                self.pad.touch.break_progress = self.touch_mining_progress();
+                self.pad.touch.draw(&mut hud, &self.gui.atlas);
+            }
+            if !self.settings.keypad.enabled && (in_menu || !self.ui.hide_gui) {
+                horizon_client::touch_ui::draw_goy_hud(
+                    &self.pad.touch,
+                    &mut hud,
+                    &self.gui.atlas,
+                    hud_in_menu,
+                    self.pad.touch_ui.virtual_mouse,
+                );
+            }
+        }
+        #[cfg(target_os = "android")]
+        {
+            self.android_sync_pointer();
+            if self.pad.touch.editor.is_none() {
+                self.pad.touch_ui.goy_mode = self.pad.touch.settings.control_style
+                    == horizon_client::touch::ControlStyle::GoyControl;
+                self.pad
+                    .touch_ui
+                    .draw(&mut hud, &self.gui.atlas, self.pad_in_menu());
+                self.pad.touch_ui.draw_floating_menu(
+                    &mut hud,
+                    &self.gui.atlas,
+                    &self.pad.touch.settings,
+                );
+                if let Some(status) = shader_packs::pending_shader_pack_status() {
+                    let mut ui =
+                        horizon_client::ui_theme::Ui::mobile(&self.gui.atlas, &mut hud, (0.0, 0.0));
+                    let theme = horizon_client::ui_theme::active_theme();
+                    let bw = (ui.measure(horizon_client::ui_theme::Face::SemiBold, 11.0, &status)
+                        + 28.0)
+                        .clamp(180.0, (ui.w - 24.0).max(180.0));
+                    let bx = (ui.w - bw) * 0.5;
+                    let by = 38.0;
+                    ui.rounded(bx, by, bw, 28.0, 14.0, theme.bg_solid);
+                    ui.border(bx, by, bw, 28.0, 14.0, theme.accent);
+                    ui.centered_fit(
+                        horizon_client::ui_theme::Face::SemiBold,
+                        10.5,
+                        [bx + 8.0, by, bw - 16.0, 28.0],
+                        theme.accent_text,
+                        &status,
+                    );
+                    ui.finish();
+                }
+            }
         }
         self.flush_ime(&mut hud);
         self.native_gui_render_post(&mut hud, self.ui.hide_gui, self.focused);
@@ -10587,9 +10822,6 @@ impl Game<'_> {
                     if self.screen == Screen::Options && d != 0.0 {
                         self.options_scroll(d)?;
                     }
-                    if self.screen == Screen::Mod && d != 0.0 {
-                        self.mod_screen_scroll(d);
-                    }
                     // AbstractContainerScreen.mouseScrolled: a bundle under the
                     // cursor takes the wheel before the screen's own scrolling.
                     let bundle = bundles::takes_bundle_wheel(self.screen)
@@ -10658,13 +10890,6 @@ impl Game<'_> {
                     }
                 }
                 WindowEvent::MouseInput { .. } if self.screen == Screen::Win => {}
-                WindowEvent::MouseInput { state, button, .. }
-                    if self.screen == Screen::Mod && self.title.is_some() =>
-                {
-                    if state == ElementState::Pressed {
-                        self.mod_screen_click(button);
-                    }
-                }
                 WindowEvent::MouseInput { state, button, .. } if self.screen == Screen::Options => {
                     if self.options_waiting_for_key() && state == ElementState::Pressed {
                         self.options_bind_mouse(button)?;
@@ -11100,16 +11325,6 @@ impl Game<'_> {
                     }
                     if let PhysicalKey::Code(key) = event.physical_key {
                         self.options_key(key, event.text.as_deref())?;
-                    }
-                }
-                // A mod's settings page at the title takes its keys like Options.
-                WindowEvent::KeyboardInput { event, .. }
-                    if self.screen == Screen::Mod && self.title.is_some() =>
-                {
-                    if event.state == ElementState::Pressed
-                        && let PhysicalKey::Code(key) = event.physical_key
-                    {
-                        self.key_pressed(key)?;
                     }
                 }
                 WindowEvent::KeyboardInput { event, .. }
@@ -12241,6 +12456,8 @@ impl<'a> Game<'a> {
             native_configs: Default::default(),
             mod_phase,
             native_net: Default::default(),
+            #[cfg(target_os = "android")]
+            native_builds: Default::default(),
             native_replaced_screen: None,
             native_mod_screen: None,
             native_mod_screen_menu: None,

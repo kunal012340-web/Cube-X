@@ -205,7 +205,11 @@ pub(super) struct Loaded {
 /// What the background loader publishes: the menu bundle as soon as it is
 /// ready, then the core bundle with a handle to the rest worker.
 pub(super) enum LoaderMsg {
-    Ui(UiResources, PathBuf, horizon_assets::resource_source::ResourceSource),
+    Ui(
+        UiResources,
+        PathBuf,
+        horizon_assets::resource_source::ResourceSource,
+    ),
     Done(std::result::Result<Loaded, String>),
 }
 
@@ -346,4 +350,98 @@ pub(super) fn run_loading(
         }
     }
     Ok(())
+}
+
+#[cfg(target_os = "android")]
+/// The ordinary launch: load the resources on a worker while the window shows
+/// the loading screen, then swap in the game on the main thread.
+fn loading_app(
+    options: Options,
+    settings: Settings,
+    vanilla_root: PathBuf,
+    pack_error: Option<String>,
+    started: Instant,
+) -> Result<App> {
+    let progress = Progress::new();
+    horizon_client::gfx::expect_adapter();
+    let (receiver, loader) = startup_menu::spawn_loader(
+        &options,
+        &settings,
+        mods::LoadRole::startup(options.execution_role),
+        &vanilla_root,
+        started,
+        &progress,
+    )?;
+    let menu = startup_menu::StartupMenu::new(&options, pack_error.as_deref())?;
+    let loading = Loading {
+        window: None,
+        renderer: None,
+        boot: horizon_client::hud::HudAtlas::boot(),
+        gui: None,
+        settings,
+        fullscreen: horizon_client::window::FullscreenState::new(false),
+        video_modes: Default::default(),
+        options: Some(options),
+        vanilla_root,
+        pack_error,
+        started,
+        panorama_rotation: Default::default(),
+        progress,
+        receiver,
+        loaded: None,
+        delivered: false,
+        handle: Some(loader),
+        shown: false,
+        ui_at: None,
+        title_drawn: false,
+        menu,
+        error: None,
+    };
+    Ok(App::Loading(Box::new(loading)))
+}
+
+/// MCPE is the default factory touch control system on a fresh installation,
+/// and both `controls/mcpe/` and `controls/goycontrol/` protected Default
+/// layouts are initialized before the first frame.
+#[cfg(target_os = "android")]
+fn ensure_factory_touch_layout() {
+    let home = std::path::Path::new(".");
+    horizon_client::touch::Settings::ensure_system_storage(
+        home,
+        horizon_client::touch::ControlStyle::Mcpe,
+    );
+    horizon_client::touch::Settings::ensure_system_storage(
+        home,
+        horizon_client::touch::ControlStyle::GoyControl,
+    );
+    let path = std::path::Path::new("horizon-touch.json");
+    if path.exists() {
+        return;
+    }
+    let settings = horizon_client::touch::Settings::default_mcpe();
+    if let Err(error) = settings.save_to(path) {
+        log::warn!("Cannot write the factory MCPE touch layout: {error}");
+    }
+}
+
+#[cfg(target_os = "android")]
+pub(crate) fn android_game(arguments: Vec<String>) -> Result<Box<dyn ApplicationHandler>> {
+    horizon_client::auth::clear_current();
+    ensure_factory_touch_layout();
+    let mut options = Options::read_arguments(arguments)?.ok_or("missing Android options")?;
+    if crate::performance::active() {
+        options.spikes = Some(50.0);
+    }
+    horizon_client::spans::enable(options.spikes.is_some());
+    let settings = Settings::load(&std::env::current_dir()?.join("options.txt"));
+    let root = options.resources.clone();
+    horizon_threads::put_helpers_behind();
+    Behaviours::set_cache_dir(std::env::current_dir()?.join(".horizon-cache"));
+    Ok(Box::new(loading_app(
+        options,
+        settings,
+        root,
+        None,
+        Instant::now(),
+    )?))
 }

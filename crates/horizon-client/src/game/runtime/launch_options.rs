@@ -121,6 +121,21 @@ impl Options {
     }
     /// The command line, then what it asks of the process: the game folder, the account.
     /// A bad command line is a [`launch_api::UsageError`] (exit code 2, no crash report).
+    /// The Android activity passes its launch arguments in place of a command line.
+    #[cfg(target_os = "android")]
+    pub(super) fn read_arguments(args: impl IntoIterator<Item = String>) -> Result<Option<Self>> {
+        let launch = LaunchArguments::parse(
+            args.into_iter(),
+            &std::env::current_dir()?,
+            &horizon_client::logging::game_home(),
+            std::env::var_os("HORIZON_HOME").as_deref(),
+        )?;
+        let Some(o) = Self::from_launch(launch)? else {
+            return Ok(None);
+        };
+        Self::read(o).map(Some)
+    }
+
     pub(super) fn read(mut o: Self) -> Result<Self> {
         if o.pregen {
             horizon_client::command::vanilla::set_horizon_commands(true);
@@ -169,9 +184,7 @@ impl Options {
         if let Some(world) = o.quick_play.take() {
             let path = std::env::current_dir()?.join("saves").join(&world);
             if horizon_client::save::level_dat_path(&path).is_file() {
-                o.world = Some(world);
-            } else {
-                eprintln!("Quick play: there is no world {world} in saves/");
+                Err("Android game startup requires explicit launch arguments".into())
             }
         }
         Ok(o)

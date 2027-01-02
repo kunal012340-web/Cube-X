@@ -84,13 +84,13 @@ impl Game<'_> {
                 self.dialog_open().then(|| self.dialogs.pauses_world()),
                 self.book.as_ref().map(|book| book.pauses_world()),
                 if self.screen == Screen::Mod {
-            self.native_replaced_screen
-                .map(|s| s.is_pause_screen())
-                .unwrap_or(false)
-        } else {
-            self.screen.is_pause_screen()
-        },
-                self.win_screen_pauses(),
+                    self.native_replaced_screen
+                        .map(|s| s.is_pause_screen())
+                        .unwrap_or(false)
+                } else {
+                    self.screen.is_pause_screen()
+                },
+                self.win_screen_pauses() || self.touch_editing(),
             )
     }
     /// A screen open over gameplay while `screen` stays `Playing`: a book or
@@ -239,12 +239,18 @@ impl Game<'_> {
         if !capture {
             self.stop_mining();
             self.studio.rmb_down = false;
+            #[cfg(target_os = "android")]
+            {
+                self.os_mouse_captured = false;
+                let _ = crate::platform::capture_mouse(false);
+            }
         }
         // The real pointer takes over from an agent's.
         self.agent_pointer = false;
         // Splitscreen: another player has the pointer; this one's menus leave it alone.
         if !self.keyboard_mouse {
             self.captured = false;
+            self.os_mouse_captured = false;
             self.capture_mode = None;
             return;
         }
@@ -324,6 +330,16 @@ impl Game<'_> {
             self.captured = false;
             self.capture_mode = None;
         }
+        #[cfg(target_os = "android")]
+        {
+            self.captured = capture;
+            self.os_mouse_captured = if capture && crate::keyboard_mouse_input() {
+                crate::platform::capture_mouse(true)
+            } else {
+                let _ = crate::platform::capture_mouse(false);
+                false
+            };
+        }
         // MouseHandler.grabMouse and releaseMouse: the mouse position is
         // the window's centre whenever the pointer's grab state changes, so
         // a screen opened from gameplay starts with the cursor in the middle
@@ -335,7 +351,10 @@ impl Game<'_> {
             self.cursor = metrics.project(pos.into());
         }
         if !self.internal_grab() {
-            window.set_cursor_visible(!self.captured);
+            let pointer = !self.captured;
+            #[cfg(target_os = "android")]
+            let pointer = pointer && (!crate::touch_visible() || self.settings.keypad.enabled);
+            window.set_cursor_visible(pointer);
         }
     }
     /// Whether the mouse pointer is grabbed (`MouseHandler.mouseGrabbed`):
@@ -562,6 +581,17 @@ impl Game<'_> {
     pub(super) fn capture_loaded_world(&mut self) {
         // Loading may finish after focus was lost or another screen opened.
         if self.title.is_none() && self.screen == Screen::Playing {
+            // Resource/chunk loading is not player inactivity. In particular,
+            // do not enter the world already under the one-minute AFK limit.
+            #[cfg(target_os = "android")]
+            {
+                self.last_input = Instant::now();
+            }
+            // Loading is not player inactivity: do not enter the world near the AFK limit.
+            #[cfg(target_os = "android")]
+            {
+                self.last_input = Instant::now();
+            }
             self.capture_vanilla_grab();
         }
     }

@@ -1015,6 +1015,16 @@ impl Game<'_> {
         self.framerate_limit_answer = None;
         self.apply_pending_mod_link();
         // A splitscreen player's game has nothing to save: P1's shuts the process down.
+        #[cfg(target_os = "android")]
+        self.android_apply_display_scale();
+        #[cfg(target_os = "android")]
+        self.android_poll_keyboard();
+        #[cfg(target_os = "android")]
+        if let Some(renderer) = &mut self.renderer {
+            renderer.set_detailed_gpu_timing(
+                crate::performance::active() || crate::device_runtime::preferences().gpu_profile,
+            );
+        }
         let client_quit = self.client_quit.get();
         if !self.options.split_guest
             && client_quit != ClientQuit::ShuttingDown
@@ -1040,7 +1050,7 @@ impl Game<'_> {
                 self.poll_control_requests(event_loop);
             }
             match self.poll_closing_save() {
-                Ok(true) => event_loop.exit(),
+                Ok(true) => crate::game::exit_app(event_loop),
                 Ok(false) => {
                     if let Some(window) = &self.window {
                         window.request_redraw();
@@ -1244,7 +1254,7 @@ impl ApplicationHandler for Game<'_> {
             Ok(w) => Arc::new(w),
             Err(e) => {
                 self.error = Some(e.to_string().into());
-                event_loop.exit();
+                crate::game::exit_app(event_loop);
                 return;
             }
         };
@@ -1362,6 +1372,30 @@ impl ApplicationHandler for Game<'_> {
                 self.pad_yield_input(event_loop);
             }
             // MouseHandler.onMove with the pointer grabbed; applied once per frame.
+            #[cfg(target_os = "android")]
+            let (x, y) = {
+                if !horizon_client::android_runtime::note_input(
+                    horizon_client::android_gamepad::InputMode::KeyboardMouse,
+                ) {
+                    return;
+                }
+                crate::touch_input(false);
+                if self.pad.touch_ui.virtual_mouse {
+                    self.android_sync_pointer();
+                }
+                if crate::keyboard_mouse_input() && self.captured && !self.os_mouse_captured {
+                    self.os_mouse_captured = crate::platform::capture_mouse(true);
+                }
+                let otg_boost = 2.6
+                    * f64::from(
+                        self.pad
+                            .touch
+                            .settings
+                            .virtual_mouse_sensitivity
+                            .clamp(0.25, 4.0),
+                    );
+                (x * otg_boost, y * otg_boost)
+            };
             self.note_input(
                 input_trace::InputOrigin::User,
                 input_trace::TraceKind::Motion { x, y },

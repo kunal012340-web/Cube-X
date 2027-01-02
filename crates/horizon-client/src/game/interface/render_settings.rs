@@ -162,6 +162,31 @@ impl Game<'_> {
     }
 
     pub(super) fn apply_settings(&mut self) {
+        #[cfg(target_os = "android")]
+        {
+            if self.settings.touch.auto_jump != self.settings.auto_jump {
+                self.settings.touch.auto_jump = self.settings.auto_jump;
+                let _ = self.settings.touch.save();
+            }
+            if self.settings.touch.sprint_toggle != self.settings.toggle_sprint {
+                let s = self.settings.toggle_sprint || self.settings.touch.sprint_toggle;
+                self.settings.touch.sprint_toggle = s;
+                self.settings.touch.toggle_sprint = s;
+                self.settings.toggle_sprint = s;
+            }
+            if self.pad.touch.editor.is_none() {
+                self.pad.touch.settings = self.settings.touch.clone();
+            }
+            self.pad.touch.force_crosshair =
+                !crate::touch_visible() || self.settings.keypad.enabled;
+            let changed =
+                horizon_client::android_runtime::keypad_enabled() != self.settings.keypad.enabled;
+            horizon_client::android_runtime::configure_keypad_settings(&self.settings.keypad);
+            if changed {
+                self.pad.touch.clear();
+                crate::touch_input(!self.settings.keypad.enabled);
+            }
+        }
         self.bind_mod_mappings();
         // LocalPlayer.refreshChatAbilities: the chat shows what the Chat option allows.
         self.refresh_chat_abilities();

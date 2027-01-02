@@ -41,6 +41,14 @@ impl Game<'_> {
     }
     #[cfg(test)]
     pub(super) fn hud(&mut self, size: [u32; 2]) -> HudBatch {
+        #[cfg(target_os = "android")]
+        if let Some(batch) = self.smartf3_hud(size) {
+            return batch;
+        }
+        #[cfg(target_os = "android")]
+        if let Some(batch) = self.smartf3_hud(size) {
+            return batch;
+        }
         let mut batch = HudBatch::new(size, self.settings.gui_scale_inputs());
         self.hud_into(size, &mut batch);
         batch
@@ -87,8 +95,11 @@ impl Game<'_> {
     }
     #[cfg(test)]
     pub(super) fn hud_layers(&mut self, size: [u32; 2]) -> HudBatch {
+        let margins = self.hud_safe_margins();
         let mut batch = HudBatch::new(size, self.settings.gui_scale_inputs());
         self.hud_layers_into(size, &mut batch);
+        #[cfg(target_os = "android")]
+        crate::documents::draw(&mut batch, &self.gui.atlas);
         batch
     }
     /// The `hud_status_layout` facts for this frame: the inputs of
@@ -165,7 +176,7 @@ impl Game<'_> {
             self.draw_screen_with_post_hook(batch);
             return;
         }
-        if !dialog && self.screen == Screen::Options {
+        if !dialog && self.screen == Screen::Options && !self.touch_editing() {
             if self.title.is_none() {
                 self.flush_skin_slots();
                 self.update_remote_skins();
@@ -181,6 +192,9 @@ impl Game<'_> {
             return;
         }
         self.settle_title_toasts();
+        if self.touch_editing() && self.title.is_some() {
+            return;
+        }
         if let Some(title) = &mut self.title {
             title.mods = self.settings.mods.installed.len();
             if std::mem::take(&mut title.onboarding_finished) {
@@ -328,12 +342,16 @@ impl Game<'_> {
             } else {
                 self.settings.attack_indicator
             };
+            #[cfg(target_os = "android")]
+            let indicator =
+                horizon_client::touch::attack_indicator(indicator, self.interaction_crosshair());
             let delay = horizon_client::attack_strength::delay(self.main_hand_attack_speed());
             let strength = self.hand_strength.scale(0.0, self.main_hand_attack_speed());
             // The 3D crosshair (F3) takes the 2D one's place.
             // Hud.extractCrosshair: a spectator only sees it over something to open.
             if self.camera_type.is_first_person()
-                && (!spectator || self.spectator_crosshair())
+                && (!spectator || cfg!(target_os = "android") || self.spectator_crosshair())
+                && self.interaction_crosshair()
                 && !self.debug_crosshair()
                 && !self.overlay_holds_view()
             {
@@ -392,6 +410,15 @@ impl Game<'_> {
                     };
                     draws.clear();
                     hud_layout::hotbar_into(wi, hi, &inputs, &mut draws);
+                    #[cfg(target_os = "android")]
+                    {
+                        draws = hud_layout::hotbar_with_attack_side(
+                            wi,
+                            hi,
+                            &inputs,
+                            Some(g.settings.touch.attack_indicator_left),
+                        );
+                    }
                     batch.stock_hotbar_origin =
                         Some(hud_layout::hotbar_origin(wi, hi).map(|v| v as f32));
                     hud_layout::paint_with_scratch(batch, &g.gui.atlas, &draws, &mut glyph_scratch);
@@ -738,6 +765,8 @@ impl Game<'_> {
         }
         self.draw_saving_indicator(batch);
         self.draw_every_toast(batch, !show_hud);
+        #[cfg(target_os = "android")]
+        crate::documents::draw(batch, &self.gui.atlas);
         if !dialog && self.server_packs.prompt.is_none() {
             self.remote_hud(batch);
             self.draw_editor_overlays(batch);

@@ -239,7 +239,30 @@ impl Game<'_> {
     /// says nothing about which side is down, so one being up means both
     /// Shifts, or both Controls, are.
     pub(super) fn heal_hold_latches(&mut self) {
-        let (shift, control) = (self.modifiers.shift_key(), self.modifiers.control_key());
+        #[cfg(target_os = "android")]
+        let custom_shift = self.android_custom_key_held(KeyCode::ShiftLeft)
+            || self.android_custom_key_held(KeyCode::ShiftRight)
+            || self
+                .pad
+                .holds_action(&self.settings.controller, "key.sneak");
+        #[cfg(not(target_os = "android"))]
+        let custom_shift = self
+            .pad
+            .holds_action(&self.settings.controller, "key.sneak");
+        #[cfg(target_os = "android")]
+        let custom_control = self.android_custom_key_held(KeyCode::ControlLeft)
+            || self.android_custom_key_held(KeyCode::ControlRight)
+            || self
+                .pad
+                .holds_action(&self.settings.controller, "key.sprint");
+        #[cfg(not(target_os = "android"))]
+        let custom_control = self
+            .pad
+            .holds_action(&self.settings.controller, "key.sprint");
+        let (shift, control) = (
+            self.modifiers.shift_key() || custom_shift,
+            self.modifiers.control_key() || custom_control,
+        );
         if !shift {
             for key in [KeyCode::ShiftLeft, KeyCode::ShiftRight] {
                 self.physical_keys.remove(&key);
@@ -269,10 +292,15 @@ impl Game<'_> {
                 Some(KeyCode::ControlLeft | KeyCode::ControlRight) => control,
                 _ => continue,
             };
+            // OS modifier bits describe physical keys, not an independently
+            // held controller/touch action. Its release is delivered by pad_action.
+            let held = held || self.pad.holds_action(&self.settings.controller, mapping);
             // A controller's stick click acts as the key without setting the modifier: it is held
             // while the pad holds it (or its release waits for a tick), not when the keyboard says.
             // Nor does the modifier say anything of a mod's (`set_mapping_down`) or agent's
             // (`--sneak`, `--sprint`) hold.
+            // OS modifier bits describe physical keys, not a held controller or touch action.
+            let held = held || self.pad.holds_action(&self.settings.controller, mapping);
             if !held && !toggle_held_by_other_source(slot, self.input_holds(mapping), &self.keys) {
                 self.toggles.0[slot].set_down(false, needs_toggle);
                 self.sync_toggle(slot);
@@ -373,6 +401,10 @@ impl Game<'_> {
         raw: KeyCode,
         source: Source,
     ) -> Result<()> {
+        #[cfg(target_os = "android")]
+        if !pressed && self.android_custom_key_held(key) {
+            return Ok(());
+        }
         // A physical press that reaches a mapping this way (the window mouse path for a
         // button bound to a key) says what plays, as `mapped_key_event` records for keys.
         // Pad and repeated/agent presses are not the keyboard's.
@@ -646,6 +678,10 @@ impl Game<'_> {
     }
     /// A mouse button while playing (window or control socket).
     pub(super) fn play_mouse(&mut self, button: MouseButton, pressed: bool) -> Result<()> {
+        #[cfg(target_os = "android")]
+        if !pressed && self.android_custom_mouse_held(button) {
+            return Ok(());
+        }
         if pressed {
             self.pvp_click(button);
         }

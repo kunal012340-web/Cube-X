@@ -611,6 +611,10 @@ impl Game<'_> {
                 && cy < oy + ty + 32.0
         });
         if let Some(i) = clicked {
+            #[cfg(target_os = "android")]
+            self.audio.play_button_click();
+            #[cfg(target_os = "android")]
+            self.audio.play_button_click();
             select_creative_tab(&mut self.creative_screen, &mut self.inv_clicks, i);
             self.build_screen();
             self.refresh_saved_hotbars();

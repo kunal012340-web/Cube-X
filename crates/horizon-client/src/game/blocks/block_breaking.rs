@@ -9,7 +9,7 @@ impl Game<'_> {
     /// and loses its `damage_per_block` on a block that doesn't break
     /// instantly (`ShearsItem`: on any block but fire).
     pub(super) fn mine_block_with_held(&mut self, name: &str, hardness: f32) {
-        let Some(stack) = self.inventory[self.selected].clone() else {
+        let Some(stack) = self.inventory.get(self.selected).cloned().flatten() else {
             return;
         };
         let Some(per_block) = self.items().mining_damage(&stack) else {

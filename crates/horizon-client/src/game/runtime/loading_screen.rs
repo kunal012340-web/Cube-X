@@ -78,6 +78,8 @@ pub(super) struct Loading {
     pub(super) progress: Progress,
     pub(super) receiver: Receiver<LoaderMsg>,
     pub(super) loaded: Option<std::result::Result<Loaded, String>>,
+    renderer_job: Option<JoinHandle<std::result::Result<Renderer, String>>>,
+    prepared_renderer: Option<Renderer>,
     /// The loader's `Done` arrived: its channel closing afterwards is expected.
     pub(super) delivered: bool,
     pub(super) handle: Option<JoinHandle<()>>,
@@ -115,6 +117,17 @@ impl Loading {
         }
     }
     pub(super) fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        #[cfg(target_os = "android")]
+        if let Some(renderer) = &mut self.renderer {
+            if let Err(error) = renderer.recreate_surface() {
+                self.error = Some(error);
+                crate::game::exit_app(event_loop);
+            } else if let Some(window) = &self.window {
+                let size = window.inner_size();
+                renderer.resize(size.width, size.height);
+            }
+            return;
+        }
         if self.window.is_some() {
             return;
         }
@@ -199,7 +212,7 @@ impl Loading {
                     stop.store(true, std::sync::atomic::Ordering::Relaxed);
                 }
                 self.error = Some(e);
-                event_loop.exit();
+                crate::game::exit_app(event_loop);
                 return;
             }
         }
@@ -225,7 +238,7 @@ impl Loading {
         follow_keymap(&mut event);
         if let Err(error) = self.menu_event(event_loop, event) {
             self.error = Some(error);
-            event_loop.exit();
+            crate::game::exit_app(event_loop);
         }
     }
     /// The menu bundle arrived: rebuild the loading screen with the real atlas
@@ -245,8 +258,13 @@ impl Loading {
             .as_ref()
             .map_or_else(Vec::new, |options| pack_finders::data_packs(&options.mods));
         super::startup_menu::list_menu_mods(&mut self.settings.mods);
-        self.menu
-            .set_root(root, source, &self.settings, additional.into(), &gui.splashes);
+        self.menu.set_root(
+            root,
+            source,
+            &self.settings,
+            additional.into(),
+            &gui.splashes,
+        );
         self.gui = Some(gui);
         self.title_drawn = false;
         horizon_client::ui_theme::reset_atlas();
@@ -284,20 +302,50 @@ impl Loading {
         self.ui_at = Some(Instant::now());
     }
     pub(super) fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        #[cfg(target_os = "android")]
+        if let (Some(w), Some(r)) = (&self.window, &mut self.renderer) {
+            let _ = crate::display::apply(w, r);
+        }
+        #[cfg(target_os = "android")]
+        self.menu_android_keyboard();
+        #[cfg(target_os = "android")]
+        if let Err(error) = self.menu_gamepad_frame(event_loop) {
+            self.error = Some(error);
+        }
+        #[cfg(target_os = "android")]
+        self.tick_menu_audio();
         // The loop may run once more after exit(): keep the first error, the
         // one that ended loading.
         if self.error.is_some() {
-            event_loop.exit();
+            crate::game::exit_app(event_loop);
             return;
         }
         if horizon_threads::stop_requests() > 0 {
             // No world is open yet: nothing to save.
-            event_loop.exit();
+            crate::game::exit_app(event_loop);
             return;
         }
         if let Err(error) = self.poll_menu_resources() {
             self.error = Some(error);
-            event_loop.exit();
+            crate::game::exit_app(event_loop);
+            return;
+        }
+        #[cfg(target_os = "android")]
+        if self.shown
+            && self
+                .renderer_job
+                .as_ref()
+                .is_some_and(|job| !job.is_finished())
+        {
+            // Never submit or present on the shared Vulkan Queue from android_main
+            // while the background worker is uploading textures or compiling pipelines.
+            crate::diagnostics::heartbeat(
+                "game_resource_loading",
+                || serde_json::json!({"gpu":self.renderer.as_ref().map(|r| &r.info.name)}),
+            );
+            event_loop.set_control_flow(ControlFlow::WaitUntil(
+                Instant::now() + Duration::from_millis(16),
+            ));
             return;
         }
         self.poll_menu_realms(event_loop);
@@ -326,6 +374,19 @@ impl Loading {
         event_loop.set_control_flow(ControlFlow::Poll);
     }
     pub(super) fn draw(&mut self) {
+        #[cfg(target_os = "android")]
+        if self.shown
+            && self
+                .renderer_job
+                .as_ref()
+                .is_some_and(|job| !job.is_finished())
+        {
+            crate::diagnostics::heartbeat(
+                "game_resource_loading",
+                || serde_json::json!({"gpu":self.renderer.as_ref().map(|r| &r.info.name)}),
+            );
+            return;
+        }
         let Some(size) = self
             .renderer
             .as_ref()
@@ -333,6 +394,17 @@ impl Loading {
         else {
             return;
         };
+        let now = Instant::now();
+        let frame_ms = self
+            .menu
+            .last_frame
+            .replace(now)
+            .map(|last| now.duration_since(last).as_secs_f32() * 1000.0);
+        #[cfg(target_os = "android")]
+        crate::diagnostics::heartbeat(
+            "game_resource_loading",
+            || serde_json::json!({"gpu":self.renderer.as_ref().map(|r| &r.info.name)}),
+        );
         let mut batch = HudBatch::new(size, self.settings.gui_scale_inputs());
         self.draw_menu(&mut batch);
         self.menu.frame_drawn((batch.width, batch.height));
@@ -414,6 +486,13 @@ impl Loading {
         let audio = if !options.execution_role.is_client() {
             Audio::silent(&loaded.pack.source)
         } else {
+            #[cfg(target_os = "android")]
+            {
+                self.menu.audio.take().unwrap_or_else(|| {
+                    Audio::with_device(&options.resources, &self.settings.sound_device)
+                })
+            }
+            #[cfg(not(target_os = "android"))]
             Audio::with_device(
                 &loaded.pack.source,
                 &self.settings.sound_device,
@@ -553,7 +632,7 @@ impl ApplicationHandler for App {
             App::Loading(loading) => {
                 loading.about_to_wait(event_loop);
                 if loading.error.is_some() {
-                    event_loop.exit();
+                    crate::game::exit_app(event_loop);
                     return;
                 }
                 match if loading.menu.reload_packs
@@ -589,6 +668,20 @@ impl ApplicationHandler for App {
     fn exiting(&mut self, event_loop: &ActiveEventLoop) {
         if let App::Ready(game) = self {
             game.exiting(event_loop);
+        }
+        #[cfg(target_os = "android")]
+        {
+            let error = match self {
+                App::Ready(game) => game.host.error.as_ref(),
+                App::Loading(loading) => loading.error.as_ref(),
+            };
+            if let Some(error) = error {
+                log::error!("Horizon: {error}");
+                let home = crate::backend::game_home();
+                crate::diagnostics::record_error(&error.to_string());
+                horizon_client::crash::report_error(&home, "client", &**error);
+                let _ = std::fs::write(home.join("android-error.txt"), error.to_string());
+            }
         }
     }
 }

@@ -130,6 +130,10 @@ impl Game<'_> {
             return;
         }
         let (slot, outside) = self.inventory_target();
+        #[cfg(target_os = "android")]
+        if slot.is_some() {
+            self.audio.play_button_click();
+        }
         // mouseClicked: `lastClickSlot = slot` for every press that reaches
         // the container, and the double click is the same slot and button
         // within 250 ms. A click outside records no slot, ending the chain.
