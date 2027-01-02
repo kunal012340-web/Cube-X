@@ -304,6 +304,559 @@ impl Game<'_> {
                 Unclaimed::Passes => {}
             }
         }
+        #[cfg(target_os = "android")]
+        if let WindowEvent::KeyboardInput { event, .. } = &mut event
+            && !matches!(event.physical_key, PhysicalKey::Code(_))
+            && let Some(code) =
+                horizon_client::keypad::resolve_key(event.physical_key, &event.logical_key)
+        {
+            event.physical_key = PhysicalKey::Code(code);
+        }
+        #[cfg(target_os = "android")]
+        if let WindowEvent::KeyboardInput { event, .. } = &event
+            && event.state == ElementState::Pressed
+            && let PhysicalKey::Code(key) = event.physical_key
+            && self.pad.touch.capture_custom_key_code(key)
+        {
+            self.settings.touch = self.pad.touch.settings.clone();
+            crate::platform::hide();
+            return;
+        }
+        #[cfg(target_os = "android")]
+        if let WindowEvent::KeyboardInput { event, .. } = &event
+            && let PhysicalKey::Code(key) = event.physical_key
+        {
+            let _ = horizon_client::android_runtime::note_input(
+                horizon_client::android_gamepad::InputMode::KeyboardMouse,
+            );
+            crate::touch_input(false);
+            if self.pad.touch_ui.virtual_mouse {
+                self.android_sync_pointer();
+            }
+            if event.state == ElementState::Pressed {
+                self.pad.hardware_keys.insert(key);
+            } else {
+                self.pad.hardware_keys.remove(&key);
+            }
+            if self.pad.custom_keys.contains(&key) {
+                return;
+            }
+        }
+        #[cfg(target_os = "android")]
+        if let WindowEvent::CursorMoved { device_id, .. }
+        | WindowEvent::MouseInput { device_id, .. }
+        | WindowEvent::MouseWheel { device_id, .. } = &event
+            && winit::platform::android::native_pointer_device(*device_id)
+        {
+            let _ = horizon_client::android_runtime::note_input(
+                horizon_client::android_gamepad::InputMode::KeyboardMouse,
+            );
+            crate::touch_input(false);
+            if self.pad.touch_ui.virtual_mouse {
+                self.android_sync_pointer();
+            }
+            if self.captured && !self.os_mouse_captured {
+                self.os_mouse_captured = crate::platform::capture_mouse(true);
+            }
+        }
+        #[cfg(target_os = "android")]
+        match &event {
+            WindowEvent::Touch(_) => {
+                crate::touch_input(true);
+                if self.os_mouse_captured {
+                    self.os_mouse_captured = false;
+                    let _ = crate::platform::capture_mouse(false);
+                }
+            }
+            WindowEvent::KeyboardInput {
+                device_id,
+                event,
+                is_synthetic: false,
+            } if event.state == ElementState::Pressed
+                && winit::platform::android::native_device_id(*device_id) > 0 =>
+            {
+                crate::touch_input(false);
+                if self.pad.touch_ui.virtual_mouse {
+                    self.android_sync_pointer();
+                }
+                if crate::keyboard_mouse_input() && self.captured && !self.os_mouse_captured {
+                    self.os_mouse_captured = crate::platform::capture_mouse(true);
+                }
+            }
+            _ => {}
+        }
+        #[cfg(target_os = "android")]
+        if !self.pad_in_menu()
+            && matches!(
+                horizon_client::android_runtime::input_mode(),
+                horizon_client::android_gamepad::InputMode::Touch
+                    | horizon_client::android_gamepad::InputMode::Controller
+            )
+            && matches!(&event, WindowEvent::KeyboardInput { event, .. }
+                if event.state == ElementState::Pressed
+                    && !matches!(event.logical_key, winit::keyboard::Key::Named(winit::keyboard::NamedKey::Escape | winit::keyboard::NamedKey::BrowserBack)))
+            && !matches!(&event, WindowEvent::KeyboardInput { event, .. }
+                if matches!(event.physical_key, PhysicalKey::Code(_)))
+        {
+            return;
+        }
+        #[cfg(target_os = "android")]
+        if let WindowEvent::KeyboardInput { event, .. } = &event {
+            match self.android_keypad_menu_key(event_loop, event) {
+                Ok(true) => return,
+                Ok(false) => {}
+                Err(error) => {
+                    log::warn!("Keypad menu: {error}");
+                    return;
+                }
+            }
+        }
+        #[cfg(target_os = "android")]
+        if self.android_aux_mouse(event_loop, id, &event) {
+            return;
+        }
+        #[cfg(target_os = "android")]
+        if let WindowEvent::KeyboardInput { event, .. } = &event
+            && let Some(key) =
+                horizon_client::keypad::resolve_key(event.physical_key, &event.logical_key)
+            && (!self.pad_in_menu() || event.state == ElementState::Released)
+            && horizon_client::android_runtime::keypad_key(
+                key,
+                event.state == ElementState::Pressed,
+            )
+        {
+            return;
+        }
+        #[cfg(target_os = "android")]
+        if matches!(&event,WindowEvent::KeyboardInput {event,..} if event.state==ElementState::Pressed && event.logical_key==winit::keyboard::Key::Named(winit::keyboard::NamedKey::BrowserBack))
+        {
+            if crate::platform::active() {
+                crate::platform::hide();
+                return;
+            }
+            if self.pad.touch.editor.is_some() {
+                if self.pad.touch.request_editor_back() {
+                    let _ = self.pad.touch.settings.save();
+                    self.settings.touch = self.pad.touch.settings.clone();
+                    self.pause = false;
+                }
+                return;
+            }
+            self.pad.touch.clear();
+            crate::platform::hide();
+            if let Err(e) = self.pad_back() {
+                log::warn!("Android Back: {e}");
+            }
+            return;
+        }
+        #[cfg(target_os = "android")]
+        if self.pad.touch.editor.is_some()
+            && matches!(&event,WindowEvent::KeyboardInput{event,..}
+            if event.state==ElementState::Pressed && event.physical_key==PhysicalKey::Code(KeyCode::Escape))
+        {
+            if crate::platform::active() {
+                crate::platform::hide();
+                return;
+            }
+            if self.pad.touch.request_editor_back() {
+                let _ = self.pad.touch.settings.save();
+                self.settings.touch = self.pad.touch.settings.clone();
+                self.pause = false;
+            }
+            return;
+        }
+        #[cfg(target_os = "android")]
+        if let WindowEvent::KeyboardInput { event, .. } = &event
+            && event.state == ElementState::Pressed
+        {
+            if self.pad.touch.editor.is_some() {
+                if let PhysicalKey::Code(code) = event.physical_key
+                    && self.pad.touch.capture_custom_key_code(code)
+                {
+                    self.settings.touch = self.pad.touch.settings.clone();
+                    crate::platform::hide();
+                    return;
+                }
+                if let Some(txt) = event.text.as_deref()
+                    && self.pad.touch.capture_custom_text(txt)
+                {
+                    self.settings.touch = self.pad.touch.settings.clone();
+                    crate::platform::hide();
+                    return;
+                }
+            }
+            if self.pad.touch_ui.custom_input_picker != horizon_client::touch::PickerStep::None {
+                if let PhysicalKey::Code(code) = event.physical_key
+                    && let Some(token) = self.pad.touch_ui.capture_custom_input_key(code)
+                {
+                    crate::platform::hide();
+                    self.android_custom_token_tap(&token);
+                    return;
+                }
+                if let Some(txt) = event.text.as_deref()
+                    && let Some(token) = self.pad.touch_ui.capture_custom_input_text(txt)
+                {
+                    crate::platform::hide();
+                    self.android_custom_token_tap(&token);
+                    return;
+                }
+            }
+        }
+        #[cfg(target_os = "android")]
+        if let WindowEvent::KeyboardInput { event, .. } = &event
+            && event.state == ElementState::Pressed
+            && self
+                .pad
+                .touch
+                .editor
+                .as_ref()
+                .is_some_and(|e| e.editing_button_label)
+        {
+            if let PhysicalKey::Code(code) = event.physical_key {
+                if matches!(code, KeyCode::Backspace | KeyCode::Enter | KeyCode::Escape) {
+                    let out = horizon_client::osk::Output::Key(code);
+                    horizon_client::touch_ui::apply_editor_button_label_output(
+                        &mut self.pad.touch,
+                        &out,
+                    );
+                    self.settings.touch = self.pad.touch.settings.clone();
+                    if horizon_client::touch_ui::output_dismisses(&out) {
+                        crate::platform::hide();
+                    }
+                    return;
+                }
+            }
+            if let Some(txt) = event.text.as_deref()
+                && !txt.is_empty()
+            {
+                let out = horizon_client::osk::Output::Text(txt.to_owned());
+                horizon_client::touch_ui::apply_editor_button_label_output(
+                    &mut self.pad.touch,
+                    &out,
+                );
+                self.settings.touch = self.pad.touch.settings.clone();
+                return;
+            }
+        }
+        #[cfg(target_os = "android")]
+        if let WindowEvent::KeyboardInput { event, .. } = &event
+            && event.state == ElementState::Pressed
+            && (self
+                .pad
+                .touch
+                .editor
+                .as_ref()
+                .is_some_and(|e| e.save_dialog_open)
+                || self.pad.touch_ui.preset_dialog.is_some())
+        {
+            if let PhysicalKey::Code(code) = event.physical_key {
+                if matches!(code, KeyCode::Backspace | KeyCode::Enter | KeyCode::Escape) {
+                    let out = horizon_client::osk::Output::Key(code);
+                    horizon_client::touch_ui::apply_editor_or_preset_output(
+                        self.pad.touch.editor.as_mut(),
+                        self.pad.touch_ui.preset_dialog.as_mut(),
+                        &out,
+                    );
+                    if horizon_client::touch_ui::output_dismisses(&out) {
+                        crate::platform::hide();
+                    }
+                    return;
+                }
+            }
+            if let Some(txt) = event.text.as_deref()
+                && !txt.is_empty()
+            {
+                let out = horizon_client::osk::Output::Text(txt.to_owned());
+                horizon_client::touch_ui::apply_editor_or_preset_output(
+                    self.pad.touch.editor.as_mut(),
+                    self.pad.touch_ui.preset_dialog.as_mut(),
+                    &out,
+                );
+                if horizon_client::touch_ui::output_dismisses(&out) {
+                    crate::platform::hide();
+                }
+                return;
+            }
+        }
+        #[cfg(target_os = "android")]
+        if let WindowEvent::Touch(touch) = &event {
+            use winit::event::TouchPhase;
+            self.last_input = Instant::now();
+            self.pad.menu.keyboard_focus = false;
+            let size = if let Some(r) = self.renderer.as_ref() {
+                winit::dpi::PhysicalSize::new(r.config.width, r.config.height)
+            } else if let Some(w) = self.window.as_ref() {
+                w.inner_size()
+            } else {
+                return;
+            };
+            self.pad.touch.viewport(size.width, size.height);
+            if self.pad.touch.editor.is_some() {
+                let ended = matches!(touch.phase, TouchPhase::Ended | TouchPhase::Cancelled);
+                let mut b = HudBatch::new([size.width, size.height]);
+                if horizon_client::touch_ui::touch_hud_editor(
+                    &mut self.pad.touch,
+                    &mut b,
+                    &self.gui.atlas,
+                    touch.id,
+                    [
+                        touch.location.x as f32 / size.width.max(1) as f32,
+                        touch.location.y as f32 / size.height.max(1) as f32,
+                    ],
+                    touch.phase == TouchPhase::Started,
+                    ended,
+                ) {
+                    self.pause = false;
+                }
+                self.settings.touch = self.pad.touch.settings.clone();
+                if std::mem::take(&mut self.pad.touch.clicked) {
+                    self.audio.play_button_click();
+                    self.android_touch_haptic(10);
+                }
+                return;
+            }
+            match self.android_aux_touch(touch, event_loop, id) {
+                Ok(true) => return,
+                Ok(false) => {}
+                Err(error) => {
+                    log::error!("Android input: {error}");
+                    return;
+                }
+            }
+            if touch.phase == TouchPhase::Cancelled {
+                self.pad.touch.clear();
+                return;
+            }
+            let overlay_point = [
+                touch.location.x as f32 / size.width.max(1) as f32,
+                touch.location.y as f32 / size.height.max(1) as f32,
+            ];
+            let in_menu = self.pad_in_menu();
+            let waiting_for_key = self.screen == Screen::Options && self.options_waiting_for_key();
+            self.pad.touch.in_menu = in_menu && !waiting_for_key;
+            self.pad.touch.in_inventory =
+                matches!(self.screen, Screen::Inventory | Screen::Creative);
+            let touch_controls_hidden = !crate::touch_visible()
+                && self.pad.touch.hud_opacity_scale <= 0.01
+                && self.pad.touch.editor.is_none();
+            if in_menu
+                && self.pad.touch.consume_ignored(
+                    touch.id,
+                    matches!(touch.phase, TouchPhase::Ended | TouchPhase::Cancelled),
+                )
+            {
+                return;
+            }
+            let menu_custom_hit = !touch_controls_hidden
+                && in_menu
+                && !self.settings.keypad.enabled
+                && (self.pad.touch.owns_pointer(touch.id)
+                    || (touch.phase == TouchPhase::Started
+                        && self.pad.touch.custom_at(overlay_point).is_some()));
+            let inventory_control = !touch_controls_hidden
+                && (self.android_inventory_controls() || self.pad.touch.in_menu)
+                && (self.pad.touch.owns_pointer(touch.id)
+                    || (touch.phase == TouchPhase::Started
+                        && self.pad.touch.control_at_point(overlay_point)));
+            if inventory_control
+                && touch.phase == TouchPhase::Started
+                && self.pad.touch.custom_at(overlay_point).is_none()
+                && self.pad.touch.control_at(overlay_point)
+                    == Some(horizon_client::touch::Control::Sneak)
+            {
+                self.pad.touch.inventory_shift ^= true;
+                self.audio.play_button_click();
+                self.android_touch_haptic(10);
+                self.pad.touch.ignore(touch.id);
+                return;
+            }
+            if (menu_custom_hit || inventory_control)
+                && self.pad.touch.menu_update(
+                    touch.id,
+                    overlay_point,
+                    touch.phase == TouchPhase::Started,
+                    matches!(touch.phase, TouchPhase::Ended | TouchPhase::Cancelled),
+                )
+            {
+                self.android_custom_events();
+                if std::mem::take(&mut self.pad.touch.clicked) {
+                    self.audio.play_button_click();
+                }
+                return;
+            }
+            if inventory_control
+                && touch.phase == TouchPhase::Started
+                && self.pad.touch.custom_at(overlay_point).is_none()
+                && let Some(control) = self.pad.touch.control_at(overlay_point)
+                && !matches!(
+                    control,
+                    horizon_client::touch::Control::Debug
+                        | horizon_client::touch::Control::Settings
+                        | horizon_client::touch::Control::Perspective
+                )
+            {
+                self.pad.touch.ignore(touch.id);
+                if matches!(
+                    control,
+                    horizon_client::touch::Control::Inventory
+                        | horizon_client::touch::Control::Pause
+                ) && let Err(error) = self.pad_back()
+                {
+                    log::warn!("Touch inventory close: {error}");
+                }
+                return;
+            }
+            if !self.pad_in_menu() || (inventory_control && self.android_inventory_controls()) {
+                if touch_controls_hidden
+                    || (!crate::touch_visible() && !self.settings.keypad.enabled)
+                {
+                    return;
+                }
+                self.pad.in_use = true;
+                if !self.pad_in_menu() && !self.captured && self.focused {
+                    self.capture(true);
+                }
+                if touch.phase == TouchPhase::Started {
+                    let batch = HudBatch::new([size.width, size.height]);
+                    let point = [
+                        touch.location.x as f32 / batch.scale,
+                        touch.location.y as f32 / batch.scale,
+                    ];
+                    if let Some(slot) =
+                        horizon_client::touch::hotbar_slot(batch.width, batch.height, point)
+                        && !self.pad.touch.control_at_point([
+                            touch.location.x as f32 / size.width.max(1) as f32,
+                            touch.location.y as f32 / size.height.max(1) as f32,
+                        ])
+                    {
+                        self.selected = slot;
+                        self.pad.touch.ignore(touch.id);
+                        return;
+                    }
+                }
+                if touch.phase == TouchPhase::Started {
+                    self.pad.touch.projectile_crosshair = self.touch_projectile_crosshair();
+                    self.pad.touch.hold_uses_item = self.touch_item_held_use();
+                }
+                let raw_delta = self.pad.touch.update(
+                    touch.id,
+                    [
+                        touch.location.x as f32 / size.width.max(1) as f32,
+                        touch.location.y as f32 / size.height.max(1) as f32,
+                    ],
+                    touch.phase == TouchPhase::Started,
+                    matches!(touch.phase, TouchPhase::Ended | TouchPhase::Cancelled),
+                );
+                if self.pad.touch.has_pending_key_events() {
+                    self.android_custom_events();
+                    self.pad.touch.projectile_crosshair = self.touch_projectile_crosshair();
+                    self.pad.touch.hold_uses_item = self.touch_item_held_use();
+                }
+                if self.pad.touch_ui.virtual_mouse
+                    && (raw_delta[0] != 0.0 || raw_delta[1] != 0.0)
+                    && let Some(b) = self.gui_scale()
+                {
+                    let vm_sens = self
+                        .pad
+                        .touch
+                        .settings
+                        .virtual_mouse_sensitivity
+                        .clamp(0.25, 4.0);
+                    self.cursor = (
+                        (self.cursor.0 + raw_delta[0] * b.width * vm_sens).clamp(0.0, b.width),
+                        (self.cursor.1 + raw_delta[1] * b.height * vm_sens).clamp(0.0, b.height),
+                    );
+                }
+                let delta = horizon_client::touch::camera_delta_with_mouse(
+                    raw_delta,
+                    size.width,
+                    size.height,
+                    &self.pad.touch.settings,
+                    self.settings.sensitivity,
+                    self.settings.invert_x,
+                    self.settings.invert_y,
+                    self.zoom_turn_scale() as f32,
+                );
+                if delta[0] != 0.0 || delta[1] != 0.0 {
+                    self.tutorial
+                        .mouse(f64::from(delta[0]), f64::from(delta[1]));
+                    self.turn_player(f64::from(delta[0]) / 0.15, f64::from(delta[1]) / 0.15);
+                }
+                if self.pad.touch.chat_requested {
+                    self.audio.play_button_click();
+                    self.pad.touch.clear();
+                    if let Err(error) = self.key_pressed(KeyCode::KeyT) {
+                        log::warn!("Touch chat: {error}");
+                    }
+                    self.android_show_keyboard();
+                } else if self.pad.touch.settings_requested {
+                    self.android_release_touch_keys(true);
+                    self.audio.play_button_click();
+                    self.open_options(false);
+                } else if std::mem::take(&mut self.pad.touch.debug_requested) {
+                    self.audio.play_button_click();
+                    if !self.pad.touch_ui.key_held(KeyCode::F3) {
+                        use horizon_client::debug_keys::KeyAction;
+                        self.debug_key(KeyCode::F3, KeyAction::Press);
+                        self.debug_key(KeyCode::F3, KeyAction::Release);
+                    }
+                } else if std::mem::take(&mut self.pad.touch.perspective_requested) {
+                    self.audio.play_button_click();
+                    if let Err(error) = self.key_pressed(KeyCode::F5) {
+                        log::warn!("Touch perspective: {error}");
+                    }
+                }
+            } else {
+                if !self.android_inventory_controls() {
+                    self.pad.touch.clear_world_gesture();
+                }
+                self.android_sync_pointer();
+                if !matches!(self.screen, Screen::Inventory | Screen::Creative) {
+                    self.android_menu_touch(touch, event_loop, id);
+                    return;
+                }
+                if self.pad.touch_ui.virtual_mouse {
+                    self.android_virtual_touch(touch, event_loop, id);
+                    return;
+                }
+                self.handle_window_event(
+                    event_loop,
+                    id,
+                    WindowEvent::CursorMoved {
+                        device_id: touch.device_id,
+                        position: touch.location,
+                    },
+                );
+                if touch.phase != TouchPhase::Moved {
+                    self.handle_window_event(
+                        event_loop,
+                        id,
+                        WindowEvent::MouseInput {
+                            device_id: touch.device_id,
+                            button: MouseButton::Left,
+                            state: if touch.phase == TouchPhase::Started {
+                                ElementState::Pressed
+                            } else {
+                                ElementState::Released
+                            },
+                        },
+                    );
+                }
+                if touch.phase == TouchPhase::Ended {
+                    let b = self.gui_scale();
+                    if let Some(b) = b {
+                        let p = [
+                            touch.location.x as f32 / b.scale,
+                            touch.location.y as f32 / b.scale,
+                        ];
+                        if crate::platform::field_at(p) {
+                            self.android_show_keyboard();
+                        }
+                    }
+                }
+            }
+            return;
+        }
         follow_keymap(&mut event);
         // The button as reported, before Ctrl-click emulation swaps it: the
         // physical-input queries read this, and it is kept current even for
@@ -582,6 +1135,18 @@ impl Game<'_> {
                     input_trace::InputOrigin::Game,
                 );
             } else {
+                #[cfg(target_os = "android")]
+                {
+                    let uncapped = (!self.settings.vsync || self.settings.max_fps >= 260)
+                        && !self.settings.horizon.battery;
+                    if uncapped {
+                        let id = w.id();
+                        self.handle_window_event(event_loop, id, WindowEvent::RedrawRequested);
+                    } else {
+                        w.request_redraw();
+                    }
+                }
+                #[cfg(not(target_os = "android"))]
                 w.request_redraw();
             }
         } else if self.options.headless {
@@ -611,7 +1176,42 @@ impl Game<'_> {
 }
 
 impl ApplicationHandler for Game<'_> {
+    #[cfg(target_os = "android")]
+    fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
+        // Android may recreate the surface while the IME changes window size.
+        // Preserve the text session; Android hides its window on real backgrounding.
+        self.android_release_touch_keys(true);
+        self.capture(false);
+        self.keys.clear();
+        self.physical_keys.clear();
+        self.pad.touch.clear();
+        if self.title.is_none() && self.screen == Screen::Playing {
+            self.screen = Screen::Paused;
+        }
+        if let Some(renderer) = &mut self.renderer {
+            renderer.suspend_surface();
+        }
+    }
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        #[cfg(target_os = "android")]
+        if let Some(renderer) = &mut self.renderer {
+            if let Some(window) = &self.window {
+                match crate::display::prepare(window) {
+                    Ok(Some(size)) => renderer.resize(size[0], size[1]),
+                    Ok(None) => {}
+                    Err(error) => log::warn!("Android display scale on resume: {error}"),
+                }
+            }
+            if let Err(error) = renderer.recreate_surface() {
+                self.error = Some(error);
+                crate::game::exit_app(event_loop);
+            } else if let Some(window) = &self.window {
+                let size = window.inner_size();
+                renderer.resize(size.width, size.height);
+            }
+            self.previous = Instant::now();
+            return;
+        }
         if self.window.is_some() {
             return;
         }
@@ -663,7 +1263,7 @@ impl ApplicationHandler for Game<'_> {
             }
             Err(e) => {
                 self.error = Some(e.into());
-                event_loop.exit();
+                crate::game::exit_app(event_loop);
                 return;
             }
         }

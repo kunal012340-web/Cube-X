@@ -180,6 +180,11 @@ impl StartupMenu {
         {
             options.rules.rebind_registry(registry.clone());
         }
+        // A mod's settings page opened from Options > Mods at the title.
+        if self.screen == Screen::Mod && self.title.is_some() {
+            self.draw_mod_screen(&mut batch);
+            return batch;
+        }
         if let Some(title) = &mut self.title {
             title.set_rule_registry(registry);
         }

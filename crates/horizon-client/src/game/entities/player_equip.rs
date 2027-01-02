@@ -123,7 +123,7 @@ impl Game<'_> {
             .zip(slots)
             .map(|(s, n)| (s.as_ref(), n))
             .collect();
-        equipped.push((self.inventory[self.selected].as_ref(), "mainhand"));
+        equipped.push((self.inventory.get(self.selected).and_then(Option::as_ref), "mainhand"));
         equipped.push((self.offhand.as_ref(), "offhand"));
         // `collectEquipmentChanges`: a broken stack's modifiers never apply.
         let broken: Vec<bool> = equipped

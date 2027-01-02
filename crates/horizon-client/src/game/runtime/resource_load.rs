@@ -874,7 +874,9 @@ pub(super) fn load_resources_with_source(
     // The block entity renderer's face visibility: the meshes' own, whose
     // shapes already hold their faces, not a second load of the same tables.
     let visibility = pack.context.tables.visibility.clone();
-    let rest_loader = if menu {
+    // On Android, complete all rest resources and worldgen preload on the loading worker
+    // before transitioning to the MC Title Menu so the title menu never freezes on handoff.
+    let rest_loader = if menu && !cfg!(target_os = "android") {
         let resources = resources.clone();
         let resource_root = resolved.clone();
         let vanilla_root = vanilla_root.to_owned();
@@ -931,6 +933,15 @@ pub(super) fn load_resources_with_source(
             .rest
             .set(rest)
             .map_err(|_| "world resources already loaded")?;
+        if menu {
+            world_loading::preload_world_data_now(&root, assets.registry);
+            progress.set(9);
+            horizon_client::telemetry::mark_rest_ready();
+            log::info!(
+                "Horizon: rest-ready after {} ms",
+                started.elapsed().as_millis()
+            );
+        }
         None
     };
     // The world tables load (above) while the handoff's CPU work is done: the

@@ -163,6 +163,7 @@ impl Options {
                 .and_then(|()| std::env::set_current_dir(&dir))
                 .map_err(|e| format!("game folder {}: {e}", dir.display()))?;
         }
+        horizon_client::skins::appearance::configure(std::path::Path::new("."))?;
         // Vanilla's quick play (Main, QuickPlay.joinSingleplayerWorld): only a
         // world that exists opens; else the title screen. --world also creates one.
         if let Some(world) = o.quick_play.take() {
@@ -257,6 +258,8 @@ impl Options {
             quick_play: None,
             session_file: std::env::var("HORIZON_SESSION_FILE").ok(),
             session_stdin: false,
+            disabled_mods: Vec::new(),
+            enabled_mods: Vec::new(),
         };
         for argument in rest {
             match argument {

@@ -203,6 +203,21 @@ impl Game<'_> {
             }
         }
     }
+    /// A touch or pad button on sneak or sprint: the mapping always takes the
+    /// press, even while a screen is open. `mapped_key` drops a press behind a
+    /// screen, which is why the on-screen Sneak and Sprint buttons went dead.
+    fn hold_toggle(&mut self, slot: usize, down: bool) -> Result<()> {
+        use horizon_client::keymapping::KeyAction;
+        let needs_toggle = [self.settings.toggle_crouch, self.settings.toggle_sprint][slot];
+        let action = if down {
+            KeyAction::Press
+        } else {
+            KeyAction::Release
+        };
+        self.toggles.key(slot, action, false, needs_toggle);
+        self.sync_toggle(slot);
+        Ok(())
+    }
     /// Let a held sneak, sprint or modifier key go when the keyboard reports
     /// its modifier up. A release does not always reach the mapping: a screen
     /// reads presses only, and an unfocused window is given no release at all,

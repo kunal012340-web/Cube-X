@@ -195,6 +195,9 @@ impl Game<'_> {
                 self.audio.play(sound, None, 1.0, 1.0);
             }
         }
+        if self.touch_editing() && self.title.is_some() {
+            return batch;
+        }
         if let Some(title) = &self.title {
             for found in title.lan_found_narrations((w, h)) {
                 self.say_system_queued(&found);

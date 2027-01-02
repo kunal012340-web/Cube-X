@@ -69,6 +69,9 @@ impl Game<'_> {
         let zoom = self.zoom_turn_scale();
         self.turn_player(x * zoom, y * zoom);
     }
+    pub(super) fn singleplayer_paused(&self) -> bool {
+        self.pause || self.pauses_game()
+    }
     /// `Minecraft.pause`: a single-player game with a pausing screen open.
     pub(super) fn pauses_game(&self) -> bool {
         self.has_singleplayer_server()

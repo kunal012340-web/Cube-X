@@ -1017,6 +1017,14 @@ impl LevelAccess for GameLevel<'_> {
         self.world.cardinal_blocks(pos.x, pos.y, pos.z)
     }
     fn set_raw(&mut self, pos: BlockPos, state: BlockStateId) -> Option<BlockStateId> {
+        self.set_raw_with_flags(pos, state, horizon_world::level::flags::UPDATE_ALL)
+    }
+    fn set_raw_with_flags(
+        &mut self,
+        pos: BlockPos,
+        state: BlockStateId,
+        flags: i32,
+    ) -> Option<BlockStateId> {
         // `Level.setBlock`: a server level of the Debug preset never changes.
         if self.debug && !self.client_side {
             return None;

@@ -6,6 +6,14 @@ use super::*;
 pub(in crate::game) mod app_hook;
 use app_hook::GameApp;
 
+fn exit_app(events: &dyn event_loop::EventLoopCtl) {
+    #[cfg(target_os = "android")]
+    horizon_client::android_runtime::return_to_launcher();
+    #[cfg(not(target_os = "android"))]
+    events.exit();
+    #[cfg(target_os = "android")]
+    let _ = events;
+}
 /// The window system ended the event loop with a failure (on Linux, a compositor dropping the
 /// connection after a protocol error) while fullscreen was on: the next start opens windowed, so a
 /// fullscreen the system can't show doesn't crash every launch (#2904).
@@ -137,7 +145,7 @@ impl Loading {
             Ok(w) => Arc::new(w),
             Err(e) => {
                 self.error = Some(e.into());
-                event_loop.exit();
+                crate::game::exit_app(event_loop);
                 return;
             }
         };
@@ -459,6 +467,7 @@ impl Loading {
             super::graphics_tuning::ready_at_title(&self.vanilla_root, &game.settings);
         }
         game.apply_settings();
+        let _ = horizon_client::spans::take();
         game.previous = Instant::now();
         // Minecraft.onGameLoadFinished: a start that made it this far is clean.
         game.settings.file.set(
@@ -483,6 +492,17 @@ pub(super) enum App {
     Ready(Box<dyn GameApp<'static>>),
 }
 impl ApplicationHandler for App {
+    #[cfg(target_os = "android")]
+    fn suspended(&mut self, event_loop: &ActiveEventLoop) {
+        match self {
+            App::Ready(game) => game.suspended(event_loop),
+            App::Loading(loading) => {
+                if let Some(renderer) = &mut loading.renderer {
+                    renderer.suspend_surface();
+                }
+            }
+        }
+    }
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         match self {
             App::Loading(loading) => loading.resumed(event_loop),
@@ -496,8 +516,18 @@ impl ApplicationHandler for App {
         }
     }
     fn device_event(&mut self, event_loop: &ActiveEventLoop, id: DeviceId, event: DeviceEvent) {
-        if let App::Ready(game) = self {
-            game.device_event(event_loop, id, event);
+        match self {
+            App::Ready(game) => game.device_event(event_loop, id, event),
+            App::Loading(_loading) =>
+            {
+                #[cfg(target_os = "android")]
+                if _loading.settings.controller.enabled {
+                    horizon_client::android_runtime::gamepad_event(
+                        winit::platform::android::native_device_id(id),
+                        &event,
+                    );
+                }
+            }
         }
     }
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
@@ -506,6 +536,14 @@ impl ApplicationHandler for App {
             Ready(Box<dyn GameApp<'static>>),
             Done,
             Failed(Box<dyn std::error::Error>),
+        }
+        #[cfg(target_os = "android")]
+        if matches!(self, App::Loading(loading) if loading.renderer.as_ref().is_some_and(|r| r.suspended))
+        {
+            // A ready worker must not recreate a surface while Android owns
+            // no native window. Its messages stay queued until resumed.
+            event_loop.set_control_flow(ControlFlow::Wait);
+            return;
         }
         let step = match self {
             App::Ready(game) => {
@@ -539,12 +577,12 @@ impl ApplicationHandler for App {
         match step {
             Step::Waiting => {}
             Step::Ready(game) => *self = App::Ready(game),
-            Step::Done => event_loop.exit(),
+            Step::Done => crate::game::exit_app(event_loop),
             Step::Failed(e) => {
                 if let App::Loading(loading) = self {
                     loading.error = Some(e);
                 }
-                event_loop.exit();
+                crate::game::exit_app(event_loop);
             }
         }
     }

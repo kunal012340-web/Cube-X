@@ -287,10 +287,26 @@ impl Game<'_> {
     /// and a sneak the key no longer held: #4166's in-game report), so a
     /// cached key set is not vanilla's answer.
     pub(super) fn has_shift_down(&self) -> bool {
+        #[cfg(target_os = "android")]
+        if (matches!(self.screen, Screen::Inventory | Screen::Creative)
+            && self.pad.touch.inventory_shift)
+            || self.pad.touch_ui.modifier_latched(KeyCode::ShiftLeft)
+            || self.pad.custom_keys.contains(&KeyCode::ShiftLeft)
+            || self.pad.custom_keys.contains(&KeyCode::ShiftRight)
+        {
+            return true;
+        }
         self.modifiers.shift_key()
     }
     /// The same live word for Control (`InputWithModifiers.hasControlDown`).
     pub(super) fn has_control_down(&self) -> bool {
+        #[cfg(target_os = "android")]
+        if self.pad.touch_ui.modifier_latched(KeyCode::ControlLeft)
+            || self.pad.custom_keys.contains(&KeyCode::ControlLeft)
+            || self.pad.custom_keys.contains(&KeyCode::ControlRight)
+        {
+            return true;
+        }
         self.modifiers.control_key()
     }
 

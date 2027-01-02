@@ -22,6 +22,21 @@ pub(super) fn prepare_renderer_textures(
     )
 }
 
+/// Game API selection stays separate from the installer's recovery UI.
+fn rendering_api(
+    settings: &horizon_client::settings::Settings,
+) -> horizon_client::graphics::GraphicsApi {
+    #[cfg(target_os = "android")]
+    {
+        let _ = settings;
+        horizon_client::android_runtime::graphics_api()
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        settings.horizon.api
+    }
+}
+
 /// Upload pack textures and create the renderer on the window's device.
 pub(super) fn build_renderer(
     window: Arc<Window>,
@@ -283,6 +298,7 @@ pub(super) fn loading_frame(hud: &HudBatch) -> Frame<'_> {
         chunk_fade: 0.0,
         post_effects: horizon_client::post_chain::Request::none(),
         menu_blur: None,
+        menu_blur_cache: false,
     }
 }
 
