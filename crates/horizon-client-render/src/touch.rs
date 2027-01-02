@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 //! Multitouch input using the engine's existing controller actions.
 use crate::gamepad::{Button, PadState};
 use crate::hud::{HudAtlas, HudBatch, rgba};
@@ -215,120 +214,10 @@ pub struct TouchControls {
     tap_aim: Option<[f32; 2]>,
     pending_tap: Option<bool>,
     aspect: f32,
-=======
-// Adapted from Starling (https://github.com/starling-client/starling, `android` branch at
-// 150a414b09a1, `crates/horizon-client-render/src/touch.rs`), written by Vasysik and the
-// Starling contributors. Copyright (c) 2026 Ludovic Marie and the Horizon contributors, under the
-// same MIT license as Horizon (LICENSE at the repository root).
-
-//! On-screen touch controls for touch-screen devices (Android first). Nothing
-//! here runs unless a touch surface is in use.
-//!
-//! [`TouchControls`] turns fingers into the controller state the game already
-//! reads ([`PadState`]). Each finger gets a role when it lands (the joystick or
-//! D-pad, a button, or a look gesture on the world) and keeps it until it
-//! lifts, so moving, looking and pressing never take each other's fingers.
-pub mod aim;
-mod custom;
-mod draw;
-pub mod layout;
-pub use aim::{
-    attack_indicator, camera_delta, hotbar_slot, item_places_entity_on_tap, item_uses_on_tap,
-    projectile_crosshair, screen_direction,
-};
-pub use custom::CustomButton;
-pub use layout::{Control, Mode, Placement, Settings};
-
-use crate::gamepad::{Button, PadState};
-use std::collections::BTreeMap;
-use std::time::{Duration, Instant};
-
-/// A world touch held this long without dragging becomes a hold (mining, eating).
-const HOLD_DELAY: Duration = Duration::from_millis(350);
-/// How long the marker of a short world tap stays.
-const MARKER_TIME: Duration = Duration::from_millis(180);
-/// Two taps on the D-pad's sneak button closer than this toggle crouching.
-const DOUBLE_TAP: Duration = Duration::from_millis(300);
-/// A look finger that moves farther than this (a fraction of the surface
-/// height) is a camera drag, not a tap.
-const DRAG_SLOP: f32 = 0.018;
-/// The swap-hands action a [`Control::Offhand`] tap sends.
-const SWAP_HANDS: &str = "action:key.swapOffhand";
-
-/// What a finger does, decided when it lands.
-#[derive(Clone, Copy, Debug)]
-enum Role {
-    /// Drives the joystick or D-pad, measured from this anchor.
-    Move([f32; 2]),
-    /// Turns the camera; without a drag, a short tap or a long hold acts on
-    /// the world where it landed.
-    Look {
-        start: [f32; 2],
-        since: Instant,
-        /// Moved past [`DRAG_SLOP`]: a camera turn, not a tap.
-        dragged: bool,
-        /// Whether a hold uses the item (eat, draw a bow) instead of mining,
-        /// as [`TouchControls::hold_uses_item`] said when the finger landed.
-        held_use: bool,
-        /// Became a hold before it dragged; it keeps acting while it turns.
-        committed: bool,
-    },
-    /// Landed on a control that acted at once; nothing more until it lifts.
-    Ignore,
-    /// Holds the shield up.
-    Shield,
-    /// Holds a controller button.
-    Button(Button),
-}
-
-/// The on-screen controls' input state. The game feeds it touches with
-/// [`Self::update`] and reads [`Self::poll_state`] once a tick.
-#[derive(Default)]
-pub struct TouchControls {
-    pub settings: Settings,
-    /// The game needs the crosshair whatever the scheme.
-    pub force_crosshair: bool,
-    /// The held item is aimed along the crosshair ([`projectile_crosshair`]).
-    pub projectile_crosshair: bool,
-    /// The player has a shield, so the shield button may show.
-    pub shield_available: bool,
-    /// Only the shortcut buttons (chat, pause, settings, F3, F5): a keyboard
-    /// or controller moves the player.
-    pub auxiliary_only: bool,
-    /// The use button would act on what the crosshair points at (shown with
-    /// `contextual_interact` in the tap schemes).
-    pub context_use: bool,
-    /// Flying: jump and sneak move up and down.
-    pub vertical_movement: bool,
-    pub swimming: bool,
-    pub mounted: bool,
-    /// The player is sneaking: the sneak button shows held.
-    pub sneaking: bool,
-    /// How far the block under a world hold is broken (0..1), drawn in the
-    /// touch marker.
-    pub break_progress: f32,
-    /// The inventory is open: see [`Self::inventory_update`].
-    pub inventory_mode: bool,
-    /// Shift is held in the inventory (the sneak button shows held).
-    pub inventory_shift: bool,
-    /// A long hold on the world uses the held item instead of mining. Read when
-    /// a finger lands, so a change mid-hold (the last apple eaten) can't turn
-    /// eating into mining.
-    pub hold_uses_item: bool,
-    /// Where this tick's world action aims (0..1 of the surface), set by
-    /// [`Self::poll_state`].
-    pub aim: Option<[f32; 2]>,
-    /// A world hold is active this tick, and whether it uses the item.
-    pub holding: bool,
-    pub holding_use: bool,
-    /// A button was pressed; the game plays the click and clears it.
-    pub clicked: bool,
->>>>>>> c666da0c
     pub chat_requested: bool,
     pub settings_requested: bool,
     pub debug_requested: bool,
     pub perspective_requested: bool,
-<<<<<<< HEAD
     pub clicked: bool,
     pub context_use: bool,
     pub vertical_movement: bool,
@@ -396,31 +285,10 @@ impl Default for TouchControls {
 }
 
 impl TouchControls {
-=======
-    fingers: BTreeMap<u64, (Role, [f32; 2])>,
-    /// The key or action each custom button finger holds.
-    custom_fingers: BTreeMap<u64, String>,
-    /// Presses that must reach the game even if released before the next poll.
-    pending: PadState,
-    /// Key or action presses for the game's key bindings: (token, down).
-    key_events: Vec<(String, bool)>,
-    tap_aim: Option<[f32; 2]>,
-    /// A short world tap waiting for the game, with the finger's `held_use`.
-    pending_tap: Option<bool>,
-    last_marker: Option<([f32; 2], Instant)>,
-    last_sneak_tap: Option<Instant>,
-    sprint_latched: bool,
-    aspect: f32,
-}
-
-impl TouchControls {
-    /// Whether attack and use act on the crosshair rather than on a tap.
->>>>>>> c666da0c
     pub fn crosshair(&self) -> bool {
         self.force_crosshair || self.settings.crosshair()
     }
 
-<<<<<<< HEAD
     pub fn update_visibility(&mut self, touch_active: bool, dt: f32) {
         let target = if touch_active || self.editor.is_some() {
             1.0
@@ -471,21 +339,12 @@ impl TouchControls {
         self.aspect = width.max(1) as f32 / height.max(1) as f32;
     }
     pub fn aspect(&self) -> f32 {
-=======
-    /// The surface size in pixels; controls stay square on any shape.
-    pub fn viewport(&mut self, width: u32, height: u32) {
-        self.aspect = width.max(1) as f32 / height.max(1) as f32;
-    }
-
-    fn aspect(&self) -> f32 {
->>>>>>> c666da0c
         if self.aspect > 0.0 {
             self.aspect
         } else {
             16.0 / 9.0
         }
     }
-<<<<<<< HEAD
     /// Where a dynamic joystick may appear. X is the fraction of the surface
     /// width measured inward from the movement edge; Y is the fraction of the
     /// height centred on the movement control. Touches outside it stay camera
@@ -498,31 +357,6 @@ impl TouchControls {
         let y = (move_control.center[1] - height / 2.0).clamp(0.0, 1.0 - height);
         [if left { 0.0 } else { 1.0 - width }, y, width, height]
     }
-=======
-
-    /// Where a dynamic joystick may appear, as `[x, y, w, h]`: a strip
-    /// `dynamic_area_x` of the width wide on the joystick's side, and
-    /// `dynamic_area_y` of the height tall centred on it. Touches outside it
-    /// stay camera gestures.
-    pub fn dynamic_area(&self) -> [f32; 4] {
-        let home = self.placement(Control::Move);
-        let width = self.settings.dynamic_area_x.clamp(0.0, 1.0);
-        let height = self.settings.dynamic_area_y.clamp(0.0, 1.0);
-        let y = (home.center[1] - height / 2.0).clamp(0.0, 1.0 - height);
-        let x = if home.center[0] < 0.5 {
-            0.0
-        } else {
-            1.0 - width
-        };
-        [x, y, width, height]
-    }
-
-    fn dynamic_joystick(&self) -> bool {
-        self.settings.dynamic_joystick && self.settings.mode != Mode::Dpad
-    }
-
-    /// The shortcuts that stay with [`Self::auxiliary_only`].
->>>>>>> c666da0c
     fn auxiliary_control(c: Control) -> bool {
         matches!(
             c,
@@ -533,8 +367,6 @@ impl TouchControls {
                 | Control::Perspective
         )
     }
-
-    /// Whether `point` is on a visible shortcut button.
     pub fn auxiliary_at(&self, point: [f32; 2]) -> bool {
         self.custom_at(point).is_some()
             || Control::ALL.into_iter().any(|c| {
@@ -543,19 +375,21 @@ impl TouchControls {
                     && layout::contains(self.placement(c).rect(self.aspect()), point)
             })
     }
-
-    /// The visible control under `point`, the last-drawn one first.
     pub fn control_at(&self, point: [f32; 2]) -> Option<Control> {
-        Control::ALL.into_iter().rev().find(|&c| {
-            if !self.visible(c) {
+        Control::ALL.into_iter().rev().find(|c| {
+            let vis = if self.editor.is_some() || self.inventory_mode {
+                self.visible(*c)
+            } else {
+                self.visible_for_state(*c, self.in_menu)
+            };
+            if !vis {
                 return false;
             }
-            if c == Control::Move && self.dynamic_joystick() {
+            if *c == Control::Move && self.dynamic_joystick() && self.editor.is_none() {
                 let area = self.dynamic_area();
                 return !self.inventory_mode
                     && area[2] > 0.0
                     && area[3] > 0.0
-<<<<<<< HEAD
                     && !self
                         .fingers
                         .values()
@@ -657,60 +491,22 @@ impl TouchControls {
             && self.settings.button_visibility[c as usize] == 0
         {
             // A forced aim layout already provides the ordinary use/raise-shield button.
-=======
-                    && !self.moving()
-                    && layout::contains(area, point);
-            }
-            layout::contains(self.placement(c).rect(self.aspect()), point)
-        })
-    }
-
-    fn moving(&self) -> bool {
-        self.fingers
-            .values()
-            .any(|(r, _)| matches!(r, Role::Move(_)))
-    }
-
-    /// Whether this finger belongs to the touch controls.
-    pub fn owns_pointer(&self, id: u64) -> bool {
-        self.fingers.contains_key(&id) || self.custom_fingers.contains_key(&id)
-    }
-
-    /// Hands a finger to something else (a menu) until it lifts.
-    pub fn ignore(&mut self, id: u64) {
-        self.fingers.insert(id, (Role::Ignore, [0.0; 2]));
-    }
-
-    /// Presses `button` for one poll.
-    pub fn tap(&mut self, button: Button) {
-        self.pending.set(button, true);
-    }
-
-    fn visible(&self, c: Control) -> bool {
-        let visibility = self.settings.button_visibility[c as usize];
-        if c == Control::Shield
-            && (!self.shield_available
-                || (self.force_crosshair
-                    && visibility == layout::FOLLOW_SCHEME
-                    && self.settings.button_visibility[Control::Use as usize]
-                        == layout::FOLLOW_SCHEME))
-        {
-            // A forced crosshair brings back the use button, which raises the shield too.
->>>>>>> c666da0c
             return false;
         }
         if self.auxiliary_only && !Self::auxiliary_control(c) {
             return false;
         }
         if self.force_crosshair
+            && self.hud_opacity_scale > 0.01
             && matches!(c, Control::Attack | Control::Use)
-            && visibility == layout::FOLLOW_SCHEME
+            && self.settings.button_visibility[c as usize] == 0
         {
             return true;
         }
+
         self.settings.visible(c)
-            || (c == Control::Use
-                && visibility != layout::HIDDEN
+            || (self.settings.button_visibility[c as usize] != 2
+                && c == Control::Use
                 && self.settings.contextual_interact
                 && (self.context_use
                     || self
@@ -718,25 +514,22 @@ impl TouchControls {
                         .values()
                         .any(|(r, _)| matches!(r, Role::Button(Button::LeftTrigger)))))
     }
-
-    /// Where a control is on this surface: the saved placement, scaled by
-    /// `button_scale` and kept on screen.
-    fn placement(&self, c: Control) -> Placement {
-        let aspect = self.aspect();
+    pub fn opacity(&self, c: Control) -> f32 {
+        let p = self.placement(c);
+        if self.editor.is_some() {
+            p.opacity.max(0.25)
+        } else {
+            (p.opacity * self.hud_opacity_scale.clamp(0.0, 1.0)).clamp(0.0, 1.0)
+        }
+    }
+    pub fn placement(&self, c: Control) -> layout::Placement {
         let mut p = self.settings.placement(c);
         let factory_swap = c == Control::Offhand
             && self.settings.layouts[self.settings.mode.index()][c as usize].center == [0.80, 0.96]
             && p.size == 0.075;
-        // On tall surfaces the factory top row would overlap: spread it out.
-        // Moved buttons and every landscape layout stay where they were saved.
-        if aspect < 1.0 && p.center[1] == 0.055 && p.size == 0.075 {
-            let mirror = |x: f32| {
-                if self.settings.left_handed {
-                    1.0 - x
-                } else {
-                    x
-                }
-            };
+        // Keep factory top buttons separate on tall surfaces. Custom positions
+        // and every landscape layout remain exactly as the player saved them.
+        if self.aspect() < 1.0 && p.center[1] == 0.055 && p.size == 0.075 {
             let top = match c {
                 Control::Debug => Some((0.42, 0.18)),
                 Control::Chat => Some((0.46, 0.34)),
@@ -745,39 +538,35 @@ impl TouchControls {
                 Control::Perspective => Some((0.58, 0.82)),
                 _ => None,
             };
-            if let Some((old, new)) = top
-                && (p.center[0] - mirror(old)).abs() < 0.0001
-            {
-                p.center[0] = mirror(new);
-                p.size = p.size.min(aspect * 0.12);
+            if let Some((old, new)) = top {
+                let old = if self.settings.left_handed {
+                    1.0 - old
+                } else {
+                    old
+                };
+                if (p.center[0] - old).abs() < 0.0001 {
+                    p.center[0] = if self.settings.left_handed {
+                        1.0 - new
+                    } else {
+                        new
+                    };
+                    p.size = p.size.min(self.aspect() * 0.12);
+                }
             }
         }
-        let mut p = self.fit(p);
+        let mut p = self.fit_placement(p);
         if factory_swap {
-            // The factory swap button sits beside inventory, in button sizes,
-            // so it never covers the jump, sneak or sprint buttons.
+            // Keep the factory Swap beside Inventory in physical button units,
+            // including portrait displays and the left-handed layout.
             let inventory = self.placement(Control::Inventory);
-            let side = if self.settings.left_handed { -1.0 } else { 1.0 };
-            let half = p.size / aspect / 2.0;
-            p.center[0] = (inventory.center[0]
-                + side * ((inventory.size + p.size) / 2.0 + 0.015) / aspect)
-                .clamp(half, 1.0 - half);
+            let direction = if self.settings.left_handed { -1.0 } else { 1.0 };
+            p.center[0] = inventory.center[0]
+                + direction * ((inventory.size + p.size) * 0.5 + 0.015) / self.aspect();
+            let half = p.size / self.aspect() * 0.5;
+            p.center[0] = p.center[0].clamp(half, 1.0 - half);
         }
         p
     }
-
-    /// Scales a placement by `button_scale` and keeps it inside the surface.
-    fn fit(&self, mut p: Placement) -> Placement {
-        let aspect = self.aspect();
-        p.size = (p.size * self.settings.button_scale).min(aspect).min(1.0);
-        let half = [p.size / aspect / 2.0, p.size / 2.0];
-        for (c, half) in p.center.iter_mut().zip(half) {
-            *c = c.clamp(half, 1.0 - half);
-        }
-        p
-    }
-
-    /// The controller button a control holds, if it holds one.
     fn button(c: Control) -> Option<Button> {
         Some(match c {
             Control::Sprint => Button::LeftStick,
@@ -790,7 +579,6 @@ impl TouchControls {
             _ => return None,
         })
     }
-<<<<<<< HEAD
     pub fn draw(&self, b: &mut HudBatch, a: &HudAtlas) {
         set_current_hud_opacity_scale(if self.editor.is_some() {
             1.0
@@ -1094,57 +882,38 @@ impl TouchControls {
             }
         }
     }
-=======
-
-    /// Whether a finger holds the shield button.
->>>>>>> c666da0c
     pub fn shield_held(&self) -> bool {
         self.settings.shield_button
             && self.shield_available
             && self
                 .fingers
                 .values()
-                .any(|(r, _)| matches!(r, Role::Shield))
+                .any(|(role, _)| matches!(role, Role::Shield))
     }
-
-    /// Where the touch marker goes in the tap schemes: under a look finger, or
-    /// briefly where a short tap landed.
     pub fn pointer(&self) -> Option<[f32; 2]> {
         if self.crosshair() {
             return None;
         }
         self.fingers
-            .values()
-            .find_map(|(r, point)| matches!(r, Role::Look { .. }).then_some(*point))
+            .iter()
+            .find_map(|(id, (r, point))| {
+                (!self.custom_fingers.contains_key(id)
+                    && !self.passthrough_fingers.contains(id)
+                    && matches!(r, Role::Look { .. }))
+                .then_some(*point)
+            })
             .or_else(|| {
                 self.last_marker
-                    .filter(|(_, t)| t.elapsed() < MARKER_TIME)
+                    .filter(|(_, t)| t.elapsed() < Duration::from_millis(180))
                     .map(|(p, _)| p)
             })
     }
-
-    /// The aim point of a world action: the crosshair, or where the finger is.
-    fn aim_at(&self, point: [f32; 2]) -> [f32; 2] {
-        if self.settings.crosshair() || self.projectile_crosshair {
-            [0.5, 0.5]
-        } else {
-            point
-        }
-    }
-
-    fn world_gestures(&self) -> bool {
-        !self.crosshair() || self.settings.crosshair_gestures
-    }
-
-    /// One touch event: finger `id` at `point` (0..1 of the surface), as it
-    /// lands (`started`), moves, or lifts (`ended`). Returns how far the
-    /// camera should turn, in surface fractions (see [`camera_delta`]).
+    /// Coordinates are fractions of the drawable surface. Returns a look delta.
     pub fn update(&mut self, id: u64, point: [f32; 2], started: bool, ended: bool) -> [f32; 2] {
         if self.custom_update(id, point, started, ended) {
             return [0.0; 2];
         }
         if ended {
-<<<<<<< HEAD
             self.passthrough_fingers.remove(&id);
             self.builtin_swipe_ctrl.remove(&id);
             if let Some((
@@ -1449,147 +1218,13 @@ impl TouchControls {
         }
         [0.0; 2]
     }
-=======
-            self.lift(id);
-            return [0.0; 2];
-        }
-        if started {
-            self.land(id, point);
-            return [0.0; 2];
-        }
-        let aspect = self.aspect();
-        let attack_look =
-            self.settings.attack_button_look && self.crosshair() && !self.inventory_mode;
-        let Some((role, previous)) = self.fingers.get_mut(&id) else {
-            return [0.0; 2];
-        };
-        let turns = match role {
-            Role::Look {
-                start,
-                since,
-                dragged,
-                committed,
-                ..
-            } => {
-                if !*dragged && since.elapsed() >= HOLD_DELAY {
-                    *committed = true;
-                }
-                *dragged |= ((point[0] - start[0]) * aspect).hypot(point[1] - start[1]) > DRAG_SLOP;
-                *dragged
-            }
-            // In the crosshair schemes the attack button can steer while it mines.
-            Role::Button(Button::RightTrigger) => attack_look,
-            _ => false,
-        };
-        let delta = [point[0] - previous[0], point[1] - previous[1]];
-        *previous = point;
-        if turns { delta } else { [0.0; 2] }
-    }
-
-    fn lift(&mut self, id: u64) {
-        let Some((
-            Role::Look {
-                start,
-                since,
-                dragged,
-                held_use,
-                ..
-            },
-            _,
-        )) = self.fingers.remove(&id)
-        else {
-            return;
-        };
-        if self.world_gestures() && !dragged && since.elapsed() < HOLD_DELAY {
-            self.tap_aim = Some(self.aim_at(start));
-            self.last_marker = Some((start, Instant::now()));
-            self.pending_tap = Some(held_use);
-        }
-    }
-
-    fn land(&mut self, id: u64, point: [f32; 2]) {
-        let role = match self.control_at(point) {
-            Some(Control::Move) if !self.moving() => Role::Move(if self.dynamic_joystick() {
-                point
-            } else {
-                self.placement(Control::Move).center
-            }),
-            Some(Control::Shield) => {
-                self.clicked = true;
-                self.pending.triggers[0] = 1.0;
-                Role::Shield
-            }
-            Some(Control::Offhand) => {
-                self.clicked = true;
-                self.key_events.push((SWAP_HANDS.into(), true));
-                self.key_events.push((SWAP_HANDS.into(), false));
-                Role::Ignore
-            }
-            Some(Control::Chat) => {
-                self.chat_requested = true;
-                Role::Ignore
-            }
-            Some(Control::Settings) => {
-                self.settings_requested = true;
-                Role::Ignore
-            }
-            Some(Control::Debug) => {
-                self.debug_requested = true;
-                Role::Ignore
-            }
-            Some(Control::Perspective) => {
-                self.perspective_requested = true;
-                Role::Ignore
-            }
-            Some(Control::Sneak)
-                if self.settings.mode == Mode::Dpad
-                    && !self.vertical_movement
-                    && !self.swimming
-                    && !self.mounted =>
-            {
-                // The D-pad's centre crouches on a double tap.
-                let now = Instant::now();
-                if self
-                    .last_sneak_tap
-                    .take()
-                    .is_some_and(|t| now.duration_since(t) < DOUBLE_TAP)
-                {
-                    Role::Button(Button::RightStick)
-                } else {
-                    self.last_sneak_tap = Some(now);
-                    Role::Ignore
-                }
-            }
-            Some(Control::Sprint) if self.settings.sprint_toggle => {
-                self.sprint_latched = !self.sprint_latched;
-                Role::Ignore
-            }
-            Some(c) => Self::button(c).map_or(Role::Ignore, Role::Button),
-            None => Role::Look {
-                start: point,
-                since: Instant::now(),
-                dragged: false,
-                held_use: self.hold_uses_item,
-                committed: false,
-            },
-        };
-        self.fingers.insert(id, (role, point));
-        // Latch the press so a tap shorter than a tick still reaches the game.
-        match role {
-            Role::Button(Button::LeftTrigger) => self.pending.triggers[0] = 1.0,
-            Role::Button(Button::RightTrigger) => self.pending.triggers[1] = 1.0,
-            Role::Button(button) => self.pending.set(button, true),
-            _ => {}
-        }
-    }
-
-    /// Lets go of everything: fingers, latched presses, requests. Released
-    /// keys still go out through [`Self::key_events`].
->>>>>>> c666da0c
     pub fn clear(&mut self) {
         self.inventory_shift = false;
         self.clear_custom();
         self.fingers.clear();
+        self.passthrough_fingers.clear();
+        self.builtin_swipe_ctrl.clear();
+        self.latched_controls = 0;
         self.last_sneak_tap = None;
         self.sprint_latched = false;
         self.pending = PadState::default();
@@ -1604,103 +1239,108 @@ impl TouchControls {
         self.debug_requested = false;
         self.perspective_requested = false;
     }
-
-    /// A short world tap since the last call, and whether it uses the item.
-    /// A tap never holds attack or use into the next tick: the game acts once
-    /// at [`Self::aim`].
+    /// A short world tap never holds a mouse button into the next tick.
+    /// Its item-use intent is resolved against the current entity target.
     pub fn take_tap(&mut self) -> Option<bool> {
         self.pending_tap.take()
     }
-
-    /// Key or action presses for the game's key bindings since the last call.
-    pub fn key_events(&mut self) -> Vec<(String, bool)> {
-        std::mem::take(&mut self.key_events)
-    }
-
-    /// This tick's controller state, with presses that already lifted, and
-    /// sets [`Self::aim`], [`Self::holding`] and [`Self::holding_use`].
     pub fn poll_state(&mut self) -> PadState {
         let mut state = self.state().merge(&std::mem::take(&mut self.pending));
         self.aim = self.tap_aim.take();
         self.holding_use = false;
         self.holding = false;
-        if !self.world_gestures() {
-            return state;
-        }
-        let mut hold = None;
-        for (role, point) in self.fingers.values_mut() {
-            if let Role::Look {
-                since,
-                dragged,
-                held_use,
-                committed,
-                ..
-            } = role
-            {
-                if !*dragged && since.elapsed() >= HOLD_DELAY {
-                    *committed = true;
+        if !self.crosshair() || self.settings.crosshair_gestures {
+            for (id, (role, point)) in &mut self.fingers {
+                if self.custom_fingers.contains_key(id) || self.passthrough_fingers.contains(id) {
+                    continue;
                 }
-                if !*dragged || *committed {
-                    hold = Some((*point, *committed, *held_use));
-                    if *committed {
-                        break;
+                if let Role::Look {
+                    start: _,
+                    since,
+                    dragged,
+                    held_use,
+                    committed,
+                } = role
+                {
+                    if !*dragged && since.elapsed() >= HOLD_DELAY {
+                        *committed = true;
+                    }
+                    if !*dragged || *committed {
+                        self.aim =
+                            Some(if self.settings.crosshair() || self.projectile_crosshair {
+                                [0.5, 0.5]
+                            } else {
+                                *point
+                            });
+                        if *committed {
+                            self.holding = true;
+                            self.holding_use = *held_use;
+                            state.triggers[if *held_use { 0 } else { 1 }] = 1.0;
+                            break;
+                        }
                     }
                 }
             }
         }
-        if let Some((point, committed, held_use)) = hold {
-            self.aim = Some(self.aim_at(point));
-            if committed {
-                self.holding = true;
-                self.holding_use = held_use;
-                state.triggers[usize::from(!held_use)] = 1.0;
-            }
-        }
         state
     }
-
-    /// Keeps the current hold using the item, even after the last one was
-    /// eaten or the target changed.
+    /// Keep a contextual hold as use even after feeding consumed its last item.
     pub fn latch_use(&mut self) {
-        if let Some((Role::Look { held_use, .. }, _)) = self.fingers.values_mut().find(|(r, _)| {
-            matches!(
-                r,
-                Role::Look {
-                    committed: true,
-                    ..
-                }
-            )
-        }) {
-            *held_use = true;
+        for (role, _) in self.fingers.values_mut() {
+            if let Role::Look {
+                held_use,
+                committed: true,
+                ..
+            } = role
+            {
+                *held_use = true;
+                break;
+            }
         }
         self.holding_use = true;
     }
-
-    /// The controller state the fingers hold right now.
     pub fn state(&self) -> PadState {
         let mut state = PadState::default();
-        if self.settings.sprint_toggle && self.settings.sprint_button && self.sprint_latched {
+        if self.sprint_latched
+            && self.settings.sprint_button
+            && (self.settings.sprint_toggle || self.placement(Control::Sprint).toggleable)
+        {
             state.set(Button::LeftStick, true);
+        }
+        if self.latched_controls != 0 {
+            for c in Control::ALL {
+                if (self.latched_controls & (1 << (c as u16))) != 0
+                    && let Some(bt) = Self::button(c)
+                {
+                    match bt {
+                        Button::LeftTrigger => state.triggers[0] = 1.0,
+                        Button::RightTrigger => state.triggers[1] = 1.0,
+                        other => state.set(other, true),
+                    }
+                }
+            }
         }
         for (role, point) in self.fingers.values() {
             match role {
                 Role::Move(anchor) => {
                     let radius = self.placement(Control::Move).size / 2.0;
-                    let mut left = [
+                    state.left = [
                         (point[0] - anchor[0]) * self.aspect() / radius,
                         (anchor[1] - point[1]) / radius,
                     ];
                     if self.settings.mode == Mode::Dpad {
-                        left = left.map(|v| if v.abs() < 1.0 / 3.0 { 0.0 } else { v.signum() });
+                        state.left = state
+                            .left
+                            .map(|v| if v.abs() < 1.0 / 3.0 { 0.0 } else { v.signum() });
                     }
-                    // Pushing forward past the joystick's rim sprints; coming
-                    // back inside stops.
-                    let sprint = left[1] > 1.0;
-                    let length = left[0].hypot(left[1]).max(1.0);
-                    state.left = left.map(|v| v / length);
-                    if sprint
+                    // Bedrock starts auto sprint beyond the joystick background,
+                    // and stops it as soon as the finger returns inside it.
+                    let sprint = state.left[1] > 1.0;
+                    let length = state.left[0].hypot(state.left[1]).max(1.0);
+                    state.left = state.left.map(|v| v / length);
+                    if self.settings.mode != Mode::Dpad
                         && self.settings.sprint_with_joystick
-                        && self.settings.mode != Mode::Dpad
+                        && sprint
                     {
                         state.set(Button::LeftStick, true);
                     }
@@ -1708,14 +1348,41 @@ impl TouchControls {
                 Role::Button(Button::LeftTrigger) | Role::Shield => state.triggers[0] = 1.0,
                 Role::Button(Button::RightTrigger) => state.triggers[1] = 1.0,
                 Role::Button(b) => state.set(*b, true),
-                Role::Look { .. } | Role::Ignore => {}
+                _ => {}
+            }
+        }
+        if !self.inventory_mode
+            && !self.in_menu
+            && (!self.custom_fingers.is_empty() || !self.latched_custom_buttons.is_empty())
+        {
+            let (mut fwd, mut back, mut left, mut right) = (false, false, false, false);
+            for token in self.held_custom_tokens() {
+                match token {
+                    "key.keyboard.space" | "action:key.jump" => {
+                        state.set(Button::South, true);
+                    }
+                    "key.keyboard.w" | "action:key.forward" => fwd = true,
+                    "key.keyboard.s" | "action:key.back" => back = true,
+                    "key.keyboard.a" | "action:key.left" => left = true,
+                    "key.keyboard.d" | "action:key.right" => right = true,
+                    _ => {}
+                }
+            }
+            if fwd && !back {
+                state.left[1] = state.left[1].max(1.0);
+            } else if back && !fwd {
+                state.left[1] = state.left[1].min(-1.0);
+            }
+            if left && !right {
+                state.left[0] = state.left[0].min(-1.0);
+            } else if right && !left {
+                state.left[0] = state.left[0].max(1.0);
             }
         }
         state
     }
 }
 
-<<<<<<< HEAD
 /// Original optional resource-pack artwork. Missing states keep the default UI.
 #[allow(clippy::too_many_arguments)]
 pub fn theme_button(
@@ -3463,7 +3130,3 @@ mod tests {
         assert!(!touch.poll_state().held(Button::LeftStick));
     }
 }
-=======
-#[cfg(test)]
-mod tests;
->>>>>>> c666da0c

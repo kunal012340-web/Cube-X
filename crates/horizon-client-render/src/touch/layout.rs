@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 //! Per-profile touch layouts. Coordinates are normalized; sizes are fractions
 //! of surface height, so a button stays square on wide phones and tablets.
 use serde::{Deserialize, Serialize};
@@ -21,52 +20,19 @@ impl Mode {
         }
     }
     pub const SCHEMES: [(Self, bool, &str); 4] = [
-=======
-// Adapted from Starling (https://github.com/starling-client/starling, `android` branch at
-// 150a414b09a1, `crates/horizon-client-render/src/touch/layout.rs`), written by Vasysik and the
-// Starling contributors. Copyright (c) 2026 Ludovic Marie and the Horizon contributors, under the
-// same MIT license as Horizon (LICENSE at the repository root).
-
-//! The touch layout: which on-screen controls exist, where each one sits for
-//! each control scheme, and the player's saved choices. Coordinates are
-//! normalized to the surface; sizes are fractions of its height, so a button
-//! stays square on wide phones and on tablets. Nothing here reads input or
-//! draws: this is the file the touch controls and their editor share.
-use serde::{Deserialize, Serialize};
-use std::path::Path;
-
-/// How the player moves and aims.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Mode {
-    /// A joystick moves; attack and use act on the crosshair.
-    #[default]
-    Crosshair,
-    /// A joystick moves; tapping the world attacks or uses what was tapped.
-    Tap,
-    /// A D-pad moves; tapping the world acts on it (or the crosshair, split).
-    Dpad,
-}
-
-impl Mode {
-    pub const ALL: [Self; 3] = [Self::Crosshair, Self::Tap, Self::Dpad];
-    /// The four schemes a settings screen offers: mode, `split_controls`, label.
-    pub const SCHEMES: [(Self, bool, &'static str); 4] = [
->>>>>>> c666da0c
         (Self::Crosshair, false, "Joystick & aim crosshair"),
         (Self::Tap, false, "Joystick & tap to interact"),
         (Self::Dpad, false, "D-Pad & tap to interact"),
         (Self::Dpad, true, "D-Pad & aim crosshair"),
     ];
-
-    /// This mode's row in [`Settings::layouts`].
     pub fn index(self) -> usize {
-        self as usize
+        match self {
+            Self::Crosshair => 0,
+            Self::Tap => 1,
+            Self::Dpad => 2,
+        }
     }
 }
-
-/// The built-in controls. The order is the index into a layout row and into
-/// `button_visibility`, so new controls go at the end.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Control {
     Move,
@@ -84,10 +50,6 @@ pub enum Control {
     Offhand,
     Shield,
 }
-
-/// How many built-in controls a layout row holds.
-pub const CONTROLS: usize = Control::ALL.len();
-
 impl Control {
     pub const ALL: [Self; 14] = [
         Self::Move,
@@ -105,8 +67,6 @@ impl Control {
         Self::Offhand,
         Self::Shield,
     ];
-
-    /// The name the layout editor shows.
     pub fn name(self) -> &'static str {
         match self {
             Self::Move => "Movement",
@@ -126,7 +86,6 @@ impl Control {
         }
     }
 }
-<<<<<<< HEAD
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ControlStyle {
@@ -314,61 +273,170 @@ fn default_toggle_stroke() -> u32 {
     0xFFEADDFF
 }
 
-=======
-
-/// Where one control sits: its centre (0..1 of the surface), its size (a
-/// fraction of the surface height) and its opacity.
->>>>>>> c666da0c
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Placement {
     pub center: [f32; 2],
     pub size: f32,
     pub opacity: f32,
+    /// GoyControl Pass-through: dragging on this button also turns the camera.
+    #[serde(default)]
+    pub passthrough: bool,
+    /// GoyControl Toggle mode: tapping latches the button on/off until tapped again.
+    #[serde(default)]
+    pub toggleable: bool,
+    /// GoyControl Swipeable: sliding a finger from outside onto this button activates it.
+    #[serde(default)]
+    pub swipeable: bool,
+    /// Button shape: 0 = Rounded, 1 = Square (Sharp 0px), 2 = Round/Circle, 3 = CutOctagon, 4 = Diamond, 5 = Hexagon, 6 = Triangle.
+    #[serde(default)]
+    pub shape: u8,
+    /// Optional vector icon badge (0 = None/Text only, 1..=12 = built-in vector icon).
+    #[serde(default)]
+    pub icon_id: u8,
+    /// Independent horizontal expansion ratio (drag right/left handle).
+    #[serde(default = "default_one")]
+    pub width_ratio: f32,
+    /// Independent vertical expansion ratio (drag bottom/top handle).
+    #[serde(default = "default_one")]
+    pub height_ratio: f32,
+    /// Component Style Manager: false = Default (MCPE look), true = Static (GoyControl look).
+    #[serde(default)]
+    pub use_goy_style: bool,
+    #[serde(default = "default_stroke_size")]
+    pub stroke_size: f32,
+    #[serde(default)]
+    pub stroke_margin: f32,
+    #[serde(default = "default_roundness")]
+    pub stroke_roundness: f32,
+    #[serde(default = "default_stroke_color")]
+    pub stroke_color: u32,
+    #[serde(default = "default_button_color")]
+    pub button_color: u32,
+    #[serde(default = "default_shadow_size")]
+    pub shadow_size: f32,
+    #[serde(default = "default_shadow_color")]
+    pub shadow_color: u32,
+    #[serde(default = "default_roundness")]
+    pub roundness: f32,
+    #[serde(default = "default_click_color")]
+    pub on_click_color: u32,
+    #[serde(default = "default_click_stroke")]
+    pub on_click_stroke_color: u32,
+    #[serde(default = "default_toggle_color")]
+    pub on_toggle_color: u32,
+    #[serde(default = "default_toggle_stroke")]
+    pub on_toggle_stroke_color: u32,
+    /// Whether this control/button is visible while playing in the 3D world.
+    #[serde(default = "default_true")]
+    pub visible_in_game: bool,
+    /// Whether this control/button is visible & interactive while a menu/inventory/title screen is open.
+    #[serde(default)]
+    pub visible_in_menu: bool,
 }
-
 impl Placement {
-    pub const fn new(x: f32, y: f32, size: f32) -> Self {
+    pub fn new(x: f32, y: f32, size: f32) -> Self {
         Self {
             center: [x, y],
             size,
             opacity: 0.65,
+            passthrough: false,
+            toggleable: false,
+            swipeable: false,
+            shape: 0,
+            icon_id: 0,
+            width_ratio: 1.0,
+            height_ratio: 1.0,
+            use_goy_style: false,
+            stroke_size: 1.6,
+            stroke_margin: 0.0,
+            stroke_roundness: 10.0,
+            stroke_color: 0xFF8A7AE6,
+            button_color: 0xFF1E1B2E,
+            shadow_size: 0.0,
+            shadow_color: 0x96000000,
+            roundness: 10.0,
+            on_click_color: 0xFF423675,
+            on_click_stroke_color: 0xFFD0BCFF,
+            on_toggle_color: 0xFF543B94,
+            on_toggle_stroke_color: 0xFFEADDFF,
+            visible_in_game: true,
+            visible_in_menu: false,
         }
     }
-
-    /// The square control as `[x, y, w, h]` in normalized surface coordinates,
-    /// for a surface `aspect` (width / height) wide.
     pub fn rect(self, aspect: f32) -> [f32; 4] {
-        let w = self.size / aspect.max(0.1);
-        [
-            self.center[0] - w / 2.0,
-            self.center[1] - self.size / 2.0,
-            w,
-            self.size,
-        ]
+        let wr = if self.width_ratio.is_finite() && self.width_ratio > 0.05 {
+            self.width_ratio
+        } else {
+            1.0
+        };
+        let hr = if self.height_ratio.is_finite() && self.height_ratio > 0.05 {
+            self.height_ratio
+        } else {
+            1.0
+        };
+        let sx = (self.size * wr) / aspect.max(0.1);
+        let sy = self.size * hr;
+        [self.center[0] - sx / 2.0, self.center[1] - sy / 2.0, sx, sy]
     }
-
-    /// Brings a value read from disk back on screen and into range.
     pub fn sanitize(&mut self) {
-        self.size = finite_or(self.size, 0.15).clamp(0.045, 0.45);
-        self.opacity = finite_or(self.opacity, 0.65).clamp(0.0, 1.0);
+        if !self.size.is_finite() {
+            self.size = 0.15;
+        }
+        if !self.opacity.is_finite() {
+            self.opacity = 0.65;
+        }
+        self.size = self.size.clamp(0.045, 0.45);
+        self.opacity = self.opacity.clamp(0.0, 1.0);
+        self.shape = self.shape.min(6);
+        self.icon_id = self.icon_id.min(12);
+        self.width_ratio = if self.width_ratio.is_finite() && self.width_ratio > 0.05 {
+            self.width_ratio.clamp(0.4, 3.2)
+        } else {
+            1.0
+        };
+        self.height_ratio = if self.height_ratio.is_finite() && self.height_ratio > 0.05 {
+            self.height_ratio.clamp(0.4, 3.2)
+        } else {
+            1.0
+        };
+        self.stroke_size = if self.stroke_size.is_finite() {
+            self.stroke_size.clamp(0.0, 8.0)
+        } else {
+            1.6
+        };
+        self.stroke_margin = if self.stroke_margin.is_finite() {
+            self.stroke_margin.clamp(-4.0, 8.0)
+        } else {
+            0.0
+        };
+        self.stroke_roundness = if self.stroke_roundness.is_finite() {
+            self.stroke_roundness.clamp(0.0, 50.0)
+        } else {
+            10.0
+        };
+        self.shadow_size = if self.shadow_size.is_finite() {
+            self.shadow_size.clamp(0.0, 12.0)
+        } else {
+            0.0
+        };
+        self.roundness = if self.roundness.is_finite() {
+            self.roundness.clamp(0.0, 50.0)
+        } else {
+            10.0
+        };
         for c in &mut self.center {
-            *c = finite_or(*c, 0.5).clamp(0.025, 0.975);
+            *c = if c.is_finite() {
+                c.clamp(0.025, 0.975)
+            } else {
+                0.5
+            };
         }
     }
 }
-
-/// `button_visibility` values: follow the scheme, always shown, always hidden.
-pub const FOLLOW_SCHEME: u8 = 0;
-pub const SHOWN: u8 = 1;
-pub const HIDDEN: u8 = 2;
-
-/// The player's touch layout, saved as JSON. Missing fields take their
-/// defaults, so later options can be added without resetting a saved file.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub mode: Mode,
-<<<<<<< HEAD
     pub split_controls: bool,
     pub contextual_interact: bool,
     pub left_handed: bool,
@@ -939,122 +1007,10 @@ impl Settings {
         {
             std::fs::create_dir_all(parent)?;
         }
-=======
-    /// With [`Mode::Dpad`]: attack and use act on the crosshair.
-    pub split_controls: bool,
-    /// Mirrors every control left to right.
-    pub left_handed: bool,
-    /// With [`Mode::Dpad`]: the jump and sneak buttons trade places.
-    pub swap_jump_sneak: bool,
-    pub sprint_button: bool,
-    /// Sprint by pushing the joystick past its rim instead of with a button.
-    pub sprint_with_joystick: bool,
-    pub offhand_button: bool,
-    pub shield_button: bool,
-    /// Per control: [`FOLLOW_SCHEME`], [`SHOWN`] or [`HIDDEN`].
-    pub button_visibility: [u8; CONTROLS],
-    /// One row of placements per [`Mode`], indexed by [`Control`].
-    pub layouts: [[Placement; CONTROLS]; 3],
-    /// Camera turn speed for look drags; scales both axes.
-    pub sensitivity: f32,
-    /// Extra scale on the yaw (left and right) turn.
-    pub sensitivity_horizontal: f32,
-    /// Extra scale on the pitch (up and down) turn.
-    pub sensitivity_vertical: f32,
-    /// The sprint button toggles sprinting instead of holding it.
-    pub sprint_toggle: bool,
-    /// In the crosshair schemes, taps and holds on the world also attack and
-    /// use (at the crosshair), as in the tap schemes.
-    pub crosshair_gestures: bool,
-    /// In the crosshair schemes, dragging the attack button turns the camera.
-    pub attack_button_look: bool,
-    /// In the tap schemes, the use button shows while it would act on what
-    /// the crosshair points at.
-    pub contextual_interact: bool,
-    /// The joystick appears where the finger lands, within the dynamic area.
-    pub dynamic_joystick: bool,
-    /// The dynamic area's width: a fraction of the surface, from the
-    /// joystick's edge inwards.
-    pub dynamic_area_x: f32,
-    /// The dynamic area's height, centred on the joystick (1 is the whole height).
-    pub dynamic_area_y: f32,
-    /// Scales every control without changing the saved sizes (0.5-2).
-    pub button_scale: f32,
-    /// The touch marker's diameter in GUI pixels (16-64).
-    pub circle_size: f32,
-    /// Buttons the player added (at most 32).
-    pub custom_buttons: Vec<super::CustomButton>,
-}
-
-impl Default for Settings {
-    fn default() -> Self {
-        let row = [
-            Placement::new(0.13, 0.76, 0.32),   // Move
-            Placement::new(0.72, 0.78, 0.105),  // Sprint
-            Placement::new(0.92, 0.78, 0.16),   // Jump
-            Placement::new(0.81, 0.86, 0.115),  // Sneak
-            Placement::new(0.80, 0.64, 0.16),   // Attack
-            Placement::new(0.92, 0.52, 0.16),   // Use
-            Placement::new(0.46, 0.055, 0.075), // Chat
-            Placement::new(0.50, 0.055, 0.075), // Pause
-            Placement::new(0.54, 0.055, 0.075), // Settings
-            Placement::new(0.73, 0.95, 0.075),  // Inventory
-            Placement::new(0.42, 0.055, 0.075), // Debug
-            Placement::new(0.58, 0.055, 0.075), // Perspective
-            Placement::new(0.80, 0.96, 0.075),  // Offhand
-            Placement::new(0.92, 0.36, 0.12),   // Shield
-        ];
-        let mut layouts = [row; 3];
-        // The D-pad sits where the joystick does; sneak becomes its centre.
-        layouts[Mode::Dpad.index()][Control::Sneak as usize] = Placement::new(0.13, 0.76, 0.10);
-        layouts[Mode::Dpad.index()][Control::Jump as usize] = Placement::new(0.90, 0.78, 0.14);
-        Self {
-            mode: Mode::Crosshair,
-            split_controls: false,
-            left_handed: false,
-            swap_jump_sneak: false,
-            sprint_button: true,
-            sprint_with_joystick: false,
-            offhand_button: false,
-            shield_button: true,
-            button_visibility: [FOLLOW_SCHEME; CONTROLS],
-            layouts,
-            sensitivity: 1.0,
-            sensitivity_horizontal: 1.0,
-            sensitivity_vertical: 1.0,
-            sprint_toggle: false,
-            crosshair_gestures: false,
-            attack_button_look: true,
-            contextual_interact: false,
-            dynamic_joystick: false,
-            dynamic_area_x: 0.25,
-            dynamic_area_y: 1.0,
-            button_scale: 1.0,
-            circle_size: 32.0,
-            custom_buttons: Vec::new(),
-        }
-    }
-}
-
-impl Settings {
-    /// Reads `path`; a missing or unreadable file gives the defaults.
-    pub fn load(path: &Path) -> Self {
-        let mut settings: Self = std::fs::read(path)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default();
-        settings.sanitize();
-        settings
-    }
-
-    /// Writes `path` through a temporary file, so a crash never leaves half a layout.
-    pub fn save(&self, path: &Path) -> std::io::Result<()> {
->>>>>>> c666da0c
         let temp = path.with_extension("json.tmp");
         std::fs::write(&temp, serde_json::to_vec_pretty(self)?)?;
         std::fs::rename(temp, path)
     }
-<<<<<<< HEAD
     pub fn sanitize_profile_name(name: &str) -> String {
         let cleaned: String = name
             .trim()
@@ -2204,50 +2160,6 @@ impl Settings {
         match self.button_visibility[c as usize] {
             1 => return true,
             2 => return false,
-=======
-
-    pub fn sanitize(&mut self) {
-        // Only the D-pad has a split variant (see `Mode::SCHEMES`).
-        if self.mode != Mode::Dpad {
-            self.split_controls = false;
-        }
-        for v in &mut self.button_visibility {
-            if *v > HIDDEN {
-                *v = FOLLOW_SCHEME;
-            }
-        }
-        for p in self.layouts.iter_mut().flatten() {
-            p.sanitize();
-        }
-        self.custom_buttons.truncate(32);
-        self.custom_buttons
-            .retain(|b| super::CustomButton::valid_token(&b.key));
-        for p in self.custom_buttons.iter_mut().flat_map(|b| &mut b.layouts) {
-            p.sanitize();
-        }
-        for v in [
-            &mut self.sensitivity,
-            &mut self.sensitivity_horizontal,
-            &mut self.sensitivity_vertical,
-        ] {
-            *v = finite_or(*v, 1.0).clamp(0.1, 3.0);
-        }
-        self.button_scale = finite_or(self.button_scale, 1.0).clamp(0.5, 2.0);
-        self.circle_size = finite_or(self.circle_size, 32.0).clamp(16.0, 64.0);
-        self.dynamic_area_x = finite_or(self.dynamic_area_x, 0.25).clamp(0.0, 1.0);
-        self.dynamic_area_y = finite_or(self.dynamic_area_y, 1.0).clamp(0.0, 1.0);
-    }
-
-    /// Whether attack and use act on the crosshair rather than on a tap.
-    pub fn crosshair(&self) -> bool {
-        self.mode == Mode::Crosshair || self.split_controls
-    }
-
-    pub fn visible(&self, c: Control) -> bool {
-        match self.button_visibility[c as usize] {
-            SHOWN => return true,
-            HIDDEN => return false,
->>>>>>> c666da0c
             _ => {}
         }
         match c {
@@ -2260,18 +2172,25 @@ impl Settings {
             _ => true,
         }
     }
-
-    /// The layout slot a control is drawn in (jump and sneak may trade places).
+    pub fn control_label(&self, c: Control) -> &str {
+        let custom = self.control_labels[c as usize].trim();
+        if custom.is_empty() {
+            c.name()
+        } else {
+            custom
+        }
+    }
     pub fn slot(&self, c: Control) -> usize {
-        let swap = self.mode == Mode::Dpad && self.swap_jump_sneak;
         match c {
-            Control::Jump if swap => Control::Sneak as usize,
-            Control::Sneak if swap => Control::Jump as usize,
+            Control::Jump if self.mode == Mode::Dpad && self.swap_jump_sneak => {
+                Control::Sneak as usize
+            }
+            Control::Sneak if self.mode == Mode::Dpad && self.swap_jump_sneak => {
+                Control::Jump as usize
+            }
             _ => c as usize,
         }
     }
-
-    /// Where a control is in the current scheme, mirrored for left hands.
     pub fn placement(&self, c: Control) -> Placement {
         let mut p = self.layouts[self.mode.index()][self.slot(c)];
         if self.left_handed {
@@ -2280,13 +2199,10 @@ impl Settings {
         p
     }
 }
-
-/// Whether `p` lies in the rectangle `[x, y, w, h]` (edges included).
 pub fn contains([x, y, w, h]: [f32; 4], p: [f32; 2]) -> bool {
     (x..=x + w).contains(&p[0]) && (y..=y + h).contains(&p[1])
 }
 
-<<<<<<< HEAD
 #[cfg(test)]
 mod tests {
     #[test]
@@ -2651,199 +2567,5 @@ mod tests {
         mcpe.custom_buttons = vec![btn];
         mcpe.sanitize();
         assert!(mcpe.custom_buttons[0].fourth_key.is_empty());
-=======
-fn finite_or(value: f32, fallback: f32) -> f32 {
-    if value.is_finite() { value } else { fallback }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn temp_file(name: &str) -> std::path::PathBuf {
-        std::env::temp_dir().join(format!("horizon-touch-{name}-{}.json", std::process::id()))
-    }
-
-    #[test]
-    fn mode_indices_match_layout_rows_and_schemes() {
-        for (i, mode) in Mode::ALL.into_iter().enumerate() {
-            assert_eq!(mode.index(), i);
-        }
-        for (mode, split, _) in Mode::SCHEMES {
-            assert!(!split || mode == Mode::Dpad);
-        }
-        for (i, c) in Control::ALL.into_iter().enumerate() {
-            assert_eq!(c as usize, i);
-        }
-    }
-
-    #[test]
-    fn scheme_decides_attack_use_sprint_and_shield() {
-        let mut s = Settings::default();
-        assert!(s.visible(Control::Attack) && s.visible(Control::Use));
-        assert!(s.visible(Control::Sprint));
-        // The shield button only stands in when Use is hidden.
-        assert!(!s.visible(Control::Shield));
-        s.mode = Mode::Tap;
-        assert!(!s.visible(Control::Attack) && !s.visible(Control::Use));
-        assert!(s.visible(Control::Shield));
-        s.mode = Mode::Dpad;
-        assert!(!s.visible(Control::Sprint));
-        s.split_controls = true;
-        assert!(s.crosshair() && s.visible(Control::Attack));
-        s.mode = Mode::Crosshair;
-        s.sprint_with_joystick = true;
-        assert!(!s.visible(Control::Sprint));
-        assert!(!s.visible(Control::Offhand));
-    }
-
-    #[test]
-    fn player_visibility_overrides_the_scheme_and_survives_a_save() {
-        let mut s = Settings {
-            mode: Mode::Tap,
-            ..Settings::default()
-        };
-        s.button_visibility[Control::Attack as usize] = SHOWN;
-        s.button_visibility[Control::Chat as usize] = HIDDEN;
-        assert!(s.visible(Control::Attack));
-        assert!(!s.visible(Control::Chat));
-        let file = temp_file("visibility");
-        s.save(&file).unwrap();
-        let read = Settings::load(&file);
-        std::fs::remove_file(&file).unwrap();
-        assert_eq!(read, s);
-    }
-
-    #[test]
-    fn missing_bad_or_partial_files_fall_back_to_defaults() {
-        assert_eq!(Settings::load(&temp_file("absent")), Settings::default());
-        let file = temp_file("bad");
-        std::fs::write(&file, b"{ not json").unwrap();
-        assert_eq!(Settings::load(&file), Settings::default());
-        std::fs::write(&file, br#"{"mode":"dpad","left_handed":true}"#).unwrap();
-        let read = Settings::load(&file);
-        std::fs::remove_file(&file).unwrap();
-        assert_eq!(read.mode, Mode::Dpad);
-        assert!(read.left_handed);
-        assert_eq!(read.layouts, Settings::default().layouts);
-    }
-
-    #[test]
-    fn sanitize_brings_controls_back_on_screen() {
-        let mut s = Settings {
-            mode: Mode::Tap,
-            split_controls: true,
-            ..Settings::default()
-        };
-        s.button_visibility[0] = 9;
-        s.layouts[0][0] = Placement {
-            center: [f32::NAN, 7.0],
-            size: 0.0,
-            opacity: f32::INFINITY,
-        };
-        s.sanitize();
-        assert!(!s.split_controls);
-        assert_eq!(s.button_visibility[0], FOLLOW_SCHEME);
-        let p = s.layouts[0][0];
-        assert_eq!(p.center, [0.5, 0.975]);
-        assert_eq!(p.size, 0.045);
-        assert_eq!(p.opacity, 0.65);
-    }
-
-    #[test]
-    fn sensitivity_stays_finite_and_in_range() {
-        let mut s = Settings {
-            sensitivity: f32::INFINITY,
-            sensitivity_horizontal: 9.0,
-            sensitivity_vertical: 0.0,
-            ..Settings::default()
-        };
-        s.sanitize();
-        assert_eq!(
-            [
-                s.sensitivity,
-                s.sensitivity_horizontal,
-                s.sensitivity_vertical
-            ],
-            [1.0, 3.0, 0.1]
-        );
-        // Files saved before these options existed keep the defaults.
-        let read: Settings = serde_json::from_str(r#"{"mode":"tap"}"#).unwrap();
-        assert_eq!(read.sensitivity, 1.0);
-    }
-
-    #[test]
-    fn control_options_default_safely_and_stay_in_range() {
-        let read: Settings = serde_json::from_str(r#"{"mode":"tap"}"#).unwrap();
-        assert!(read.attack_button_look && !read.sprint_toggle && !read.dynamic_joystick);
-        assert_eq!([read.dynamic_area_x, read.dynamic_area_y], [0.25, 1.0]);
-        let mut s = Settings {
-            button_scale: f32::NAN,
-            dynamic_area_x: -1.0,
-            dynamic_area_y: f32::INFINITY,
-            ..Settings::default()
-        };
-        s.sanitize();
-        assert_eq!(
-            [s.button_scale, s.dynamic_area_x, s.dynamic_area_y],
-            [1.0, 0.0, 1.0]
-        );
-        s.button_scale = 9.0;
-        s.sanitize();
-        assert_eq!(s.button_scale, 2.0);
-    }
-
-    #[test]
-    fn the_marker_size_defaults_and_stays_in_range() {
-        let mut s: Settings = serde_json::from_str(r#"{"mode":"tap"}"#).unwrap();
-        assert_eq!(s.circle_size, 32.0);
-        for (bad, fixed) in [(f32::NAN, 32.0), (1.0, 16.0), (500.0, 64.0)] {
-            s.circle_size = bad;
-            s.sanitize();
-            assert_eq!(s.circle_size, fixed);
-        }
-    }
-
-    #[test]
-    fn left_hands_mirror_and_dpad_can_swap_jump_and_sneak() {
-        let mut s = Settings::default();
-        let right = s.placement(Control::Jump).center;
-        s.left_handed = true;
-        assert_eq!(
-            s.placement(Control::Jump).center,
-            [1.0 - right[0], right[1]]
-        );
-        s.left_handed = false;
-        s.mode = Mode::Dpad;
-        s.swap_jump_sneak = true;
-        let row = s.layouts[Mode::Dpad.index()];
-        assert_eq!(s.placement(Control::Jump), row[Control::Sneak as usize]);
-        assert_eq!(s.placement(Control::Sneak), row[Control::Jump as usize]);
-        // Only the D-pad swaps.
-        s.mode = Mode::Crosshair;
-        assert_eq!(s.slot(Control::Jump), Control::Jump as usize);
-    }
-
-    #[test]
-    fn controls_stay_square_on_wide_surfaces() {
-        let p = Placement::new(0.5, 0.5, 0.2);
-        let [x, y, w, h] = p.rect(2.0);
-        assert_eq!([w, h], [0.1, 0.2]);
-        assert!(contains([x, y, w, h], [0.5, 0.5]));
-        assert!(contains([x, y, w, h], [x + w, y + h]));
-        assert!(!contains([x, y, w, h], [0.56, 0.5]));
-    }
-
-    #[test]
-    fn factory_controls_are_on_screen_in_every_mode() {
-        let s = Settings::default();
-        for row in s.layouts {
-            for p in row {
-                let mut clamped = p;
-                clamped.sanitize();
-                assert_eq!(clamped, p);
-            }
-        }
->>>>>>> c666da0c
     }
 }
