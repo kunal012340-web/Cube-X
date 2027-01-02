@@ -122,7 +122,6 @@ pub enum Face {
     /// Counts, timestamps and the boot screen's console lines.
     Mono,
 }
-<<<<<<< HEAD
 impl Face {
     #[allow(non_upper_case_globals)]
     pub const Semibold: Self = Self::SemiBold;
@@ -188,7 +187,7 @@ pub enum Icon {
     Skins,
 }
 
-=======
+
 #[cfg(not(test))]
 const TEST_FONTS: Option<horizon_client_render::menu_style::Fonts> = None;
 #[cfg(test)]
@@ -199,7 +198,6 @@ const TEST_FONTS: Option<horizon_client_render::menu_style::Fonts> =
         semibold: horizon_theme::fonts::GEIST_SEMIBOLD,
         mono: horizon_theme::fonts::GEIST_MONO,
     });
->>>>>>> c666da0c
 struct Fonts {
     faces: [FontRef<'static>; 4],
 }

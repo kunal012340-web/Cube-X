@@ -62,35 +62,12 @@ impl SpriteCache {
     /// The cache of `root`: its stored entries when still valid, else empty.
     /// `None` when the textures cannot be fingerprinted (no caching then).
     pub fn open(root: &ResourceRoot) -> Option<Self> {
-<<<<<<< OURS
-        let fingerprint = fingerprint(root)?;
-        #[cfg(not(target_os = "android"))]
-        let path = root.join(FILE);
-        #[cfg(target_os = "android")]
-        let path = {
-            // Reconstructible decoded pixels belong to Android's clearable
-            // cache, rather than the player's prepared-resource directory.
-            let cache = crate::android_runtime::cache_dir()?.join("sprites");
-            fs::create_dir_all(&cache).ok()?;
-            let mut key = DefaultHasher::new();
-            root.hash(&mut key);
-            cache.join(format!("{:016x}-{FILE}", key.finish()))
-        };
-        let entries = fs::read(&path)
-            .ok()
-||||||| BASE
-        let fingerprint = fingerprint(root)?;
-        let path = root.join(FILE);
-        let entries = fs::read(&path)
-            .ok()
-=======
         let fingerprint = root
             .block_source()
             .fingerprint_under("assets", &["textures"])?;
         fs::create_dir_all(root.cache()).ok()?;
         let path = root.cache().join(FILE);
         let entries = read_cache(&path)
->>>>>>> THEIRS
             .and_then(|bytes| parse(&bytes, fingerprint))
             .unwrap_or_default();
         let bytes = entries.iter().map(|(n, d)| entry_bytes(n, d)).sum();

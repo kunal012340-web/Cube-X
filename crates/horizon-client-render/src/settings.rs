@@ -494,20 +494,8 @@ impl Settings {
             .parent()
             .map(|dir| crate::mod_list::ModList::load(&crate::logging::shared_dir(dir)))
             .unwrap_or_default();
-<<<<<<< HEAD
         let keypad = crate::keypad::Settings::load(&path.with_file_name("horizon-keypad.json"));
         let touch = crate::touch::Settings::load_from(&path.with_file_name("horizon-touch.json"));
-        let settings = match fs::read(path) {
-            Ok(bytes) => Self {
-                horizon,
-                controller,
-                touch,
-                keypad,
-                extras,
-                mods,
-                ..Self::parse(&String::from_utf8_lossy(&bytes))
-            },
-=======
         let mut settings = match fs::read(path) {
             Ok(bytes) => {
                 let text = String::from_utf8_lossy(&bytes);
@@ -521,10 +509,11 @@ impl Settings {
                     controller,
                     extras,
                     mods,
+                    keypad,
+                    touch,
                     ..parsed
                 }
             }
->>>>>>> c666da0c
             Err(_) => Self {
                 horizon,
                 controller,
@@ -843,13 +832,6 @@ impl Settings {
     pub fn with_option(&self, key: &str, value: &str) -> Result<Self, String> {
         let mut file = self.to_file();
         file.set_text(key, value)?;
-<<<<<<< HEAD
-        Ok(Self {
-            keypad: self.keypad.clone(),
-            horizon: self.horizon.clone(),
-            #[cfg(target_os = "android")]
-            touch: self.touch.clone(),
-=======
         let parsed = Self::from_file(file);
         let mut horizon = self.horizon.clone();
         if key == "preferredGraphicsBackend" {
@@ -857,7 +839,9 @@ impl Settings {
         }
         let mut next = Self {
             horizon,
->>>>>>> c666da0c
+            keypad: self.keypad.clone(),
+            #[cfg(target_os = "android")]
+            touch: self.touch.clone(),
             controller: self.controller.clone(),
             extras: self.extras.clone(),
             better_grass: self.better_grass,
@@ -897,14 +881,6 @@ impl Settings {
         self.describe_for_crashes();
         if let Some(dir) = path.parent() {
             self.horizon.save(dir);
-<<<<<<< HEAD
-            self.controller.save(dir);
-            let _ = self.keypad.save(&dir.join("horizon-keypad.json"));
-            #[cfg(target_os = "android")]
-            let _ = self.touch.save_to(&dir.join("horizon-touch.json"));
-            self.extras.save(dir);
-            self.mods.save(dir);
-=======
             // Written by its store below, with the other stores' own files.
             crate::gamepad::store::keep(&self.controller);
             let mut extras = self.extras.clone();
@@ -922,7 +898,9 @@ impl Settings {
         if let Some(dir) = path.parent() {
             horizon_hooks::settings::engine::save_own(dir, &[crate::extras::FILE]);
             self.mods.save(&crate::logging::shared_dir(dir));
->>>>>>> c666da0c
+            let _ = self.keypad.save(&dir.join("horizon-keypad.json"));
+            #[cfg(target_os = "android")]
+            let _ = self.touch.save_to(&dir.join("horizon-touch.json"));
         }
     }
     /// Volume of a sound source (master excluded).

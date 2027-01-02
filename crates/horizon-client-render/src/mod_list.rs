@@ -1,30 +1,5 @@
-<<<<<<< OURS
-//! Which of the installed Horizon mods are on (`docs/mods.md`), kept in
-//! `horizon-mods.txt` beside `options.txt` as `mod.<id>:true` lines. Every
-//! mod is off until the player turns it on in Options > Mods. A native mod is
-//! built in, so on until turned off (`mod.<id>:false`); the launcher builds
-//! only the native mods whose line is `true`.
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    fs,
-    path::Path,
-    sync::{Mutex, OnceLock},
-};
-||||||| BASE
-//! Which of the installed Horizon mods are on (`docs/mods.md`), kept in
-//! `horizon-mods.txt` beside `options.txt` as `mod.<id>:true` lines. Every
-//! mod is off until the player turns it on in Options > Mods. A native mod is
-//! built in, so on until turned off (`mod.<id>:false`); the launcher builds
-//! only the native mods whose line is `true`.
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    fs,
-    path::Path,
-};
-=======
 //! Installed mod state shared with launcher preparation.
 pub use horizon_mod_package::mod_list::*;
->>>>>>> THEIRS
 
 static LIVE_MOD_STATE: OnceLock<Mutex<(BTreeSet<String>, BTreeSet<String>)>> = OnceLock::new();
 

@@ -142,66 +142,19 @@ impl SystemClipboard {
     pub fn copied(&self) -> Option<String> {
         self.copied.borrow().clone()
     }
-<<<<<<< OURS
-    #[cfg(not(target_os = "android"))]
-    fn system(&mut self) -> Option<&mut arboard::Clipboard> {
-        if self.system.is_none() {
-            self.system = arboard::Clipboard::new().ok();
-||||||| BASE
-    fn system(&mut self) -> Option<&mut arboard::Clipboard> {
-        if self.system.is_none() {
-            self.system = arboard::Clipboard::new().ok();
-=======
     /// The system clipboard, connected on first use.
     #[cfg(not(target_os = "android"))]
     fn system(&self) -> RefMut<'_, Option<arboard::Clipboard>> {
         let mut system = self.system.borrow_mut();
         if system.is_none() {
             *system = arboard::Clipboard::new().ok();
->>>>>>> THEIRS
         }
         system
     }
-<<<<<<< OURS
-}
-
-impl Clipboard for SystemClipboard {
-    fn get(&mut self) -> String {
-        #[cfg(target_os = "android")]
-        return clipboard_get().unwrap_or_else(|| self.copied.clone().unwrap_or_default());
-        #[cfg(not(target_os = "android"))]
-        {
-            let Some(system) = self.system() else {
-                return self.copied.clone().unwrap_or_default();
-            };
-            match system.get_text() {
-                Ok(text) => text,
-                Err(arboard::Error::ContentNotAvailable) => String::new(),
-                Err(_) => {
-                    // A lost connection (a restarted compositor): reconnect next time.
-                    self.system = None;
-                    String::new()
-                }
-||||||| BASE
-}
-
-impl Clipboard for SystemClipboard {
-    fn get(&mut self) -> String {
-        let Some(system) = self.system() else {
-            return self.copied.clone().unwrap_or_default();
-        };
-        match system.get_text() {
-            Ok(text) => text,
-            Err(arboard::Error::ContentNotAvailable) => String::new(),
-            Err(_) => {
-                // A lost connection (a restarted compositor): reconnect next time.
-                self.system = None;
-                String::new()
-=======
     /// `KeyboardHandler.getClipboard`: empty when there is no text.
     pub fn text(&self) -> String {
         #[cfg(target_os = "android")]
-        return self.copied().unwrap_or_default();
+        return clipboard_get().unwrap_or_else(|| self.copied().unwrap_or_default());
         #[cfg(not(target_os = "android"))]
         {
             let mut system = self.system();
@@ -216,7 +169,6 @@ impl Clipboard for SystemClipboard {
                     *system = None;
                     String::new()
                 }
->>>>>>> THEIRS
             }
         }
     }
