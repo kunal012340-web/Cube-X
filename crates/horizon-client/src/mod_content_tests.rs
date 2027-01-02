@@ -1,7 +1,4 @@
 use super::*;
-<<<<<<< HEAD
-use crate::{assets::Assets, blocks::BlockFacts, items::Items};
-=======
 #[path = "mod_content_item_metadata_tests.rs"]
 mod item_metadata_tests;
 use crate::{assets::Assets, blocks::BlockFacts, crafting::CraftingRemainder, items::Items};
@@ -275,7 +272,6 @@ fn a_missing_jar_refuses_the_whole_load_before_decoded_output() {
     let _ = fs::remove_dir_all(&scratch);
 }
 
->>>>>>> c666da0c
 use std::sync::Arc;
 
 #[test]
@@ -291,11 +287,7 @@ fn state_light_compiles_in_final_order_and_relights_across_a_chunk_boundary() {
     use std::collections::HashMap;
     let declaration = r#"{"template":"minecraft:test","item":false,"properties":{"light":3},
       "state_properties":{"mode":{"type":"enum","values":["off","dim","bright"]}},
-<<<<<<< HEAD
-      "outline_context_shapes":{"item":{"property":"mode","values":{
-=======
       "outline_context_shapes":{"item":{"properties":["mode"],"values":{
->>>>>>> c666da0c
         "dim":[[0,0,0,0.5,1,1]]},"default":[]}},
       "state_light":{"properties":["mode","axis"],"values":{
         "dim,x":8,"dim,y":9,"bright,x":15,"bright,y":12},"default":0}}"#;
@@ -472,12 +464,6 @@ fn state_light_from_native_declarations_invalidates_the_content_cache() {
         &[r#"{"template":"minecraft:test","state_light":{"default":8}}"#],
     );
     fs::write(base.join("horizon-resources.json"), b"{}").unwrap();
-<<<<<<< HEAD
-    let initial = stamp(&base, &mods).unwrap();
-    let declaration = &mut mods[0].content.blocks[0];
-    declaration.state_light.as_mut().unwrap().default = Some(15);
-    assert_ne!(stamp(&base, &mods).unwrap(), initial);
-=======
     let initial = stamp(&base, &base.join("jars"), &mods, &fixture_inventory(&mods)).unwrap();
     let declaration = &mut mods[0].content.blocks[0];
     declaration.state_light.as_mut().unwrap().default = Some(15);
@@ -485,49 +471,31 @@ fn state_light_from_native_declarations_invalidates_the_content_cache() {
         stamp(&base, &base.join("jars"), &mods, &fixture_inventory(&mods)).unwrap(),
         initial
     );
->>>>>>> c666da0c
     mods[0].content.blocks[0]
         .state_light
         .as_mut()
         .unwrap()
         .default = Some(8);
-<<<<<<< HEAD
-    assert_eq!(stamp(&base, &mods).unwrap(), initial);
-=======
     assert_eq!(
         stamp(&base, &base.join("jars"), &mods, &fixture_inventory(&mods)).unwrap(),
         initial
     );
->>>>>>> c666da0c
     fs::remove_dir_all(base.parent().unwrap()).unwrap();
 }
 
 #[test]
-<<<<<<< HEAD
-#[ignore = "full content root: run explicitly with prepared resources"]
-fn place_block_aliases_keep_the_original_item_in_placement_context() {
-=======
 #[ignore = "daily"]
 fn block_aliases_keep_the_original_item_in_placement_context() {
->>>>>>> c666da0c
     use horizon_core::{
         geometry::{Direction, Vec3},
         position::BlockPos,
         random::LegacyRandom,
     };
-<<<<<<< HEAD
-    use horizon_mods::content::{Block, Item};
-    use horizon_world::{
-        level::{
-            Behaviours, LevelAccess, LevelEvent, PlaceContext, PlaceOutcome, PlacementContext,
-            Ticks,
-=======
     use horizon_mod_package::content::{Block, Item};
     use horizon_world::{
         level::{
             Behaviours, LevelAccess, LevelEvent, PlaceContext, PlaceOutcome, PlacementContext,
             PlacementSource, Ticks,
->>>>>>> c666da0c
         },
         loot::PackOverlay,
         registry::BlockStateId,
@@ -553,22 +521,11 @@ fn block_aliases_keep_the_original_item_in_placement_context() {
             &["empty", "filled"].map(|name| Item {
                 id: format!("ruby:{name}"),
                 template: "minecraft:stick".into(),
-<<<<<<< HEAD
-                place_block: Some("ruby:frame".into()),
-=======
                 block: Some("ruby:frame".into()),
->>>>>>> c666da0c
                 ..Default::default()
             }),
         )
         .unwrap();
-<<<<<<< HEAD
-    build(
-        &base,
-        &[ContentMod {
-            id: "ruby".into(),
-            content,
-=======
     build_fixture(
         &base,
         Path::new(""),
@@ -576,19 +533,14 @@ fn block_aliases_keep_the_original_item_in_placement_context() {
             id: "ruby".into(),
             content,
             jars: Vec::new(),
->>>>>>> c666da0c
         }],
         &scratch,
     )
     .unwrap();
     let registry = horizon_world::level::data::load_registry(&scratch).unwrap();
     let facts = BlockFacts::load(&scratch, &registry).unwrap();
-<<<<<<< HEAD
-    let items = Items::load(&scratch, &registry, &facts, &PackOverlay::NONE).unwrap();
-=======
     let defaults = horizon_world::item_defaults::read(&scratch).unwrap();
     let items = Items::load(&scratch, &registry, &facts, &PackOverlay::NONE, &defaults).unwrap();
->>>>>>> c666da0c
     let b = Behaviours::load(&registry, &scratch).unwrap();
     let target = registry.default_state("ruby:frame").unwrap();
     struct Level {
@@ -598,10 +550,7 @@ fn block_aliases_keep_the_original_item_in_placement_context() {
         asked: RefCell<Vec<String>>,
         client: bool,
     }
-<<<<<<< HEAD
-=======
     impl horizon_world::level::BlockEntityNeighbors for Level {}
->>>>>>> c666da0c
     impl LevelAccess for Level {
         fn block_state(&self, p: BlockPos) -> BlockStateId {
             self.blocks.get(&p).copied().unwrap_or(self.air)
@@ -624,10 +573,7 @@ fn block_aliases_keep_the_original_item_in_placement_context() {
         }
         fn before_state_for_placement(
             &self,
-<<<<<<< HEAD
-=======
             _: &horizon_world::level::Ticks,
->>>>>>> c666da0c
             _: BlockStateId,
             c: &PlacementContext,
             _: horizon_world::fluid::FluidState,
@@ -653,17 +599,11 @@ fn block_aliases_keep_the_original_item_in_placement_context() {
                 face: Direction::Up,
                 hit: Vec3::new(f64::from(pos.x) + 0.5, 70.0, 0.5),
                 inside: false,
-<<<<<<< HEAD
-                yaw: 0.0,
-                pitch: 0.0,
-                sneaking: false,
-=======
                 source: PlacementSource::Player {
                     yaw: 0.0,
                     pitch: 0.0,
                     sneaking: false,
                 },
->>>>>>> c666da0c
                 item: (*name).into(),
                 can_use_game_master_blocks: false,
             };
@@ -677,13 +617,8 @@ fn block_aliases_keep_the_original_item_in_placement_context() {
 }
 
 #[test]
-<<<<<<< HEAD
-fn place_block_compiles_ordinary_bindings_without_changing_components() {
-    use horizon_mods::content::Item;
-=======
 fn block_compiles_ordinary_bindings_without_changing_components() {
     use horizon_mod_package::content::Item;
->>>>>>> c666da0c
     let (base, mut mods) = block_base(
         "place-block-bindings",
         &[r#"{"template":"minecraft:test","item":false}"#],
@@ -691,11 +626,7 @@ fn block_compiles_ordinary_bindings_without_changing_components() {
     let item = |id: &str, target: Option<&str>| Item {
         id: id.into(),
         template: "minecraft:test".into(),
-<<<<<<< HEAD
-        place_block: target.map(str::to_owned),
-=======
         block: target.map(str::to_owned),
->>>>>>> c666da0c
         ..Default::default()
     };
     mods[0]
@@ -740,11 +671,7 @@ fn block_compiles_ordinary_bindings_without_changing_components() {
     );
     drop(plan);
     for target in ["testmod:missing", "testmod:plain", "minecraft:missing"] {
-<<<<<<< HEAD
-        mods[0].content.items[0].place_block = Some(target.into());
-=======
         mods[0].content.items[0].block = Some(target.into());
->>>>>>> c666da0c
         assert!(
             Plan::new(&base, &mods)
                 .err()
@@ -755,8 +682,6 @@ fn block_compiles_ordinary_bindings_without_changing_components() {
     }
     fs::remove_dir_all(base.parent().unwrap()).unwrap();
 }
-<<<<<<< HEAD
-=======
 
 #[test]
 fn plain_block_properties_replace_template_facts_and_face_rule() {
@@ -923,7 +848,6 @@ fn plain_block_properties_replace_template_facts_and_face_rule() {
     );
     fs::remove_dir_all(&scratch).unwrap();
 }
->>>>>>> c666da0c
 
 #[test]
 fn renames_ids_keys_and_states() {
@@ -1349,24 +1273,6 @@ fn a_mods_atlas_sources_follow_vanillas() {
     assert_eq!(sources, ["block", "mek_chemical"]);
 }
 
-#[test]
-fn a_mods_atlas_sources_follow_vanillas() {
-    let vanilla = r#"{"sources": [{"type": "directory", "source": "block", "prefix": "block/"}]}"#;
-    let more = [J::Obj(vec![
-        ("type".into(), J::Str("directory".into())),
-        ("source".into(), J::Str("mek_chemical".into())),
-    ])];
-    let merged: serde_json::Value =
-        serde_json::from_str(&merge_atlas(Some(vanilla), &more, "a").unwrap()).unwrap();
-    let sources: Vec<_> = merged["sources"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|s| s["source"].as_str().unwrap())
-        .collect();
-    assert_eq!(sources, ["block", "mek_chemical"]);
-}
-
 /// Registry IDs and state IDs must not depend on package discovery order.
 #[test]
 fn allocated_ids_follow_mod_and_entry_order_after_vanilla() {
@@ -1430,11 +1336,7 @@ fn allocated_ids_follow_mod_and_entry_order_after_vanilla() {
             ),
             (
                 "data/ruby/horizon/fluid/honey.json",
-<<<<<<< HEAD
-                r#"{"template":"minecraft:water","still":"ruby:block/h","flowing":"ruby:block/f"}"#,
-=======
                 r#"{"sprite":"ruby:block/h"}"#,
->>>>>>> c666da0c
             ),
         ],
     );
@@ -1460,11 +1362,7 @@ fn allocated_ids_follow_mod_and_entry_order_after_vanilla() {
             ),
             (
                 "data/alpha/horizon/fluid/molten/tin.json",
-<<<<<<< HEAD
-                r#"{"template":"minecraft:lava","still":"alpha:block/s","flowing":"alpha:block/f"}"#,
-=======
                 r#"{"sprite":"alpha:block/s"}"#,
->>>>>>> c666da0c
             ),
         ],
     );
@@ -1547,11 +1445,7 @@ fn allocated_ids_follow_mod_and_entry_order_after_vanilla() {
         // Each mod fluid after vanilla's, by id: its source, then its flowing form.
         assert_eq!(id("minecraft:fluid", "minecraft:lava"), 4);
         assert_eq!(id("minecraft:fluid", "alpha:molten/tin"), 5);
-<<<<<<< HEAD
-        assert_eq!(id("minecraft:fluid", "alpha:molten/flowing_tin"), 6);
-=======
         assert_eq!(id("minecraft:fluid", "alpha:flowing_molten/tin"), 6);
->>>>>>> c666da0c
         assert_eq!(id("minecraft:fluid", "ruby:honey"), 7);
         assert_eq!(id("minecraft:fluid", "ruby:flowing_honey"), 8);
 
@@ -1577,11 +1471,7 @@ fn allocated_ids_follow_mod_and_entry_order_after_vanilla() {
             serde_json::json!([
                 "minecraft:water",
                 "alpha:molten/tin",
-<<<<<<< HEAD
-                "alpha:molten/flowing_tin",
-=======
                 "alpha:flowing_molten/tin",
->>>>>>> c666da0c
                 "ruby:honey",
                 "ruby:flowing_honey"
             ])
@@ -1676,11 +1566,7 @@ fn ruby_mod_with_pistons(dir: &Path, pistons: bool) -> ContentMod {
             "data/ruby/horizon/block/ruby_block.json",
             r##"{"template": "minecraft:iron_block", "properties": {"hardness": 4.0, "light": 3,
                 "sounds": "minecraft:amethyst_block", "map_color": 28, "friction": 0.8,
-<<<<<<< HEAD
-                "random_ticks": true, "occludes": false},
-=======
                 "random_ticks": true, "occludes": false, "destroy_overlay": false},
->>>>>>> c666da0c
                 "components": {"minecraft:max_stack_size": 16,
                     "minecraft:damage_resistant": {"types": "#minecraft:is_fire"}}}"##,
         ),
@@ -1805,41 +1691,6 @@ fn content_root_loads_with_every_table() {
             .map(BlockStateId)
             .find(|&s| old.state(s).unwrap().name == "minecraft:oak_door")
             .unwrap();
-<<<<<<< HEAD
-    assert_eq!(shared_facts.states.len(), facts.states.len());
-    // `random_ticks` makes the block tick randomly although its template (iron) never does; the
-    // sections' counts read the same flag (`random_tick_candidate`).
-    assert!(independent_behaviours.is_randomly_ticking(ruby));
-    assert!(independent_behaviours.random_tick_candidate(ruby));
-    assert!(!independent_behaviours.is_randomly_ticking(iron));
-    assert!(deferred_behaviours.is_randomly_ticking(ruby));
-    // `occludes: false` (noOcclusion): the iron-template block occludes nothing, iron still does.
-    assert!(!facts.get(ruby).can_occlude && !facts.get(ruby).solid_render);
-    // Its light dampening is a non-solid full block's, as leaves' and spawners' are (iron's is 15).
-    assert_eq!(
-        (facts.get(ruby).dampening, facts.get(iron).dampening),
-        (1, 15)
-    );
-    assert!(facts.get(iron).can_occlude && facts.get(iron).solid_render);
-    let definitions: serde_json::Value =
-        serde_json::from_slice(&fs::read(root.join("render-definitions.json")).unwrap()).unwrap();
-    assert_eq!(
-        definitions["ruby:ruby_block"]["can_occlude"], false,
-        "faces beside it are drawn"
-    );
-    assert_eq!(definitions["minecraft:iron_block"]["can_occlude"], true);
-    // `render_shape` leaves the glass's model out of the chunk mesh; the block keeps the template's.
-    assert_eq!(
-        facts.get(BlockStateId(n + 65)).render_shape,
-        crate::blocks::RenderShape::Animated
-    );
-    assert_eq!(
-        facts.get(ruby).render_shape,
-        crate::blocks::RenderShape::Model
-    );
-    for state in [ruby, ruby_door, BlockStateId(n + 65)] {
-        assert_eq!(shared_facts.get(state).hardness, facts.get(state).hardness);
-=======
         // Vanilla keeps its ids; blocks come after, sorted: ruby_block, ruby_door, ruby_glass.
         assert_eq!(new.len(), old.len() + 1 + 64 + 1 + 2);
         assert_eq!(new.default_state("minecraft:iron_block"), Some(iron));
@@ -1847,7 +1698,6 @@ fn content_root_loads_with_every_table() {
         assert_eq!(ruby, BlockStateId(n));
         let ruby_door = new.default_state("ruby:ruby_door").unwrap();
         assert_eq!(ruby_door, BlockStateId(n + 1 + (door.0 - door_first.0)));
->>>>>>> c666da0c
         assert_eq!(
             new.default_state("ruby:ruby_glass"),
             Some(BlockStateId(n + 65))
@@ -2328,48 +2178,6 @@ fn builds_past_sixteen_bit_states() {
     fs::remove_dir_all(&scratch).unwrap();
 }
 
-/// A plain file reaches the overlay as a copy of the mod's own: the same bytes, not a link
-/// back into the mod's folder; one over the size limit is refused, as reading it was.
-#[test]
-fn plain_files_are_copied_and_size_checked() {
-    let Some(base) = prepared() else {
-        return;
-    };
-    let scratch = std::env::temp_dir().join(format!("horizon-mod-copy-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&scratch);
-    let dir = scratch.join("ruby");
-    let mut m = ruby_mod(&dir);
-    let recipe = "data/ruby/recipe/ruby_from_stew.json";
-    let out = scratch.join("out");
-    build(&base, std::slice::from_ref(&m), &out).unwrap();
-    let copied = out.join(recipe);
-    assert!(
-        !fs::symlink_metadata(&copied)
-            .unwrap()
-            .file_type()
-            .is_symlink()
-    );
-    let original = fs::read(dir.join(recipe)).unwrap();
-    assert_eq!(fs::read(&copied).unwrap(), original);
-    fs::write(dir.join(recipe), "{}").unwrap();
-    assert_eq!(
-        fs::read(&copied).unwrap(),
-        original,
-        "the built root keeps its copy"
-    );
-
-    let huge = "assets/ruby/textures/block/huge.png";
-    fs::create_dir_all(dir.join(huge).parent().unwrap()).unwrap();
-    fs::File::create(dir.join(huge))
-        .unwrap()
-        .set_len(horizon_mods::content::MAX_FILE + 1)
-        .unwrap();
-    m.content.files.push(huge.into());
-    let e = build(&base, std::slice::from_ref(&m), &scratch.join("out2")).unwrap_err();
-    assert!(e.to_string().contains("is over"), "{e}");
-    fs::remove_dir_all(&scratch).unwrap();
-}
-
 #[test]
 fn no_content_keeps_the_base_root() {
     let base = Path::new("/nonexistent/base");
@@ -2599,17 +2407,6 @@ fn content_root_is_reused_until_a_mod_changes() {
     let file = fs::File::options().write(true).open(&lang).unwrap();
     file.set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(5))
         .unwrap();
-<<<<<<< HEAD
-    let rebuilt = resource_root(&base, std::slice::from_ref(&m), &cache).unwrap();
-    assert_ne!(rebuilt, root, "a changed mod reused the old root");
-    assert!(
-        fs::read_to_string(rebuilt.join("assets/ruby/lang/en_us.json"))
-            .unwrap()
-            .contains("Ruby Block")
-    );
-    // The root a running game was given is never changed under it.
-    assert!(sentinel.exists(), "a changed mod rebuilt the root in place");
-=======
     let changed =
         resource_root_fixture(&base, Path::new(""), std::slice::from_ref(&m), &cache).unwrap();
     assert_ne!(changed, root);
@@ -2623,13 +2420,12 @@ fn content_root_is_reused_until_a_mod_changes() {
         cache.clone(),
     )
     .unwrap();
->>>>>>> c666da0c
     assert!(
         resources
             .source()
             .read_to_string("assets/ruby/lang/en_us.json")
             .unwrap()
-            .contains("Block of Ruby")
+            .contains("Ruby Block")
     );
     assert!(!changed.join("assets/ruby/lang/en_us.json").exists());
     m.content.blocks[0].template = "minecraft:missing_template".into();
@@ -2671,336 +2467,13 @@ fn additions_append_by_priority_then_order_and_skip_unknown_targets() {
         pool["elements"],
         serde_json::json!(["own", "b", "d", "a", "c", "e"])
     );
-<<<<<<< HEAD
-    // The additions join vanilla's entries at the end and are no set or pool
-    // of their own.
-    let bundle = |name: &str, base: &Path| -> BTreeMap<String, String> {
-        serde_json::from_slice(&fs::read(base.join("worldgen").join(name)).unwrap()).unwrap()
-    };
-    for (name, id, list, added) in [
-        (
-            "structure_sets.json",
-            "minecraft:villages",
-            "structures",
-            vec![serde_json::json!({"structure": "huts:hut", "weight": 3})],
-        ),
-        (
-            "template_pools.json",
-            "minecraft:village/plains/houses",
-            "elements",
-            vec![
-                serde_json::json!({"weight": 1, "element": {"element_type": "minecraft:empty_pool_element"}}),
-                serde_json::json!({"weight": 2, "element": {"element_type": "minecraft:single_pool_element",
-                "location": "huts:hut", "projection": "rigid", "processors": "minecraft:empty"}}),
-            ],
-        ),
-        (
-            "processor_lists.json",
-            "minecraft:mossify_10_percent",
-            "processors",
-            vec![serde_json::json!({"processor_type": "minecraft:nop"})],
-        ),
-    ] {
-        let (ours, vanilla) = (bundle(name, &root), bundle(name, &base));
-        let entries = |text: &str| -> Vec<serde_json::Value> {
-            let v: serde_json::Value = serde_json::from_str(text).unwrap();
-            v[list].as_array().unwrap().clone()
-        };
-        let mut expected = entries(&vanilla[id]);
-        expected.extend(added);
-        assert_eq!(entries(&ours[id]), expected, "{id}");
-        assert!(!ours.keys().any(|k| k.starts_with("huts:added/")), "{name}");
-        assert!(!ours.contains_key("othermod:houses"));
-    }
-
-    // The commands suggest the mod's structure, set and pool.
-    let registries: serde_json::Value =
-        serde_json::from_slice(&fs::read(root.join("command-registries.json")).unwrap()).unwrap();
-    for (registry, id) in [
-        ("minecraft:worldgen/structure", "huts:hut"),
-        ("minecraft:worldgen/structure_set", "huts:huts"),
-        ("minecraft:worldgen/template_pool", "huts:hut/start"),
-    ] {
-        let ids = registries["by_registry"][registry]["ids"]
-            .as_array()
-            .unwrap();
-        assert!(ids.iter().any(|v| v == id), "{registry} lacks {id}");
-        assert!(
-            ids.iter()
-                .any(|v| v.as_str().unwrap().starts_with("minecraft:"))
-        );
-    }
-
-    let assets = Assets::load(&root).unwrap();
-    let biomes = crate::biome::Biomes::load(&root).unwrap();
-    let terrain = crate::vanillagen::VanillaTerrain::new(
-        &root.join("worldgen"),
-        assets.registry,
-        &biomes,
-        1234,
-    )
-    .unwrap();
-    let (name, at) = terrain
-        .locate(&["huts:hut".to_owned()], [0, 64, 0], 16)
-        .expect("the mod's structure generates");
-    assert_eq!(name, "huts:hut");
-    assert!(at[0].abs() < 1024 && at[2].abs() < 1024, "{at:?}");
-    let _ = fs::remove_dir_all(&scratch);
-}
-
-/// `FlatLevelSource.createState`: a superflat world runs the structure sets its
-/// `structure_overrides` allow (the classic flat world: strongholds and villages) on its
-/// flat ground, and no other set, with the layers where the terrain would be.
-#[test]
-#[ignore = "full content root: CI and pr_ready run it"]
-fn a_superflat_world_runs_its_structure_sets_on_flat_ground() {
-    use crate::streaming::ChunkGenerator;
-    let Some(base) = prepared() else {
-        return;
-    };
-    let assets = Assets::load(&base).unwrap();
-    let biomes = crate::biome::Biomes::load(&base).unwrap();
-    let flat = horizon_world::worldgen::generator::FlatSettings {
-        layers: vec![
-            ("minecraft:bedrock".into(), 1),
-            ("minecraft:dirt".into(), 2),
-            ("minecraft:grass_block".into(), 1),
-        ],
-        biome: "minecraft:plains".into(),
-        structure_overrides: Some(vec![
-            "minecraft:strongholds".into(),
-            "minecraft:villages".into(),
-        ]),
-        features: false,
-        lakes: false,
-    };
-    let terrain = crate::vanillagen::VanillaTerrain::for_flat(
-        &base.join("worldgen"),
-        &Default::default(),
-        assets.registry,
-        &biomes,
-        1234,
-        &flat,
-        true,
-    )
-    .unwrap();
-    // A village and a stronghold are found; a mineshaft is not in the overrides.
-    let village = terrain.locate(&["minecraft:village_plains".to_owned()], [0, 64, 0], 12);
-    assert!(village.is_some(), "no plains village near the origin");
-=======
     assert!(doc.get("mod:missing").is_none());
     let feature = r#"{"horizon:add_to": "mod:pool", "elements": ["a"]}"#;
->>>>>>> c666da0c
     assert!(
         Addition::read("worldgen/features.json", feature)
             .unwrap()
             .is_none()
     );
-<<<<<<< HEAD
-    // The layers: bedrock, two dirt and grass from the level's minimum Y, air above.
-    let mut worker = terrain.worker();
-    let chunk = terrain.finish(terrain.proto(&mut worker, 3, 3));
-    let name = |y| {
-        let id = chunk.block(3 * 16 + 5, y, 3 * 16 + 7);
-        assets.registry.state(id).unwrap().name.clone()
-    };
-    assert_eq!(
-        [-65, -64, -63, -62, -61, -60].map(name),
-        [
-            "minecraft:air",
-            "minecraft:bedrock",
-            "minecraft:dirt",
-            "minecraft:dirt",
-            "minecraft:grass_block",
-            "minecraft:air"
-        ]
-        .map(String::from)
-    );
-}
-
-/// `adjustGenerationSettings`: the Overworld preset decorates its plains with grass,
-/// flowers and trees even with no structure set (`structure_overrides: []`, or
-/// `generate_structures` off), and without `features` the same layers stay bare.
-#[test]
-#[ignore = "full content root: CI and pr_ready run it"]
-fn a_decorated_superflat_world_without_structures_grows_its_features() {
-    use crate::streaming::ChunkGenerator;
-    let Some(base) = prepared() else {
-        return;
-    };
-    let assets = Assets::load(&base).unwrap();
-    let biomes = crate::biome::Biomes::load(&base).unwrap();
-    // Blocks above the grass (the top layer is at the level's minimum Y + 63) in the
-    // chunk at 4, 4 once its 3×3 region is decorated.
-    let above_ground = |features| {
-        let flat = horizon_world::worldgen::generator::FlatSettings {
-            layers: vec![
-                ("minecraft:bedrock".into(), 1),
-                ("minecraft:stone".into(), 59),
-                ("minecraft:dirt".into(), 3),
-                ("minecraft:grass_block".into(), 1),
-            ],
-            biome: "minecraft:plains".into(),
-            structure_overrides: Some(vec![]),
-            features,
-            lakes: false,
-        };
-        let terrain = crate::vanillagen::VanillaTerrain::for_flat(
-            &base.join("worldgen"),
-            &Default::default(),
-            assets.registry,
-            &biomes,
-            1234,
-            &flat,
-            false,
-        )
-        .unwrap();
-        let mut worker = terrain.worker();
-        let mut region: [_; 9] =
-            std::array::from_fn(|i| terrain.proto(&mut worker, 3 + i as i32 % 3, 3 + i as i32 / 3));
-        terrain.decorate(&mut worker, &mut region);
-        let [_, _, _, _, center, ..] = region;
-        let chunk = terrain.finish(center);
-        let mut found = Vec::new();
-        for y in 0..16 {
-            for z in 64..80 {
-                for x in 64..80 {
-                    let name = &assets.registry.state(chunk.block(x, y, z)).unwrap().name;
-                    if name != "minecraft:air" {
-                        found.push(name.clone());
-                    }
-                }
-            }
-        }
-        found
-    };
-    let decorated = above_ground(true);
-    assert!(
-        decorated.iter().any(|n| n == "minecraft:short_grass"),
-        "{decorated:?}"
-    );
-    assert_eq!(above_ground(false), Vec::<String>::new());
-}
-
-/// `createForFlat` searches the stronghold rings with seed 0, so a superflat world's
-/// strongholds are in the same place on every seed; a layer that is not opaque to
-/// `MOTION_BLOCKING` is `null`, left out of `buildTerrain` for the fill after the structures.
-#[test]
-#[ignore = "full content root: CI and pr_ready run it"]
-fn a_superflat_world_keeps_its_strongholds_on_every_seed_and_leaves_null_layers_for_the_fill() {
-    use crate::streaming::ChunkGenerator;
-    let Some(base) = prepared() else {
-        return;
-    };
-    let assets = Assets::load(&base).unwrap();
-    let biomes = crate::biome::Biomes::load(&base).unwrap();
-    let flat = horizon_world::worldgen::generator::FlatSettings {
-        layers: vec![
-            ("minecraft:bedrock".into(), 1),
-            ("minecraft:dirt".into(), 2),
-            ("minecraft:snow".into(), 1),
-        ],
-        biome: "minecraft:plains".into(),
-        structure_overrides: Some(vec!["minecraft:strongholds".into()]),
-        features: false,
-        lakes: false,
-    };
-    let make = |seed| {
-        crate::vanillagen::VanillaTerrain::for_flat(
-            &base.join("worldgen"),
-            &Default::default(),
-            assets.registry,
-            &biomes,
-            seed,
-            &flat,
-            true,
-        )
-        .unwrap()
-    };
-    let stronghold = |seed| {
-        make(seed)
-            .locate(&["minecraft:stronghold".to_owned()], [0, 64, 0], 100)
-            .expect("a stronghold")
-    };
-    assert_eq!(stronghold(1234), stronghold(-987654321));
-    // `moveBelowSeaLevel(-63, ChunkGenerator.getMinY() = 0, ..)`: the sea level less 10 is far
-    // below the room's height above 0, so the stronghold's top lands at `ySpan + 1` above Y 0
-    // (with the level's -64 it would sit 64 blocks lower). The start's box is inflated by 12
-    // for the terrain adaptation: the pieces span Y 2 to 36, the box -10 to 48.
-    let (_, at) = stronghold(1234);
-    let starts = make(1234).starts_at(at[0] >> 4, at[2] >> 4);
-    let start = starts
-        .iter()
-        .find(|s| s.name == "minecraft:stronghold")
-        .expect("the stronghold start");
-    assert!(
-        start.bounding_box.min[1] >= -12,
-        "the stronghold sits below the generator's Y 0: {:?}",
-        start.bounding_box
-    );
-    let terrain = make(1234);
-    let mut worker = terrain.worker();
-    let chunk = terrain.finish(terrain.proto(&mut worker, 3, 3));
-    let name = |y| {
-        let id = chunk.block(3 * 16 + 5, y, 3 * 16 + 7);
-        assets.registry.state(id).unwrap().name.clone()
-    };
-    // The snow layer (index 3, y -61) is filled later, not by the terrain.
-    assert_eq!(
-        [-64, -63, -62, -61].map(name),
-        [
-            "minecraft:bedrock",
-            "minecraft:dirt",
-            "minecraft:dirt",
-            "minecraft:air"
-        ]
-        .map(String::from)
-    );
-}
-
-/// `structure_overrides` is a lenient field: a list naming a structure set that does not exist
-/// fails to decode and counts as absent, so every set generates.
-#[test]
-#[ignore = "full content root: CI and pr_ready run it"]
-fn a_superflat_structure_override_naming_no_set_lets_every_set_generate() {
-    let Some(base) = prepared() else {
-        return;
-    };
-    let assets = Assets::load(&base).unwrap();
-    let biomes = crate::biome::Biomes::load(&base).unwrap();
-    let flat = horizon_world::worldgen::generator::FlatSettings {
-        layers: vec![
-            ("minecraft:bedrock".into(), 1),
-            ("minecraft:dirt".into(), 2),
-            ("minecraft:grass_block".into(), 1),
-        ],
-        biome: "minecraft:plains".into(),
-        structure_overrides: Some(vec!["minecraft:village".into()]),
-        features: false,
-        lakes: false,
-    };
-    let terrain = crate::vanillagen::VanillaTerrain::for_flat(
-        &base.join("worldgen"),
-        &Default::default(),
-        assets.registry,
-        &biomes,
-        1234,
-        &flat,
-        true,
-    )
-    .unwrap();
-    assert!(
-        terrain
-            .locate(&["minecraft:stronghold".to_owned()], [0, 64, 0], 12)
-            .is_some()
-    );
-    assert!(
-        terrain
-            .locate(&["minecraft:village_plains".to_owned()], [0, 64, 0], 12)
-            .is_some()
-    );
-=======
->>>>>>> c666da0c
 }
 
 /// A mod's mob effect gets the network id after vanilla's last, on the game
@@ -3092,43 +2565,8 @@ fn content_root_with_only_an_item_checks_its_identity() {
     fs::remove_dir_all(&scratch).unwrap();
 }
 
-<<<<<<< HEAD
-/// a living mod type's row in `entity-types.json` is its template's with
-/// `template` added and its own attribute bases; every other value keeps the
-/// template's text, to the digit. An attribute the template lacks is refused.
-#[test]
-fn a_living_mod_types_row_is_its_templates_with_its_attributes() {
-    let zombie = r#"{"width":0.6,"height":1.95,"eye_height":1.74,"category":"monster",
-        "fire_immune":false,"attributes":{"minecraft:max_health":20.0,
-        "minecraft:movement_speed":0.23000000417232513,"minecraft:armor":2.0}}"#;
-    let row = serde_json::value::RawValue::from_string(zombie.to_owned()).unwrap();
-    let ghoul = |attributes: &[(&str, f64)]| EntityType {
-        id: "ruby:ghoul".into(),
-        template: "minecraft:zombie".into(),
-        item: None,
-        damage: 0.0,
-        attributes: attributes
-            .iter()
-            .map(|(a, v)| (a.to_string(), *v))
-            .collect(),
-    };
-    let written = mod_entity_row(&row, &ghoul(&[("minecraft:max_health", 40.0)])).unwrap();
-    let written: serde_json::Value = serde_json::from_slice(&written).unwrap();
-    let mut expected: serde_json::Value = serde_json::from_str(zombie).unwrap();
-    expected["attributes"]["minecraft:max_health"] = 40.0.into();
-    expected["template"] = "minecraft:zombie".into();
-    assert_eq!(written, expected);
-    // the untouched speed keeps the template's text, not a reparsed float.
-    let text = String::from_utf8(mod_entity_row(&row, &ghoul(&[])).unwrap()).unwrap();
-    assert!(text.contains("0.23000000417232513"), "{text}");
-    let e = mod_entity_row(&row, &ghoul(&[("minecraft:flying_speed", 1.0)])).unwrap_err();
-    assert!(e.contains("not one of minecraft:zombie's"), "{e}");
-}
-
-=======
 /// a living mod type's row in `entity-types.json` is its template's with `template`,
 /// attribute bases and passenger attachments; other values keep the template's text.
->>>>>>> c666da0c
 /// a mod's thrown entity type gets the network id after vanilla's last, the
 /// commands accept it, and it changes the content identity.
 #[test]
@@ -3586,15 +3024,6 @@ fn a_content_root_appends_a_mods_atlas_sources() {
         ],
     );
     let root = scratch.join("root");
-<<<<<<< HEAD
-    build(&base, &[m], &root).unwrap();
-    let sources = |dir: &Path| -> Vec<serde_json::Value> {
-        let text = fs::read(dir.join("assets/minecraft/atlases/blocks.json")).unwrap();
-        let doc: serde_json::Value = serde_json::from_slice(&text).unwrap();
-        doc["sources"].as_array().unwrap().clone()
-    };
-    let (vanilla, built) = (sources(&base), sources(&root));
-=======
     build_fixture(&base, Path::new(""), std::slice::from_ref(&m), &root).unwrap();
     let resources = resolved_resources(
         &base,
@@ -3616,7 +3045,6 @@ fn a_content_root_appends_a_mods_atlas_sources() {
         )),
         sources(resources.source()),
     );
->>>>>>> c666da0c
     assert_eq!(built.len(), vanilla.len() + 1);
     assert_eq!(built[..vanilla.len()], vanilla[..]);
     assert_eq!(built[vanilla.len()]["source"], "gauge_liquid");
@@ -3798,530 +3226,6 @@ fn a_replacing_mod_tag_reaches_the_root() {
     let _ = fs::remove_dir_all(&scratch);
 }
 
-<<<<<<< HEAD
-/// `StructureCheck.onStructureLoad`: the references a chunk saved for its start
-/// count, so a map skips a start a vanilla map already pointed at.
-#[test]
-#[ignore = "full content root: CI and pr_ready run it"]
-fn exploration_maps_skip_the_starts_a_chunk_saved_as_referenced() {
-    let Some(base) = prepared() else {
-        return;
-    };
-    let assets = Assets::load(&base).unwrap();
-    let biomes = crate::biome::Biomes::load(&base).unwrap();
-    let terrain = crate::vanillagen::VanillaTerrain::new(
-        &base.join("worldgen"),
-        assets.registry,
-        &biomes,
-        1234,
-    )
-    .unwrap();
-    let names = ["minecraft:buried_treasure".to_owned()];
-    let first = terrain
-        .locate_for_map(&names, [0, 64, 0], 50, true)
-        .unwrap();
-    // Another terrain, on the same seed, whose chunks saved one reference for it.
-    let fresh = crate::vanillagen::VanillaTerrain::new(
-        &base.join("worldgen"),
-        assets.registry,
-        &biomes,
-        1234,
-    )
-    .unwrap();
-    let (name, at) = (first.0.clone(), (first.1[0] >> 4, first.1[2] >> 4));
-    fresh.set_saved_references(std::sync::Arc::new(move |n, x, z| {
-        i32::from(n == name && (x, z) == at)
-    }));
-    let next = fresh.locate_for_map(&names, [0, 64, 0], 50, true).unwrap();
-    assert_ne!(next.1, first.1, "the saved reference is skipped");
-    assert_eq!(
-        fresh.locate_for_map(&names, [0, 64, 0], 50, false).unwrap(),
-        first,
-        "a map that does not skip still finds it"
-    );
-}
-
-/// A skip check reads each saved chunk's record once: the session keeps every
-/// answer (as vanilla's `StructureCheck` does), so a second map searching past
-/// the same chunks asks the save nothing it asked before (#10255: a chest with
-/// exploration maps took a growing second per open reading them again).
-#[test]
-#[ignore = "full content root: CI and pr_ready run it"]
-fn a_saved_chunks_record_is_read_once_across_map_searches() {
-    let Some(base) = prepared() else {
-        return;
-    };
-    let assets = Assets::load(&base).unwrap();
-    let biomes = crate::biome::Biomes::load(&base).unwrap();
-    let terrain = crate::vanillagen::VanillaTerrain::new(
-        &base.join("worldgen"),
-        assets.registry,
-        &biomes,
-        1234,
-    )
-    .unwrap();
-    let names = ["minecraft:buried_treasure".to_owned()];
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    let reads = std::sync::Arc::new(AtomicUsize::new(0));
-    let asked: std::sync::Arc<std::sync::Mutex<std::collections::HashSet<(String, i32, i32)>>> =
-        std::sync::Arc::new(std::sync::Mutex::new(Default::default()));
-    let (reads_of, asked_of) = (reads.clone(), asked.clone());
-    terrain.set_saved_references(std::sync::Arc::new(move |n, x, z| {
-        reads_of.fetch_add(1, Ordering::Relaxed);
-        asked_of.lock().unwrap().insert((n.to_owned(), x, z));
-        0
-    }));
-    terrain
-        .locate_for_map(&names, [0, 64, 0], 50, true)
-        .unwrap();
-    // The same search again, now skipping the start the first pointed at:
-    // it passes every chunk the first search read and may reach new ones,
-    // but no chunk's record is read a second time.
-    terrain
-        .locate_for_map(&names, [0, 64, 0], 50, true)
-        .unwrap();
-    assert!(
-        reads.load(Ordering::Relaxed) > 0,
-        "the searches asked the save at all"
-    );
-    assert_eq!(
-        reads.load(Ordering::Relaxed),
-        asked.lock().unwrap().len(),
-        "no saved chunk's record is read twice"
-    );
-}
-
-/// `ChunkGenerator.findNearestMapStructure` with `createReference`: an
-/// exploration map that skips known structures points at a start no map
-/// pointed at before, and a reopened world remembers which.
-#[test]
-#[ignore = "full content root: CI and pr_ready run it"]
-fn exploration_maps_skip_the_structures_maps_pointed_at() {
-    let Some(base) = prepared() else {
-        return;
-    };
-    let scratch = std::env::temp_dir().join(format!("horizon-map-refs-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&scratch);
-    let assets = Assets::load(&base).unwrap();
-    let biomes = crate::biome::Biomes::load(&base).unwrap();
-    let open = || {
-        let terrain = crate::vanillagen::VanillaTerrain::new(
-            &base.join("worldgen"),
-            assets.registry,
-            &biomes,
-            1234,
-        )
-        .unwrap();
-        terrain.set_reference_file(scratch.join("refs.json"));
-        terrain
-    };
-    let names = ["minecraft:buried_treasure".to_owned()];
-    let terrain = open();
-    let first = terrain
-        .locate_for_map(&names, [0, 64, 0], 50, true)
-        .unwrap();
-    assert_eq!(
-        terrain.locate(&names, [0, 64, 0], 50).unwrap(),
-        first,
-        "/locate still finds the nearest"
-    );
-    let second = terrain
-        .locate_for_map(&names, [0, 64, 0], 50, true)
-        .unwrap();
-    assert_ne!(second.1, first.1, "the second map points elsewhere");
-    let again = terrain
-        .locate_for_map(&names, [0, 64, 0], 50, false)
-        .unwrap();
-    assert_eq!(
-        again, first,
-        "without skipping the nearest is still the first"
-    );
-    drop(terrain);
-    let third = open().locate_for_map(&names, [0, 64, 0], 50, true).unwrap();
-    assert!(
-        third.1 != first.1 && third.1 != second.1,
-        "a reopened world remembers {first:?} and {second:?}, found {third:?}"
-    );
-    let _ = fs::remove_dir_all(&scratch);
-}
-
-/// `NoiseBasedChunkGenerator.addDebugScreenInfo`: F3's `Density` line lists
-/// the noise settings' `debug_functions` with three decimals.
-#[test]
-#[ignore = "full content root: CI and pr_ready run it"]
-fn debug_density_line_lists_the_noise_settings_functions() {
-    let Some(base) = prepared() else {
-        return;
-    };
-    let assets = Assets::load(&base).unwrap();
-    let biomes = crate::biome::Biomes::load(&base).unwrap();
-    let terrain = crate::vanillagen::VanillaTerrain::new(
-        &base.join("worldgen"),
-        assets.registry,
-        &biomes,
-        1234,
-    )
-    .unwrap();
-    let line = terrain.density_debug_line([0, 70, 0]).unwrap();
-    let labels: Vec<&str> = line
-        .strip_prefix("Density ")
-        .unwrap()
-        .split(' ')
-        .step_by(2)
-        .collect();
-    assert_eq!(
-        labels,
-        ["N:", "T:", "V:", "C:", "E:", "D:", "W:", "PV:", "PS:"],
-        "{line}"
-    );
-    assert!(
-        line.split(' ')
-            .skip(2)
-            .step_by(2)
-            .all(|v| v.split('.').nth(1).is_some_and(|d| d.len() == 3)),
-        "{line}"
-    );
-}
-
-#[test]
-#[ignore = "full content root: needs prepared vanilla data"]
-fn content_shapes_drive_outline_and_collision() {
-    use horizon_core::{
-        geometry::{Aabb, Axis, Vec3},
-        position::BlockPos,
-    };
-    use horizon_world::{collision::CachedCollisionRegistry, registry::BlockStateId};
-    let Some(base) = prepared() else {
-        return;
-    };
-    let scratch =
-        std::env::temp_dir().join(format!("horizon-content-shapes-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&scratch);
-    let m = folder_mod(
-        &scratch.join("mod"),
-        &[
-            ("horizon-mod.toml", &manifest("shapetest", "")),
-            (
-                "data/shapetest/horizon/block/rod.json",
-                r#"{"template":"minecraft:oak_log","shapes":{"property":"axis","values":{"x":[[0,0.25,0.25,1,0.75,0.75]],"y":[[0.25,0,0.25,0.75,1,0.75]],"z":[[0.25,0.25,0,0.75,0.75,1]]}}}"#,
-            ),
-            (
-                "data/shapetest/horizon/block/plain.json",
-                r#"{"template":"minecraft:oak_log"}"#,
-            ),
-        ],
-    );
-    let root = resource_root(&base, &[m], &scratch.join("cache")).unwrap();
-    let assets = Assets::load(&root).unwrap();
-    let registry = assets.registry;
-    let facts = BlockFacts::load(&root, registry).unwrap();
-    let (named, _) = nbt::read_named(
-        &fs::read(root.join("cached-collision.nbt")).unwrap(),
-        nbt::Limits::tables(),
-    )
-    .unwrap();
-    let collision = CachedCollisionRegistry::from_nbt(&named.tag, registry).unwrap();
-    for axis in ["x", "y", "z"] {
-        let state = (0..registry.len())
-            .map(|i| BlockStateId(i as u32))
-            .find(|id| {
-                let s = registry.state(*id).unwrap();
-                s.name == "shapetest:rod" && s.properties.get("axis").is_some_and(|v| v == axis)
-            })
-            .unwrap();
-        let shape = collision.cached_shape(state).unwrap().unwrap();
-        let f = facts.get(state);
-        assert_eq!(shape.boxes().len(), 1);
-        assert_eq!(f.outline.len(), 1);
-        assert_eq!(f.outline_edges.len(), 12);
-        let expected = match axis {
-            "x" => [0., 0.25, 0.25, 1., 0.75, 0.75],
-            "y" => [0.25, 0., 0.25, 0.75, 1., 0.75],
-            _ => [0.25, 0.25, 0., 0.75, 0.75, 1.],
-        };
-        assert_eq!(f.outline[0], expected);
-        let start = Vec3::new(-1., 0.5, 0.5);
-        let end = Vec3::new(2., 0.5, 0.5);
-        let target = BlockPos::new(0, 0, 0);
-        assert!(shape.clip(start, end, target).is_some());
-        let bounds = f.outline[0];
-        let outline = Aabb::new(
-            Vec3::new(bounds[0], bounds[1], bounds[2]),
-            Vec3::new(bounds[3], bounds[4], bounds[5]),
-        );
-        assert_eq!(
-            shape.clip(start, end, target),
-            Aabb::clip_boxes([outline], start, end, target)
-        );
-        let player = Aabb::new(Vec3::new(-1., 0.4, 0.4), Vec3::new(-0.2, 0.6, 0.6));
-        assert!((shape.collide(Axis::X, player, 2.) - (expected[0] + 0.2)).abs() < 1e-9);
-        let miss = Aabb::new(Vec3::new(-1., 0.05, 0.05), Vec3::new(-0.2, 0.15, 0.15));
-        assert_eq!(shape.collide(Axis::X, miss, 2.), 2.);
-    }
-    let plain = registry.default_state("shapetest:plain").unwrap();
-    let oak = registry.default_state("minecraft:oak_log").unwrap();
-    assert_eq!(facts.get(plain).outline, facts.get(oak).outline);
-    assert_eq!(
-        collision.cached_shape(plain).unwrap().unwrap().boxes(),
-        collision.cached_shape(oak).unwrap().unwrap().boxes()
-    );
-    fs::remove_dir_all(scratch).unwrap();
-}
-
-#[test]
-fn content_block_default_state_is_validated_and_overlaid() {
-    let scratch = std::env::temp_dir().join(format!("horizon-mod-default-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&scratch);
-    let base = scratch.join("base");
-    fs::create_dir_all(&base).unwrap();
-    let facts = r#"{"states":[
-      ["minecraft:piston",false,false,"",{"id":"minecraft:piston","properties":{"facing":"up","extended":"false"}}],
-      ["minecraft:piston",false,false,"",{"id":"minecraft:piston","properties":{"facing":"north","extended":"false"}}],
-      ["minecraft:piston",false,false,"",{"id":"minecraft:piston","properties":{"facing":"north","extended":"true"}}]],
-      "defaults":{"minecraft:piston":0}}"#;
-    fs::write(base.join("facts.json"), facts).unwrap();
-    fs::write(base.join("gameplay-facts.json"), r#"{"states":[{"item":"minecraft:piston"},{"item":"minecraft:piston"},{"item":"minecraft:piston"}]}"#).unwrap();
-    fs::write(base.join("items.json"), r#"{"minecraft:piston":{}}"#).unwrap();
-    fs::write(base.join("registries.json"), r#"{"minecraft:item":{"entries":{"minecraft:piston":{"protocol_id":0}}},"minecraft:block":{"entries":{"minecraft:piston":{"protocol_id":0}}}}"#).unwrap();
-    for (declaration, expected) in [
-        (r#"{"template":"minecraft:piston"}"#, Some(3)),
-        (
-            r#"{"template":"minecraft:piston","default_state":{"facing":"north"}}"#,
-            Some(4),
-        ),
-        (
-            r#"{"template":"minecraft:piston","default_state":{"facing":"north","extended":"true"}}"#,
-            Some(5),
-        ),
-        (
-            r#"{"template":"minecraft:piston","default_state":{"facing":"sideways"}}"#,
-            None,
-        ),
-        (
-            r#"{"template":"minecraft:piston","default_state":{"direction":"north"}}"#,
-            None,
-        ),
-    ] {
-        let m = folder_mod(
-            &scratch.join("mod"),
-            &[
-                ("horizon-mod.toml", &manifest("testmod", "")),
-                ("data/testmod/horizon/block/test.json", declaration),
-            ],
-        );
-        let mods = [m];
-        match (Plan::new(&base, &mods), expected) {
-            (Ok(plan), Some(id)) => {
-                let mut doc: J = serde_json::from_str(facts).unwrap();
-                plan.json("facts.json", &mut doc).unwrap();
-                assert_eq!(
-                    doc.get("defaults").unwrap().get("testmod:test"),
-                    Some(&J::Num(id.into()))
-                );
-            }
-            (Err(e), None) => assert!(e.to_string().contains("testmod:test"), "{e}"),
-            _ => panic!("unexpected result for {declaration}"),
-        }
-    }
-    // A malformed registry with duplicate states must not choose one silently.
-    let duplicate = facts.replace(
-        r#"["minecraft:piston",false,false,"",{"id":"minecraft:piston","properties":{"facing":"north","extended":"true"}}]"#,
-        r#"["minecraft:piston",false,false,"",{"id":"minecraft:piston","properties":{"facing":"north","extended":"false"}}]"#,
-    );
-    fs::write(base.join("facts.json"), duplicate).unwrap();
-    let m = folder_mod(
-        &scratch.join("mod"),
-        &[
-            ("horizon-mod.toml", &manifest("testmod", "")),
-            (
-                "data/testmod/horizon/block/test.json",
-                r#"{"template":"minecraft:piston","default_state":{"facing":"north"}}"#,
-            ),
-        ],
-    );
-    let error = match Plan::new(&base, &[m]) {
-        Err(e) => e.to_string(),
-        Ok(_) => panic!("duplicate states accepted"),
-    };
-    assert!(error.contains("matches 2 states"), "{error}");
-    fs::remove_dir_all(scratch).unwrap();
-}
-
-#[test]
-fn shapes_reject_unknown_or_missing_template_values() {
-    let Some(base) = prepared() else { return };
-    let scratch =
-        std::env::temp_dir().join(format!("horizon-shape-invalid-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&scratch);
-    for declaration in [
-        r#"{"template":"minecraft:oak_log","shapes":{"property":"typo","values":{"x":[]}}}"#,
-        r#"{"template":"minecraft:oak_log","shapes":{"property":"axis","values":{"x":[]}}}"#,
-        r#"{"template":"minecraft:oak_log","shapes":{"property":"axis","values":{"x":[],"y":[],"z":[],"bad":[]}}}"#,
-    ] {
-        let m = folder_mod(
-            &scratch.join("mod"),
-            &[
-                ("horizon-mod.toml", &manifest("shapetest", "")),
-                ("data/shapetest/horizon/block/rod.json", declaration),
-            ],
-        );
-        let mods = [m];
-        let e = match Plan::new(&base, &mods) {
-            Ok(_) => panic!("accepted {declaration}"),
-            Err(e) => e.to_string(),
-        };
-        assert!(e.contains("shapetest:rod"), "{e}");
-    }
-    fs::remove_dir_all(scratch).unwrap();
-}
-
-/// A connecting block (template `minecraft:chorus_plant`, `connects_to` a
-/// tag) joins itself and its tag's blocks on each side, needs no support, and
-/// leaves vanilla's chorus plant as it was.
-#[test]
-#[ignore = "full content root: CI and pr_ready run it"]
-fn connecting_blocks_join_themselves_and_their_tag() {
-    use horizon_core::position::BlockPos;
-    use horizon_core::random::LegacyRandom;
-    use horizon_world::level::{Behaviours, LevelAccess, Ticks};
-    use std::collections::HashMap;
-
-    let Some(_) = prepared() else {
-        return;
-    };
-    let scratch = std::env::temp_dir().join(format!("horizon-mod-pipe-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&scratch);
-    let dir = scratch.join("cable");
-    for (name, text) in [
-        (
-            "horizon-mod.toml",
-            "id = \"cable\"\nname = \"Cable\"\nversion = \"0.1.0\"\napi = \"0.2\"\nside = \"both\"\ncapabilities = [\"registries\"]\n",
-        ),
-        (
-            "data/cable/horizon/block/tin_cable.json",
-            r##"{"template": "minecraft:chorus_plant", "connects_to": "#cable:joins", "thickness": 4}"##,
-        ),
-        (
-            "data/cable/horizon/block/machine.json",
-            r#"{"template": "minecraft:iron_block"}"#,
-        ),
-        (
-            "data/cable/tags/block/joins.json",
-            r#"{"values": ["cable:machine"]}"#,
-        ),
-    ] {
-        let path = dir.join(name);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, text).unwrap();
-    }
-    let package = horizon_mods::Package::read(&dir).unwrap();
-    let m = ContentMod {
-        id: "cable".into(),
-        content: Content::read(&dir, &package.manifest).unwrap(),
-    };
-    let relative = Path::new("../../.local/horizon-client/26.3");
-    let root = resource_root(relative, std::slice::from_ref(&m), &scratch.join("cache")).unwrap();
-    let assets = Assets::load(&root).unwrap();
-    let registry = assets.registry;
-    let b = Behaviours::load(registry, &root).unwrap();
-
-    struct Level {
-        blocks: HashMap<BlockPos, BlockStateId>,
-        air: BlockStateId,
-        random: LegacyRandom,
-    }
-    impl LevelAccess for Level {
-        fn block_state(&self, pos: BlockPos) -> BlockStateId {
-            self.blocks.get(&pos).copied().unwrap_or(self.air)
-        }
-        fn set_raw(&mut self, pos: BlockPos, state: BlockStateId) -> Option<BlockStateId> {
-            Some(self.blocks.insert(pos, state).unwrap_or(self.air))
-        }
-        fn is_loaded(&self, _pos: BlockPos) -> bool {
-            true
-        }
-        fn random(&mut self) -> &mut LegacyRandom {
-            &mut self.random
-        }
-        fn game_time(&self) -> i64 {
-            0
-        }
-    }
-    let air = registry.default_state("minecraft:air").unwrap();
-    let mut level = Level {
-        blocks: HashMap::new(),
-        air,
-        random: LegacyRandom::new(1),
-    };
-    let mut ticks = Ticks::new(0);
-    ticks
-        .add_empty_chunk(horizon_core::position::ChunkPos::new(0, 0))
-        .unwrap();
-    let sides = |state: BlockStateId| {
-        let s = registry.state(state).unwrap();
-        ["down", "up", "north", "south", "west", "east"]
-            .into_iter()
-            .filter(|k| s.properties.get(*k).map(String::as_str) == Some("true"))
-            .collect::<Vec<_>>()
-    };
-    let at = |x, y, z| BlockPos::new(x, y, z);
-    let machine = registry.default_state("cable:machine").unwrap();
-    let cable = registry.default_state("cable:tin_cable").unwrap();
-    // A cable beside a machine (in its tag) and a stone joins the machine only,
-    // and floats: no chorus plant support.
-    b.set_block(&mut level, &mut ticks, at(1, 64, 0), machine, 3);
-    b.set_block(
-        &mut level,
-        &mut ticks,
-        at(-1, 64, 0),
-        registry.default_state("minecraft:stone").unwrap(),
-        3,
-    );
-    let placed = b.update_from_neighbour_shapes(&mut level, &mut ticks, at(0, 64, 0), cable);
-    b.set_block(&mut level, &mut ticks, at(0, 64, 0), placed, 3);
-    assert_eq!(sides(level.block_state(at(0, 64, 0))), ["east"]);
-    assert!(b.can_survive(&mut level, &mut ticks, at(0, 64, 0), placed));
-    // A second cable above: both join, through the neighbour's shape update.
-    let above = b.update_from_neighbour_shapes(&mut level, &mut ticks, at(0, 65, 0), cable);
-    b.set_block(&mut level, &mut ticks, at(0, 65, 0), above, 3);
-    assert_eq!(sides(level.block_state(at(0, 65, 0))), ["down"]);
-    assert_eq!(sides(level.block_state(at(0, 64, 0))), ["up", "east"]);
-    // The machine gone: the arm goes too.
-    b.set_block(&mut level, &mut ticks, at(1, 64, 0), air, 3);
-    assert_eq!(sides(level.block_state(at(0, 64, 0))), ["up"]);
-    // Its shapes are 4 pixels across: the outline and the cached collision.
-    let joined = level.block_state(at(0, 64, 0));
-    let thin = horizon_world::collision::pipe_shape(4.0, [false, true, false, false, false, false])
-        .unwrap();
-    let facts = BlockFacts::load(&root, registry).unwrap();
-    let outline = &facts.get(joined).outline;
-    assert_eq!(outline.len(), thin.boxes().len());
-    let file =
-        horizon_world::registry::BlockTableFile::open(&root.join("cached-collision.nbt"), registry)
-            .unwrap();
-    let cached = horizon_world::collision::CachedCollisionRegistry::from_table(
-        file.table("collision").unwrap(),
-    )
-    .unwrap();
-    assert!(cached.has_canonical_identities());
-    let shape = cached.cached_shape(joined).unwrap().unwrap();
-    assert_eq!(shape.boxes(), thin.boxes());
-    assert_eq!(
-        shape
-            .bounds()
-            .map(|b| b.min(horizon_core::geometry::Axis::X)),
-        Some(0.375)
-    );
-    // Vanilla's chorus plant keeps its own rules: it doesn't join the machine.
-    b.set_block(&mut level, &mut ticks, at(5, 64, 0), machine, 3);
-    let chorus = registry.default_state("minecraft:chorus_plant").unwrap();
-    let chorus = b.update_from_neighbour_shapes(&mut level, &mut ticks, at(4, 64, 0), chorus);
-    assert!(sides(chorus).is_empty());
-    fs::remove_dir_all(&scratch).unwrap();
-}
-
-=======
->>>>>>> c666da0c
 /// An old chunk's saved jigsaw start comes back with its pieces (`StructureStart.loadStaticStart`):
 /// a village this seed makes, saved as an older version would have, is loaded from its `Children`
 /// and has the same pieces, boxes and positions, so the neighbours can place what crosses into
@@ -4768,483 +3672,6 @@ fn block_base_of(tag: &str, declarations: &[&str], facts: &str) -> (PathBuf, Vec
     (base, mods)
 }
 
-<<<<<<< HEAD
-#[test]
-fn tuple_shapes_follow_final_state_order_and_separate_collision() {
-    let declaration = r#"{"template":"minecraft:test","item":false,
-      "state_properties":{"active":{"type":"boolean"}},
-      "shapes":{"properties":["axis","active"],
-        "values":{"x,true":[[0,0,0,0.5,1,1]]},"default":[[0,0,0,1,1,1]]},
-      "collision_shapes":{"properties":["active","axis"],
-        "values":{"true,x":[[0,0,0,0.25,1,1]]},"default":[]}}"#;
-    let (base, mods) = block_base("tuple-shapes", &[declaration]);
-    let plan = Plan::new(&base, &mods).unwrap();
-    let block = &plan.blocks[0];
-    let shapes = block.shapes.as_ref().unwrap();
-    let collisions = block.collision_shapes.as_ref().unwrap();
-    assert_eq!(shapes.len(), 4);
-    assert_eq!(collisions.len(), 4);
-    for (index, (template, combo)) in block.state_combinations().enumerate() {
-        let special = template == 0
-            && combo
-                .iter()
-                .any(|(name, value)| name == "active" && value == "true");
-        assert_eq!(
-            shapes[index].bounds().unwrap().max(Axis::X),
-            if special { 0.5 } else { 1.0 }
-        );
-        assert_eq!(collisions[index].is_empty(), !special);
-        if special {
-            assert_eq!(collisions[index].bounds().unwrap().max(Axis::X), 0.25);
-        }
-    }
-    let mut gameplay: J =
-        serde_json::from_slice(&fs::read(base.join("gameplay-facts.json")).unwrap()).unwrap();
-    plan.json("gameplay-facts.json", &mut gameplay).unwrap();
-    let Some(J::Arr(rows)) = gameplay.get("states") else {
-        panic!("states")
-    };
-    for (index, row) in rows[2..].iter().enumerate() {
-        assert_eq!(row.get("full_collision"), Some(&J::Bool(false)));
-        let Some(J::Arr(outline)) = row.get("outline") else {
-            panic!("outline")
-        };
-        assert_eq!(outline.len(), shapes[index].boxes().len());
-    }
-    let mut tag = Tag::Compound(Compound::from([
-        (
-            JavaString::from("states"),
-            Tag::List(vec![test_state_row("x"), test_state_row("y")]),
-        ),
-        (JavaString::from("shapes"), Tag::List(Vec::new())),
-        (
-            JavaString::from("cached_shapes"),
-            Tag::IntArray(vec![-1, -1]),
-        ),
-    ]));
-    plan.nbt(&mut tag);
-    plan.collision_shapes(&mut tag).unwrap();
-    let Some(Tag::List(entries)) = tag.get("shapes") else {
-        panic!("shapes")
-    };
-    let Some(Tag::IntArray(mapping)) = tag.get("cached_shapes") else {
-        panic!("mapping")
-    };
-    for (index, shape) in collisions.iter().enumerate() {
-        assert_eq!(entries[mapping[2 + index] as usize], encode_shape(shape));
-    }
-    fs::remove_dir_all(base.parent().unwrap()).unwrap();
-}
-
-#[test]
-fn collision_only_preserves_outline_and_shape_typos_are_errors() {
-    let declaration = r#"{"template":"minecraft:test","collision_shapes":{"default":[]}}"#;
-    let (base, mods) = block_base("collision-only", &[declaration]);
-    let plan = Plan::new(&base, &mods).unwrap();
-    assert!(plan.blocks[0].shapes.is_none());
-    assert!(
-        plan.blocks[0]
-            .collision_shapes
-            .as_ref()
-            .unwrap()
-            .iter()
-            .all(VoxelShape::is_empty)
-    );
-    let mut gameplay: J =
-        serde_json::from_str(r#"{"states":[{"outline":[[0,0,0,1,1,1]]},{"outline":[]}]}"#).unwrap();
-    plan.json("gameplay-facts.json", &mut gameplay).unwrap();
-    let Some(J::Arr(rows)) = gameplay.get("states") else {
-        panic!("states")
-    };
-    assert_eq!(rows[0].get("outline"), rows[2].get("outline"));
-    assert_eq!(rows[1].get("outline"), rows[3].get("outline"));
-    assert_eq!(rows[2].get("full_collision"), Some(&J::Bool(false)));
-    fs::remove_dir_all(base.parent().unwrap()).unwrap();
-    for (index, table) in [
-        r#"{"properties":["axis","typo"],"default":[]}"#,
-        r#"{"properties":["axis"],"values":{"bad":[]},"default":[]}"#,
-        r#"{"properties":["axis"],"values":{"x":[]}}"#,
-    ]
-    .iter()
-    .enumerate()
-    {
-        let declaration = format!(r#"{{"template":"minecraft:test","collision_shapes":{table}}}"#);
-        let (base, mods) = block_base(&format!("collision-typo-{index}"), &[&declaration]);
-        assert!(Plan::new(&base, &mods).is_err(), "{table}");
-        fs::remove_dir_all(base.parent().unwrap()).unwrap();
-    }
-}
-
-/// A block's states are its template's times the combinations of the state
-/// properties it declares, in a fixed order with every default first.
-#[test]
-fn content_block_state_properties_fan_out_its_states() {
-    let declaration = r#"{"template":"minecraft:test","item":false,
-      "state_properties":{"lit":{"type":"boolean"},
-        "facing":{"type":"enum","values":["north","south","east"]}}}"#;
-    let (base, mods) = block_base("block-states", &[declaration]);
-    let plan = Plan::new(&base, &mods).unwrap();
-    let facts = fs::read_to_string(base.join("facts.json")).unwrap();
-    let mut doc: J = serde_json::from_str(&facts).unwrap();
-    plan.json("facts.json", &mut doc).unwrap();
-    // Two template states times the six combinations, after the template's.
-    let Some(J::Arr(rows)) = doc.get("states") else {
-        panic!("no states")
-    };
-    assert_eq!(rows.len(), 2 + 12);
-    // The default is the first combination of the template's default state.
-    assert_eq!(
-        doc.get("defaults").unwrap().get("testmod:test"),
-        Some(&J::Num(2.into()))
-    );
-    let properties = |i: usize| -> BTreeMap<String, String> {
-        let J::Arr(row) = &rows[i] else {
-            panic!("row {i} is not a state")
-        };
-        let Some(J::Obj(state)) = row.get(4) else {
-            panic!("row {i} has no state")
-        };
-        let Some((_, J::Obj(p))) = state.iter().find(|(k, _)| k == "properties") else {
-            panic!("row {i} has no properties")
-        };
-        p.iter()
-            .map(|(k, v)| match v {
-                J::Str(s) => (k.clone(), s.clone()),
-                _ => panic!("{k} is not a string"),
-            })
-            .collect()
-    };
-    // By name `facing` varies slowest, and each one's default comes first.
-    assert_eq!(
-        properties(2),
-        BTreeMap::from([
-            ("axis".to_owned(), "x".to_owned()),
-            ("facing".to_owned(), "north".to_owned()),
-            ("lit".to_owned(), "false".to_owned()),
-        ])
-    );
-    // And the last is the second template state and the last combination.
-    assert_eq!(
-        properties(13),
-        BTreeMap::from([
-            ("axis".to_owned(), "y".to_owned()),
-            ("facing".to_owned(), "east".to_owned()),
-            ("lit".to_owned(), "true".to_owned()),
-        ])
-    );
-    // Every state of the block is a different one: the registry indexes
-    // states by their name and properties, so a repeat would be a collision.
-    let states: BTreeSet<BTreeMap<String, String>> = (2..14).map(properties).collect();
-    assert_eq!(states.len(), 12);
-    fs::remove_dir_all(&base).unwrap();
-    fs::remove_dir_all(base.parent().unwrap().join("mod0")).ok();
-}
-
-/// A declared property whose name sorts before the template's goes in vanilla's order
-/// (`StateDefinition`): all the names sorted, the first slowest, so `alpha` varies slower than the
-/// template's `axis`. A state table that read the rows in the other order stopped the game at
-/// load ("registry state order differs from vanilla's state definition").
-#[test]
-fn content_block_state_properties_follow_vanilla_name_order() {
-    let (base, mods) = block_base(
-        "block-name-order",
-        &[r#"{"template":"minecraft:test","item":false,
-           "state_properties":{"alpha":{"type":"boolean"}}}"#],
-    );
-    let plan = Plan::new(&base, &mods).unwrap();
-    let facts = fs::read_to_string(base.join("facts.json")).unwrap();
-    let mut doc: J = serde_json::from_str(&facts).unwrap();
-    plan.json("facts.json", &mut doc).unwrap();
-    let Some(J::Arr(rows)) = doc.get("states") else {
-        panic!("no states")
-    };
-    assert_eq!(rows.len(), 2 + 4);
-    let properties = |i: usize| -> (String, String) {
-        let J::Arr(row) = &rows[i] else {
-            panic!("row {i} is not a state")
-        };
-        let Some(J::Obj(state)) = row.get(4) else {
-            panic!("row {i} has no state")
-        };
-        let Some((_, J::Obj(p))) = state.iter().find(|(k, _)| k == "properties") else {
-            panic!("row {i} has no properties")
-        };
-        let value = |name: &str| match p.iter().find(|(k, _)| k == name) {
-            Some((_, J::Str(s))) => s.clone(),
-            _ => panic!("row {i} has no {name}"),
-        };
-        (value("alpha"), value("axis"))
-    };
-    let own = |a: &str, b: &str| (a.to_owned(), b.to_owned());
-    // `alpha` slowest, then `axis`: the first name varies slowest, as in vanilla.
-    assert_eq!(
-        (2..6).map(properties).collect::<Vec<_>>(),
-        [
-            own("false", "x"),
-            own("false", "y"),
-            own("true", "x"),
-            own("true", "y")
-        ]
-    );
-    // The default is the template's default state with every declared property at its default.
-    assert_eq!(
-        doc.get("defaults").unwrap().get("testmod:test"),
-        Some(&J::Num(2.into()))
-    );
-    fs::remove_dir_all(&base).unwrap();
-    fs::remove_dir_all(base.parent().unwrap().join("mod0")).ok();
-}
-
-/// `state_order` over the template's and the declared properties together.
-#[test]
-fn block_states_are_laid_out_in_vanilla_order() {
-    let p = |name: &str, len: u32| (name.to_owned(), len);
-    // Every declared name after the template's: the template's states times the combinations,
-    // as before, so ids of existing blocks do not move.
-    let order = state_order(&[p("axis", 2)], &[p("lit", 2)]);
-    assert_eq!(order, [(0, 0), (0, 1), (1, 0), (1, 1)]);
-    // No declared property, or no template property: the identity, whichever side it is on.
-    assert_eq!(state_order(&[p("axis", 3)], &[]), [(0, 0), (1, 0), (2, 0)]);
-    assert_eq!(state_order(&[], &[p("lit", 2)]), [(0, 0), (0, 1)]);
-    assert_eq!(state_order(&[], &[]), [(0, 0)]);
-    // `bites` (4 values) before `facing` (4 values): the declared one slowest.
-    let order = state_order(&[p("facing", 4)], &[p("bites", 4)]);
-    assert_eq!(order.len(), 16);
-    assert!(
-        order
-            .iter()
-            .enumerate()
-            .all(|(j, &(s, c))| (s, c) == (j as u32 % 4, j as u32 / 4))
-    );
-    // Interleaved: `b` between the template's `a` and `c`. a (2), b (2), c (3), a slowest.
-    let order = state_order(&[p("a", 2), p("c", 3)], &[p("b", 2)]);
-    assert_eq!(order.len(), 12);
-    // Template state = a * 3 + c, combo = b.
-    assert_eq!(order[0], (0, 0));
-    assert_eq!(order[1], (1, 0));
-    assert_eq!(order[3], (0, 1));
-    assert_eq!(order[6], (3, 0));
-    assert_eq!(order[11], (5, 1));
-    // Every pair appears once.
-    let mut seen = order.clone();
-    seen.sort_unstable();
-    seen.dedup();
-    assert_eq!(seen.len(), 12);
-}
-
-/// The declared default comes first in the run, so its id is the block's
-/// default with no arithmetic of its own.
-#[test]
-fn content_block_state_properties_put_the_declared_default_first() {
-    let declaration = r#"{"template":"minecraft:test","item":false,
-      "state_properties":{"facing":{"type":"enum","values":["north","south","east"]}},
-      "default_state":{"facing":"south"}}"#;
-    let (base, mods) = block_base("block-default-first", &[declaration]);
-    let plan = Plan::new(&base, &mods).unwrap();
-    let facts = fs::read_to_string(base.join("facts.json")).unwrap();
-    let mut doc: J = serde_json::from_str(&facts).unwrap();
-    plan.json("facts.json", &mut doc).unwrap();
-    let Some(J::Arr(rows)) = doc.get("states") else {
-        panic!("no states")
-    };
-    // Two template states times three values.
-    assert_eq!(rows.len(), 2 + 6);
-    let facing = |i: usize| -> String {
-        let J::Arr(row) = &rows[i] else {
-            panic!("row {i} is not a state")
-        };
-        let Some(J::Obj(state)) = row.get(4) else {
-            panic!("row {i} has no state")
-        };
-        match state
-            .iter()
-            .find(|(k, _)| k == "properties")
-            .map(|(_, p)| p)
-        {
-            Some(p) => match p.get("facing") {
-                Some(J::Str(s)) => s.clone(),
-                _ => panic!("row {i} has no facing"),
-            },
-            None => panic!("row {i} has no properties"),
-        }
-    };
-    // The declared default is the block's default, and it comes first.
-    assert_eq!(
-        doc.get("defaults").unwrap().get("testmod:test"),
-        Some(&J::Num(2.into()))
-    );
-    assert_eq!(facing(2), "south");
-    // The rest keep their declared order, rotated to start at the default.
-    assert_eq!(
-        (facing(3), facing(4)),
-        ("east".to_owned(), "north".to_owned())
-    );
-    fs::remove_dir_all(&base).unwrap();
-    fs::remove_dir_all(base.parent().unwrap().join("mod0")).ok();
-}
-
-/// What a declaration may not do: shadow its template's property, name a
-/// value its own property does not have, or ask for more states than a world
-/// holds.
-#[test]
-fn content_block_state_properties_are_validated() {
-    // The template's `axis` is not the mod's to redefine.
-    let (base, mods) = block_base(
-        "block-shadow",
-        &[r#"{"template":"minecraft:test","state_properties":{"axis":{"type":"boolean"}}}"#],
-    );
-    let error = match Plan::new(&base, &mods) {
-        Err(e) => e.to_string(),
-        Ok(_) => panic!("a shadowed template property was accepted"),
-    };
-    assert!(error.contains("axis is already on"), "{error}");
-    fs::remove_dir_all(&base).unwrap();
-    fs::remove_dir_all(base.parent().unwrap().join("mod0")).ok();
-
-    // A default is one of the values the block declared.
-    let (base, mods) = block_base(
-        "block-bad-default",
-        &[r#"{"template":"minecraft:test",
-             "state_properties":{"lit":{"type":"boolean"}},"default_state":{"lit":"maybe"}}"#],
-    );
-    let error = match Plan::new(&base, &mods) {
-        Err(e) => e.to_string(),
-        Ok(_) => panic!("a default outside a property's values was accepted"),
-    };
-    assert!(error.contains("is not one of its values"), "{error}");
-    fs::remove_dir_all(&base).unwrap();
-    fs::remove_dir_all(base.parent().unwrap().join("mod0")).ok();
-
-    // Twenty-one booleans are more combinations than a world can hold, and
-    // are refused before the product is built.
-    let declared: Vec<String> = (0..21)
-        .map(|i| format!(r#""p{i}":{{"type":"boolean"}}"#))
-        .collect();
-    let declaration = format!(
-        r#"{{"template":"minecraft:test","item":false,"state_properties":{{{}}}}}"#,
-        declared.join(",")
-    );
-    let (base, mods) = block_base("block-too-many", &[&declaration]);
-    let error = match Plan::new(&base, &mods) {
-        Err(e) => e.to_string(),
-        Ok(_) => panic!("more states than a world holds were accepted"),
-    };
-    assert!(
-        error.contains("more than the") && error.contains("world can hold"),
-        "{error}"
-    );
-    fs::remove_dir_all(&base).unwrap();
-    fs::remove_dir_all(base.parent().unwrap().join("mod0")).ok();
-}
-
-/// A `default_state` that names only properties the block itself declares
-/// asks the template for nothing: `stone` has a single state and no properties
-/// at all, and a block that gives it `lit` can still default `lit`.
-#[test]
-fn a_declared_property_defaults_on_a_template_with_none() {
-    let declaration = r#"{"template":"minecraft:test","item":false,
-      "state_properties":{"lit":{"type":"boolean"}},
-      "default_state":{"lit":"true"}}"#;
-    let (base, mods) = block_base_of(
-        "block-propertyless-default",
-        &[declaration],
-        r#"{"states":[["minecraft:test",true,true,"",{"id":"minecraft:test"}]],
-      "defaults":{"minecraft:test":0}}"#,
-    );
-    let plan = Plan::new(&base, &mods).unwrap();
-    let mut doc: J =
-        serde_json::from_str(&fs::read_to_string(base.join("facts.json")).unwrap()).unwrap();
-    plan.json("facts.json", &mut doc).unwrap();
-    let Some(J::Arr(rows)) = doc.get("states") else {
-        panic!("no states")
-    };
-    // One template state times the two combinations of `lit`.
-    assert_eq!(rows.len(), 1 + 2);
-    let lit = |i: usize| -> Option<String> {
-        let J::Arr(row) = rows.get(i)? else {
-            return None;
-        };
-        let J::Obj(state) = row.get(4)? else {
-            return None;
-        };
-        let (_, properties) = state.iter().find(|(k, _)| k == "properties")?;
-        match properties.get("lit") {
-            Some(J::Str(s)) => Some(s.clone()),
-            _ => None,
-        }
-    };
-    // The declared default opens the block's run, and the other value follows.
-    assert_eq!(lit(1).as_deref(), Some("true"));
-    assert_eq!(lit(2).as_deref(), Some("false"));
-    // The block's default state is the first of its run.
-    assert_eq!(
-        doc.get("defaults").unwrap().get("testmod:test"),
-        Some(&J::Num(1.into()))
-    );
-    fs::remove_dir_all(&base).unwrap();
-    fs::remove_dir_all(base.parent().unwrap().join("mod0")).ok();
-}
-
-#[test]
-fn named_definitions_follow_the_block_state_fanout() {
-    let declaration = r#"{"template":"minecraft:test","item":false,
-      "state_properties":{"lit":{"type":"boolean"}},
-      "default_state":{"lit":"true"}}"#;
-    let (base, mods) = block_base("named-state-fanout", &[declaration]);
-    let plan = Plan::new(&base, &mods).unwrap();
-    let mut models: J = serde_json::from_str(
-        r#"{"minecraft:test":{
-        "schema":{"axis":{"named":["x","y"]}},
-        "states":[{"axis":"x"},{"axis":"y"}]}}"#,
-    )
-    .unwrap();
-    plan.json("model-states.json", &mut models).unwrap();
-    let added = models.get("testmod:test").unwrap();
-    let expected: J = serde_json::from_str(
-        r#"{"axis":{"named":["x","y"]},
-        "lit":{"named":["false","true"]}}"#,
-    )
-    .unwrap();
-    assert_eq!(added.get("schema"), Some(&expected));
-    let expected: J = serde_json::from_str(
-        r#"[
-        {"axis":"x","lit":"true"},{"axis":"x","lit":"false"},
-        {"axis":"y","lit":"true"},{"axis":"y","lit":"false"}]"#,
-    )
-    .unwrap();
-    assert_eq!(added.get("states"), Some(&expected));
-
-    let mut render: J = serde_json::from_str(
-        r#"{"minecraft:test":{
-        "default":0,"can_occlude":true,"bars_tag":false,"rule":"never",
-        "states":[0,1]}}"#,
-    )
-    .unwrap();
-    plan.json("render-definitions.json", &mut render).unwrap();
-    let added = render.get("testmod:test").unwrap();
-    let expected: J = serde_json::from_str("[2,3,4,5]").unwrap();
-    assert_eq!(added.get("states"), Some(&expected));
-    assert_eq!(added.get("default"), Some(&J::Num(2.into())));
-
-    for (file, json) in [
-        (
-            "landing-definitions.json",
-            r#"{"minecraft:test":{"fall":"Block","bounce":false}}"#,
-        ),
-        (
-            "worldgen/blocks/survival-rules.json",
-            r#"{"minecraft:test":"Always"}"#,
-        ),
-    ] {
-        let mut doc: J = serde_json::from_str(json).unwrap();
-        plan.json(file, &mut doc).unwrap();
-        assert_eq!(doc.get("testmod:test"), doc.get("minecraft:test"), "{file}");
-    }
-    fs::remove_dir_all(base.parent().unwrap()).unwrap();
-}
-
-=======
->>>>>>> c666da0c
 /// An NBT state row for the two-state `minecraft:test` template, the shape
 /// `BlockState::to_nbt` writes.
 fn test_state_row(axis: &str) -> Tag {
@@ -5280,15 +3707,11 @@ fn biome_base(tag: &str) -> PathBuf {
             bundle(&[
                 (
                     "minecraft:plains",
-<<<<<<< HEAD
-                    r#"{"temperature":0.8,"features":[[],["minecraft:lake"],[],[],[],[],["minecraft:ore_coal"]],"attributes":{"minecraft:gameplay/natural_mob_spawns":{"argument":{"spawn_costs":{"minecraft:skeleton":{"energy_budget":0.7,"charge":0.15}},"spawns_by_category":{"monster":[{"type":"minecraft:zombie","count":4,"weight":95},{"type":"minecraft:skeleton","count":4,"weight":100}]}},"modifier":"overlay"}}}"#,
-=======
                     r#"{"temperature":0.8,"downfall":0.4,"features":[[],["minecraft:lake"],[],[],[],[],["minecraft:ore_coal"]],"attributes":{"minecraft:gameplay/natural_mob_spawns":{"argument":{"spawn_costs":{"minecraft:skeleton":{"energy_budget":0.7,"charge":0.15}},"spawns_by_category":{"monster":[{"type":"minecraft:zombie","count":4,"weight":95},{"type":"minecraft:skeleton","count":4,"weight":100}]}},"modifier":"overlay"}}}"#,
                 ),
                 (
                     "minecraft:desert",
                     r#"{"temperature":2.0,"downfall":0.0,"features":[["minecraft:fossil"]]}"#,
->>>>>>> c666da0c
                 ),
                 (
                     "minecraft:nether_wastes",
@@ -5379,392 +3802,9 @@ fn biome_features(root: &Path) -> BTreeMap<String, serde_json::Value> {
 /// inside the content mod of their namespace, or as one of their own, with
 /// ids after vanilla's as files' are.
 #[test]
-<<<<<<< HEAD
-fn biome_modifiers_place_mod_features_in_vanilla_biomes() {
-    let base = biome_base("biome-modifiers");
-    let scratch = base.parent().unwrap().to_owned();
-    let m = zinc_mod(
-        &scratch.join("zinc"),
-        &[
-            (
-                "add_zinc",
-                r##"{"type":"neoforge:add_features","biomes":"#minecraft:is_overworld",
-                    "features":"zinc:ore_zinc","step":"underground_ores"}"##,
-            ),
-            // Adds before removes, whatever the file order.
-            (
-                "a_no_fossils",
-                r#"{"type":"neoforge:remove_features","biomes":["minecraft:desert"],
-                    "features":["minecraft:fossil"],"steps":["raw_generation"]}"#,
-            ),
-            ("nothing", r#"{"type":"neoforge:none"}"#),
-        ],
-    );
-    let out = scratch.join("out");
-    build(&base, &[m], &out).unwrap();
-    let features = biome_features(&out);
-    assert_eq!(
-        features["minecraft:plains"],
-        serde_json::json!([
-            [],
-            ["minecraft:lake"],
-            [],
-            [],
-            [],
-            [],
-            ["minecraft:ore_coal", "zinc:ore_zinc"]
-        ])
-    );
-    // A biome with fewer steps gets the ones up to the modifier's.
-    assert_eq!(
-        features["minecraft:desert"],
-        serde_json::json!([[], [], [], [], [], [], ["zinc:ore_zinc"]])
-    );
-    let text = |root: &Path| -> BTreeMap<String, String> {
-        serde_json::from_slice(&fs::read(root.join("worldgen/biomes.json")).unwrap()).unwrap()
-    };
-    assert_eq!(
-        text(&out)["minecraft:nether_wastes"],
-        text(&base)["minecraft:nether_wastes"]
-    );
-    let plains: serde_json::Value = serde_json::from_str(&text(&out)["minecraft:plains"]).unwrap();
-    assert_eq!(plains["temperature"], serde_json::json!(0.8));
-
-    // The generator's sorter places vanilla's features where they were and
-    // the ore after the coal it follows: the order applyBiomeDecoration uses.
-    use horizon_world::worldgen::feature_sort::{FeatureIdentity, build_features_per_step};
-    let mut ids: Vec<String> = Vec::new();
-    let mut plan = |biomes: &[&str], features: &BTreeMap<String, serde_json::Value>| {
-        let lists: Vec<Vec<Vec<FeatureIdentity>>> = biomes
-            .iter()
-            .map(|b| {
-                features[*b]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .map(|step| {
-                        step.as_array()
-                            .unwrap()
-                            .iter()
-                            .map(|f| {
-                                let f = f.as_str().unwrap().to_owned();
-                                let i = ids.iter().position(|x| *x == f).unwrap_or_else(|| {
-                                    ids.push(f);
-                                    ids.len() - 1
-                                });
-                                FeatureIdentity(i as u32)
-                            })
-                            .collect()
-                    })
-                    .collect()
-            })
-            .collect();
-        build_features_per_step(&lists).unwrap()
-    };
-    let overworld = ["minecraft:plains", "minecraft:desert"];
-    let steps = plan(&overworld, &features);
-    let names = |s: usize, ids: &[String]| -> Vec<String> {
-        steps[s]
-            .features()
-            .iter()
-            .map(|f| ids[f.0 as usize].clone())
-            .collect()
-    };
-    assert_eq!(names(6, &ids), ["minecraft:ore_coal", "zinc:ore_zinc"]);
-    assert_eq!(names(1, &ids), ["minecraft:lake"]);
-    let _ = fs::remove_dir_all(&scratch);
-}
-
-/// A world's data pack that replaces a vanilla biome (Terralith's plains)
-/// keeps the mods' modifier features, and a pack's own biome its tag puts
-/// under the modifier's selector gets them: NeoForge applies modifiers after
-/// every pack. A biome no pack touches stays as the content root has it.
-#[test]
-fn biome_modifiers_apply_over_world_packs() {
-    let base = biome_base("biome-modifiers-packs");
-    let scratch = base.parent().unwrap().to_owned();
-    let m = zinc_mod(
-        &scratch.join("zinc"),
-        &[(
-            "add_zinc",
-            r##"{"type":"neoforge:add_features","biomes":"#minecraft:is_overworld",
-                "features":"zinc:ore_zinc","step":"underground_ores"}"##,
-        )],
-    );
-    let out = scratch.join("out");
-    build(&base, &[m], &out).unwrap();
-    let mut packs = horizon_world::worldgen::overrides::WorldgenOverrides::default();
-    let pack_plains =
-        r#"{"temperature":0.5,"features":[[],[],[],[],[],[],["minecraft:ore_coal"]]}"#;
-    packs.set("biomes", "minecraft:plains", pack_plains.to_owned());
-    packs.set("biomes", "terra:alpine", r#"{"features":[]}"#.to_owned());
-    packs.add_tag(
-        "biome_tags",
-        "minecraft:is_overworld",
-        "file/terra",
-        r#"{"values":["terra:alpine"]}"#.to_owned(),
-    );
-    let after = biome_modifiers_over_packs(&out, &packs)
-        .unwrap()
-        .unwrap_or(packs);
-    let features = |id: &str| -> serde_json::Value {
-        let text = after.entries("biomes").find(|(i, _)| *i == id).unwrap().1;
-        serde_json::from_str::<serde_json::Value>(text).unwrap()["features"].clone()
-    };
-    assert_eq!(
-        features("minecraft:plains"),
-        serde_json::json!([
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-            ["minecraft:ore_coal", "zinc:ore_zinc"]
-        ])
-    );
-    assert_eq!(
-        features("terra:alpine"),
-        serde_json::json!([[], [], [], [], [], [], ["zinc:ore_zinc"]])
-    );
-    // The pack's own values stay.
-    let plains = after
-        .entries("biomes")
-        .find(|(i, _)| *i == "minecraft:plains");
-    let plains: serde_json::Value = serde_json::from_str(plains.unwrap().1).unwrap();
-    assert_eq!(plains["temperature"], serde_json::json!(0.5));
-    assert!(
-        after
-            .entries("biomes")
-            .all(|(id, _)| id != "minecraft:desert")
-    );
-    let _ = fs::remove_dir_all(&scratch);
-}
-
-/// A mod with features but no modifier leaves vanilla's biome bundle alone.
-#[test]
-fn biome_modifiers_none_keep_the_vanilla_biomes() {
-    let base = biome_base("biome-modifiers-none");
-    let scratch = base.parent().unwrap().to_owned();
-    let out = scratch.join("out");
-    build(&base, &[zinc_mod(&scratch.join("zinc"), &[])], &out).unwrap();
-    assert_eq!(
-        fs::read(out.join("worldgen/biomes.json")).unwrap(),
-        fs::read(base.join("worldgen/biomes.json")).unwrap()
-    );
-    let _ = fs::remove_dir_all(&scratch);
-}
-
-/// An unknown biome, biome tag, feature, entity type, step or modifier type is
-/// skipped with a warning or fails the build with the mod and file named.
-#[test]
-fn biome_modifiers_refuse_unknown_names() {
-    let base = biome_base("biome-modifiers-errors");
-    let scratch = base.parent().unwrap().to_owned();
-    // A name the root doesn't have, or a type not read yet: that modifier is
-    // skipped with a warning (another mod's ids, `#c:` tags and `add_carvers`
-    // are common in real mods), and the mods still load.
-    for (i, (modifier, warning)) in [
-        (
-            r##"{"type":"neoforge:add_features","biomes":"#minecraft:is_moon",
-                "features":"zinc:ore_zinc","step":"underground_ores"}"##,
-            "unknown biome tag #minecraft:is_moon",
-        ),
-        (
-            r#"{"type":"neoforge:add_features","biomes":"minecraft:moon",
-                "features":"zinc:ore_zinc","step":"underground_ores"}"#,
-            "unknown biome minecraft:moon",
-        ),
-        (
-            r#"{"type":"neoforge:add_features","biomes":"minecraft:plains",
-                "features":"zinc:ore_tin","step":"underground_ores"}"#,
-            "unknown placed feature zinc:ore_tin",
-        ),
-        (
-            r#"{"type":"neoforge:add_spawns","biomes":"minecraft:plains",
-                "spawners":{"type":"zinc:goblin","weight":10,"minCount":1,"maxCount":2}}"#,
-            "unknown entity type zinc:goblin",
-        ),
-        (
-            r##"{"type":"neoforge:remove_spawns","biomes":"minecraft:plains",
-                "entity_types":"#minecraft:is_goblin"}"##,
-            "unknown entity type tag #minecraft:is_goblin",
-        ),
-        (
-            r#"{"type":"neoforge:add_carvers","biomes":"minecraft:plains","carvers":[]}"#,
-            "biome modifier type \"add_carvers\" skipped",
-        ),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let m = zinc_mod(&scratch.join(format!("zinc{i}")), &[("bad", modifier)]);
-        let warnings = build(&base, &[m], &scratch.join(format!("out{i}"))).unwrap();
-        assert!(
-            warnings.iter().any(|w| w.contains(warning)
-                && w.contains("mod zinc: data/zinc/neoforge/biome_modifier/bad.json")),
-            "{warnings:?}"
-        );
-    }
-    // A malformed modifier of a type Horizon reads is the mod's error.
-    for (i, (modifier, err)) in [
-        (
-            r#"{"type":"neoforge:add_features","biomes":"minecraft:plains",
-                "features":"zinc:ore_zinc","step":"ores"}"#,
-            "unknown generation step \"ores\"",
-        ),
-        (
-            r#"{"type":"neoforge:add_spawns","biomes":"minecraft:plains",
-                "spawners":{"type":"minecraft:zombie","weight":10,"minCount":5,"maxCount":2}}"#,
-            "minCount (5) > maxCount (2)",
-        ),
-        (
-            r#"{"type":"neoforge:add_spawn_costs","biomes":"minecraft:plains",
-                "entity_types":"minecraft:zombie","spawn_cost":{"energy_budget":0.7}}"#,
-            "spawn_cost: no charge",
-        ),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let m = zinc_mod(&scratch.join(format!("zinc-err{i}")), &[("bad", modifier)]);
-        let e = build(&base, &[m], &scratch.join(format!("out-err{i}")))
-            .unwrap_err()
-            .to_string();
-        assert!(e.contains(err), "{e}");
-        assert!(
-            e.contains("mod zinc: data/zinc/neoforge/biome_modifier/bad.json"),
-            "{e}"
-        );
-    }
-    let _ = fs::remove_dir_all(&scratch);
-}
-
-/// `add_spawns`, `remove_spawns`, `add_spawn_costs` and `remove_spawn_costs`
-/// rewrite `minecraft:gameplay/natural_mob_spawns` in the biomes they name:
-/// additions before removals regardless of file order, spawners placed under
-/// their entity type's category with `minCount`/`maxCount` converted to
-/// `count`, and untouched biomes left byte for byte as they were.
-#[test]
-fn biome_modifiers_change_mob_spawns_and_spawn_costs() {
-    let base = biome_base("biome-modifiers-spawns");
-    let scratch = base.parent().unwrap().to_owned();
-    let m = zinc_mod(
-        &scratch.join("zinc"),
-        &[
-            // Listed before `add_spawns`, but removals run after additions:
-            // takes out vanilla's `minecraft:skeleton` and the added
-            // `minecraft:stray` via `#minecraft:skeletons`.
-            (
-                "a_no_skeletons",
-                r##"{"type":"neoforge:remove_spawns","biomes":"#minecraft:is_overworld",
-                    "entity_types":"#minecraft:skeletons"}"##,
-            ),
-            (
-                "a_no_skeleton_cost",
-                r##"{"type":"neoforge:remove_spawn_costs","biomes":"minecraft:plains",
-                    "entity_types":"#minecraft:skeletons"}"##,
-            ),
-            // Single spawner object (`minCount == maxCount` -> integer `count`)
-            // on a biome that had no `attributes` at all (`desert`), and on `plains`.
-            (
-                "add_rabbits",
-                r##"{"type":"neoforge:add_spawns","biomes":"#minecraft:is_overworld",
-                    "spawners":{"type":"minecraft:rabbit","weight":12,"minCount":3,"maxCount":3}}"##,
-            ),
-            // Array of spawners (`minCount < maxCount` -> `minecraft:uniform`).
-            (
-                "add_monsters",
-                r#"{"type":"forge:add_spawns","biomes":"plains",
-                    "spawners":[
-                        {"type":"stray","weight":80,"minCount":1,"maxCount":4},
-                        {"type":"minecraft:zombie","weight":20,"minCount":2,"maxCount":5}
-                    ]}"#,
-            ),
-            (
-                "add_zombie_cost",
-                r#"{"type":"neoforge:add_spawn_costs","biomes":["minecraft:plains","minecraft:desert"],
-                    "entity_types":["minecraft:zombie","minecraft:stray"],
-                    "spawn_cost":{"energy_budget":0.85,"charge":0.2}}"#,
-            ),
-        ],
-    );
-    let out = scratch.join("out");
-    let warnings = build(&base, &[m], &out).unwrap();
-    assert!(warnings.is_empty(), "{warnings:?}");
-
-    let text = |root: &Path| -> BTreeMap<String, String> {
-        serde_json::from_slice(&fs::read(root.join("worldgen/biomes.json")).unwrap()).unwrap()
-    };
-    let out_biomes = text(&out);
-    // Untouched biome keeps its exact bytes.
-    assert_eq!(
-        out_biomes["minecraft:nether_wastes"],
-        text(&base)["minecraft:nether_wastes"]
-    );
-
-    let plains: serde_json::Value = serde_json::from_str(&out_biomes["minecraft:plains"]).unwrap();
-    let plains_spawns = &plains["attributes"]["minecraft:gameplay/natural_mob_spawns"]["argument"];
-    // `minecraft:skeleton` and the added `minecraft:stray` were removed by
-    // `remove_spawns`, while vanilla's zombie, the second zombie spawner, and
-    // the rabbit in `creature` remain.
-    assert_eq!(
-        plains_spawns["spawns_by_category"],
-        serde_json::json!({
-            "monster": [
-                {"type": "minecraft:zombie", "count": 4, "weight": 95},
-                {
-                    "type": "minecraft:zombie",
-                    "count": {"type": "minecraft:uniform", "min_inclusive": 2, "max_inclusive": 5},
-                    "weight": 20
-                }
-            ],
-            "creature": [
-                {"type": "minecraft:rabbit", "count": 3, "weight": 12}
-            ]
-        })
-    );
-    // `skeleton` and `stray` costs were removed on `plains`; `zombie` cost remains.
-    assert_eq!(
-        plains_spawns["spawn_costs"],
-        serde_json::json!({
-            "minecraft:zombie": {"energy_budget": 0.85, "charge": 0.2}
-        })
-    );
-
-    let desert: serde_json::Value = serde_json::from_str(&out_biomes["minecraft:desert"]).unwrap();
-    let desert_spawns = &desert["attributes"]["minecraft:gameplay/natural_mob_spawns"]["argument"];
-    assert_eq!(
-        desert_spawns["spawns_by_category"],
-        serde_json::json!({
-            "creature": [
-                {"type": "minecraft:rabbit", "count": 3, "weight": 12}
-            ]
-        })
-    );
-    assert_eq!(
-        desert_spawns["spawn_costs"],
-        serde_json::json!({
-            "minecraft:zombie": {"energy_budget": 0.85, "charge": 0.2},
-            "minecraft:stray": {"energy_budget": 0.85, "charge": 0.2}
-        })
-    );
-    let _ = fs::remove_dir_all(&scratch);
-}
-
-/// Over the real prepared resources: a mod's ore, added to
-/// `#minecraft:is_overworld` by a biome modifier, generates in a fresh
-/// world's chunk; without the modifier the same placed feature does not
-/// (its `biome` filter only passes in biomes that list it).
-#[test]
-#[ignore = "full content root: CI and pr_ready run it"]
-fn content_root_generates_a_biome_modifier_ore() {
-    use crate::streaming::{ChunkGenerator, Proto};
-=======
 #[ignore = "daily"]
 fn blocks_and_items_declared_in_code_get_ids() {
     use horizon_mod_package::content::{Block, Item};
->>>>>>> c666da0c
     let Some(base) = prepared() else {
         return;
     };
@@ -6639,418 +4679,6 @@ fn the_overlay_shares_the_base_files() {
     let _ = fs::remove_dir_all(&scratch);
 }
 
-<<<<<<< HEAD
-/// Blocks and items a native mod declares in code join the content plan:
-/// inside the content mod of their namespace, or as one of their own, with
-/// ids after vanilla's as files' are.
-#[test]
-#[ignore = "full content root: CI and pr_ready run it"]
-fn blocks_and_items_declared_in_code_get_ids() {
-    use horizon_mods::content::{Block, Item};
-    let Some(base) = prepared() else {
-        return;
-    };
-    let scratch = std::env::temp_dir().join(format!("horizon-mod-declared-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&scratch);
-    let known = known_components(&base).unwrap();
-    let block = |id: &str| Block {
-        id: id.into(),
-        template: "minecraft:oak_log".into(),
-        item: true,
-        ..Block::default()
-    };
-    let wrench = Item {
-        id: "gears:wrench".into(),
-        template: "minecraft:stick".into(),
-        max_stack_size: Some(1),
-        ..Item::default()
-    };
-    let mut mods = vec![ruby_mod(&scratch.join("ruby"))];
-    let errors = accept_declared(
-        &mut mods,
-        &[block("ruby:ruby_log"), block("gears:shaft")],
-        &[wrench],
-        &known,
-    );
-    assert!(errors.is_empty(), "{errors:?}");
-    assert_eq!(mods.len(), 2);
-    assert!(
-        mods[0]
-            .content
-            .blocks
-            .iter()
-            .any(|b| b.id == "ruby:ruby_log")
-    );
-    assert_eq!(mods[1].id, "gears");
-    // A namespace another mod owns, and a clash with a file's block, are refused whole.
-    let refused = accept_declared(
-        &mut mods,
-        &[block("ruby:ruby_block"), block("ruby:ruby_post")],
-        &[],
-        &known,
-    );
-    assert_eq!(refused.len(), 1, "{refused:?}");
-    assert!(
-        !mods[0]
-            .content
-            .blocks
-            .iter()
-            .any(|b| b.id == "ruby:ruby_post")
-    );
-
-    let root = resource_root(&base, &mods, &scratch.join("cache")).unwrap();
-    let vanilla = Assets::load(&base).unwrap();
-    let assets = Assets::load(&root).unwrap();
-    let n = vanilla.registry.len() as u32;
-    let log_states = (0..n)
-        .filter(|&s| vanilla.registry.state(BlockStateId(s)).unwrap().name == "minecraft:oak_log")
-        .count() as u32;
-    // Sorted by mod, then block: gears:shaft, then ruby's ruby_block, ruby_door, ruby_glass, ruby_log.
-    let shaft = (n..assets.registry.len() as u32)
-        .find(|&s| assets.registry.state(BlockStateId(s)).unwrap().name == "gears:shaft")
-        .unwrap();
-    assert_eq!(shaft, n);
-    assert!(assets.registry.default_state("ruby:ruby_log").is_some());
-    assert_eq!(
-        assets.registry.len() as u32,
-        n + log_states + 1 + 64 + 1 + log_states
-    );
-    let ids = horizon_protocol::registry::Builtin::load(&root.join("registries.json")).unwrap();
-    for item in ["gears:shaft", "gears:wrench", "ruby:ruby_log"] {
-        assert!(
-            ids.get("minecraft:item").unwrap().id(item).is_some(),
-            "{item}"
-        );
-    }
-    let facts = BlockFacts::load(&root, assets.registry).unwrap();
-    let items = Items::load(&root, assets.registry, &facts, &PackOverlay::NONE).unwrap();
-    assert_eq!(items.items["gears:wrench"].max_stack, 1);
-    assert!(items.items["gears:shaft"].block.is_some());
-    // The same declarations reuse the root; others build a new one.
-    assert_eq!(
-        resource_root(&base, &mods, &scratch.join("cache")).unwrap(),
-        root
-    );
-    // Changed declarations build a root of their own: the old one stays as
-    // it was, for a switch back to that set.
-    let stamp = fs::read(root.join(STAMP)).unwrap();
-    mods[1].content.items[0].max_stack_size = Some(2);
-    let changed = resource_root(&base, &mods, &scratch.join("cache")).unwrap();
-    assert_ne!(changed, root);
-    assert_ne!(fs::read(changed.join(STAMP)).unwrap(), stamp);
-    assert_eq!(fs::read(root.join(STAMP)).unwrap(), stamp);
-    let _ = fs::remove_dir_all(&scratch);
-}
-
-#[test]
-fn a_file_item_whose_remainder_was_refused_takes_only_its_mod_out() {
-    use horizon_mods::content::Item;
-    let item = |id: &str, remainder: Option<&str>| Item {
-        id: id.into(),
-        template: "minecraft:diamond".into(),
-        crafting_remainder: remainder.map(str::to_owned),
-        ..Item::default()
-    };
-    let make = |id: &str, items: Vec<Item>| {
-        let mut content = Content::declared(id);
-        content.items = items;
-        ContentMod {
-            id: id.into(),
-            content,
-        }
-    };
-    let mut jar = make("jar", vec![item("jar:tool", Some("jar:jar"))]);
-    jar.content.blocks.push(horizon_mods::content::Block {
-        id: "jar:jar".into(),
-        template: "minecraft:glass".into(),
-        item: true,
-        ..Default::default()
-    });
-    let mut mods = vec![
-        jar,
-        make(
-            "good",
-            vec![
-                item("good:tool", Some("good:wrench")),
-                item("good:wrench", None),
-            ],
-        ),
-        make("bad", vec![item("bad:tool", Some("bad:wrench"))]),
-        make(
-            "vanilla",
-            vec![item("vanilla:soup", Some("minecraft:bowl"))],
-        ),
-    ];
-    let dropped = drop_dangling_remainders(&mut mods);
-    assert_eq!(dropped.len(), 1, "{dropped:?}");
-    assert!(dropped[0].contains("bad"), "{dropped:?}");
-    let left: Vec<&str> = mods.iter().map(|m| m.id.as_str()).collect();
-    // A remainder that is the mod's own block item is kept too (`jar`).
-    assert_eq!(left, ["jar", "good", "vanilla"]);
-}
-
-/// A sign's four forms come from its template, whatever the blocks are named,
-/// its wood from its declaration, and its item places the wall form it names
-/// and is that form's item too. A `road_sign` of stone is no sign.
-#[test]
-#[ignore = "full content root: CI and pr_ready run it"]
-fn signs_take_their_form_wood_and_wall_block_from_their_declaration() {
-    use horizon_world::level::{Behaviours, ItemKind};
-
-    let Some(base) = prepared() else {
-        return;
-    };
-    let scratch = std::env::temp_dir().join(format!("horizon-mod-signs-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&scratch);
-    let m = folder_mod(
-        &scratch.join("signs"),
-        &[
-            ("horizon-mod.toml", &manifest("signs", "")),
-            (
-                "data/signs/horizon/block/notice.json",
-                r#"{"template": "minecraft:oak_sign", "wood_type": "signs:elm", "wall_block": "signs:board"}"#,
-            ),
-            (
-                "data/signs/horizon/block/board.json",
-                r#"{"template": "minecraft:oak_wall_sign", "wood_type": "signs:elm", "item": false}"#,
-            ),
-            (
-                "data/signs/horizon/block/lantern.json",
-                r#"{"template": "minecraft:spruce_hanging_sign", "wall_block": "signs:bracket"}"#,
-            ),
-            (
-                "data/signs/horizon/block/bracket.json",
-                r#"{"template": "minecraft:spruce_wall_hanging_sign", "wood_type": "cherry", "item": false}"#,
-            ),
-            (
-                "data/signs/horizon/block/road_sign.json",
-                r#"{"template": "minecraft:stone"}"#,
-            ),
-        ],
-    );
-    let root = resource_root(&base, std::slice::from_ref(&m), &scratch.join("cache")).unwrap();
-    let assets = Assets::load(&root).unwrap();
-    let registry = assets.registry;
-    let facts = BlockFacts::load(&root, registry).unwrap();
-    let behaviours = Behaviours::load(registry, &root).unwrap();
-    let block = |name: &str| facts.get(registry.default_state(name).unwrap());
-    let form = |hanging, wall| Some(crate::blocks::SignForm { hanging, wall });
-    assert_eq!(block("signs:notice").sign_form(), form(false, false));
-    assert_eq!(block("signs:board").sign_form(), form(false, true));
-    assert_eq!(block("signs:lantern").sign_form(), form(true, false));
-    assert_eq!(block("signs:bracket").sign_form(), form(true, true));
-    assert_eq!(block("signs:road_sign").sign_form(), None);
-    assert_eq!(
-        block("minecraft:oak_wall_sign").sign_form(),
-        form(false, true)
-    );
-    // The declared wood, or the template's.
-    assert_eq!(facts.wood_type("signs:notice"), Some("signs:elm"));
-    assert_eq!(facts.wood_type("signs:bracket"), Some("cherry"));
-    assert_eq!(facts.wood_type("signs:lantern"), Some("spruce"));
-    assert_eq!(
-        facts.wood_type("minecraft:dark_oak_wall_sign"),
-        Some("dark_oak")
-    );
-    assert_eq!(facts.wood_type("signs:road_sign"), None);
-    // Each item places its sign and the wall form it names, which it is the item of.
-    let id = |name: &str| behaviours.table.block_by_name(name);
-    let notice = behaviours.item_binding("signs:notice").unwrap();
-    assert_eq!(notice.kind, ItemKind::StandingAndWall);
-    assert_eq!(
-        (Some(notice.block), notice.wall_block),
-        (id("signs:notice"), id("signs:board"))
-    );
-    let lantern = behaviours.item_binding("signs:lantern").unwrap();
-    assert_eq!(lantern.kind, ItemKind::HangingSign);
-    assert_eq!(
-        (Some(lantern.block), lantern.wall_block),
-        (id("signs:lantern"), id("signs:bracket"))
-    );
-    assert_eq!(&*block("signs:board").item, "signs:notice");
-    assert_eq!(&*block("signs:bracket").item, "signs:lantern");
-    let mut renderer =
-        crate::block_entity_render::BlockEntityRenderer::load(&root, registry).unwrap();
-    renderer.add_mod_signs(&facts, registry);
-    for name in [
-        "signs:notice",
-        "signs:board",
-        "signs:lantern",
-        "signs:bracket",
-    ] {
-        assert!(
-            renderer.renders(registry.default_state(name).unwrap().0),
-            "{name}"
-        );
-    }
-    assert!(!renderer.renders(registry.default_state("signs:road_sign").unwrap().0));
-    // Vanilla's pair stays as it was.
-    let oak = behaviours.item_binding("minecraft:oak_sign").unwrap();
-    assert_eq!(oak.wall_block, id("minecraft:oak_wall_sign"));
-    let _ = fs::remove_dir_all(&scratch);
-}
-
-/// `WorldGenRegion.setBlock`: a feature that places a mod's sign leaves it its
-/// block entity, which goes by the template's class and not the block's name.
-#[test]
-#[ignore = "full content root: CI and pr_ready run it"]
-fn a_feature_gives_a_mods_sign_its_block_entity() {
-    use crate::containers::BlockEntity;
-    use crate::streaming::{ChunkGenerator, Proto};
-
-    let Some(base) = prepared() else {
-        return;
-    };
-    let scratch =
-        std::env::temp_dir().join(format!("horizon-mod-sign-feature-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&scratch);
-    let m = folder_mod(
-        &scratch.join("post"),
-        &[
-            ("horizon-mod.toml", &manifest("post", "")),
-            (
-                "data/post/horizon/block/notice.json",
-                r#"{"template": "minecraft:oak_sign"}"#,
-            ),
-            (
-                "data/post/worldgen/configured_feature/notice.json",
-                r#"{"type": "minecraft:ore", "size": 9, "discard_chance_on_air_exposure": 0.0,
-                    "targets": [{"target": {"predicate_type": "minecraft:tag_match",
-                        "tag": "minecraft:stone_ore_replaceables"},
-                        "state": "post:notice"}]}"#,
-            ),
-            (
-                "data/post/worldgen/placed_feature/notice.json",
-                r#"{"feature": "post:notice", "placement": [
-                    {"type": "minecraft:count", "count": 40}, {"type": "minecraft:in_square"},
-                    {"type": "minecraft:height_range", "height": {"type": "minecraft:uniform",
-                        "min_inclusive": {"absolute": -32}, "max_inclusive": {"absolute": 48}}},
-                    {"type": "minecraft:biome"}]}"#,
-            ),
-            (
-                "data/post/neoforge/biome_modifier/add_notice.json",
-                r##"{"type": "neoforge:add_features", "biomes": "#minecraft:is_overworld",
-                    "features": "post:notice", "step": "underground_ores"}"##,
-            ),
-        ],
-    );
-    let root = resource_root(&base, &[m], &scratch.join("cache")).unwrap();
-    let assets = Assets::load(&root).unwrap();
-    let registry = assets.registry;
-    let facts = BlockFacts::load(&root, registry).unwrap();
-    let biomes = crate::biome::Biomes::load(&root).unwrap();
-    let notice = registry.default_state("post:notice").unwrap().0;
-    let generate = |signs: bool| -> (usize, usize) {
-        let mut terrain =
-            crate::vanillagen::VanillaTerrain::new(&root.join("worldgen"), registry, &biomes, 1234)
-                .unwrap();
-        if signs {
-            terrain.add_mod_signs(&facts);
-        }
-        let mut worker = terrain.worker();
-        let mut region: [Proto; 9] =
-            std::array::from_fn(|i| terrain.proto(&mut worker, i as i32 % 3 - 1, i as i32 / 3 - 1));
-        terrain.decorate(&mut worker, &mut region);
-        let [_, _, _, _, center, ..] = region;
-        let chunk = terrain.finish(center);
-        let mut placed = 0;
-        for y in chunk.min_y()..chunk.max_y() {
-            for z in 0..16 {
-                for x in 0..16 {
-                    placed += usize::from(chunk.get(x, y, z) == notice);
-                }
-            }
-        }
-        let entities = chunk
-            .block_entities
-            .iter()
-            .filter(|(_, e)| matches!(e, BlockEntity::Sign(s) if !s.hanging))
-            .count();
-        (placed, entities)
-    };
-    let (placed, entities) = generate(false);
-    assert!(placed > 0, "the feature places the sign");
-    assert_eq!(entities, 0, "by its name alone it has none");
-    assert_eq!(generate(true), (placed, placed));
-    let _ = fs::remove_dir_all(&scratch);
-}
-
-/// A small stand-in for the base root: nested folders, an empty file, an empty folder.
-fn small_base(base: &Path) {
-    for (name, bytes) in [
-        ("items.json", &b"{}"[..]),
-        ("empty.log", &b""[..]),
-        ("assets/minecraft/lang/en_us.json", &b"{\"a\": 1}"[..]),
-        (
-            "data/minecraft/tags/block/logs.json",
-            &b"{\"values\": []}"[..],
-        ),
-    ] {
-        let path = base.join(name);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, bytes).unwrap();
-    }
-    fs::create_dir_all(base.join("worldgen/empty-folder")).unwrap();
-}
-
-/// Every folder (`None`) and file (`Some(bytes)`) under `root`, by relative path.
-fn tree(root: &Path) -> BTreeMap<String, Option<Vec<u8>>> {
-    fn walk(root: &Path, dir: &Path, out: &mut BTreeMap<String, Option<Vec<u8>>>) {
-        for entry in fs::read_dir(dir).unwrap().flatten() {
-            let path = entry.path();
-            let rel = path
-                .strip_prefix(root)
-                .unwrap()
-                .to_string_lossy()
-                .replace('\\', "/");
-            if path.is_dir() {
-                out.insert(rel, None);
-                walk(root, &path, out);
-            } else {
-                out.insert(rel, Some(fs::read(&path).unwrap()));
-            }
-        }
-    }
-    let mut out = BTreeMap::new();
-    walk(root, root, &mut out);
-    out
-}
-
-/// Writes into a file where it is (same data), not by replacing it: what a link shares and a copy does not.
-fn edit_in_place(path: &Path, bytes: &[u8]) {
-    use std::io::Write;
-    let mut file = fs::File::options()
-        .write(true)
-        .truncate(true)
-        .open(path)
-        .unwrap();
-    file.write_all(bytes).unwrap();
-}
-
-/// The overlay looks like the base, and shares its files (a hard link on Windows, a symlink elsewhere) rather than
-/// holding copies of them.
-#[test]
-fn the_overlay_shares_the_base_files() {
-    let scratch = std::env::temp_dir().join(format!("horizon-mod-share-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&scratch);
-    let (base, out) = (scratch.join("base"), scratch.join("root"));
-    small_base(&base);
-    Overlay::new(&base, &out).unwrap();
-    assert_eq!(tree(&out), tree(&base));
-    edit_in_place(
-        &base.join("assets/minecraft/lang/en_us.json"),
-        b"{\"a\": 2}",
-    );
-    assert_eq!(
-        fs::read(out.join("assets/minecraft/lang/en_us.json")).unwrap(),
-        b"{\"a\": 2}",
-        "the overlay copied the base file instead of linking it"
-    );
-    let _ = fs::remove_dir_all(&scratch);
-}
-
-=======
->>>>>>> c666da0c
 /// Writing a file of the overlay replaces the name, so the base file it was linked to keeps its bytes and the other
 /// files of the overlay still follow the base.
 #[test]
@@ -7142,81 +4770,6 @@ fn a_symlink_file_is_copied_through() {
     let _ = fs::remove_dir_all(&scratch);
 }
 
-<<<<<<< HEAD
-/// The mods' files land in the overlay as copies, over the base's links, in folders
-/// made real; a path two mods give keeps the later mod's file, as copied one by one.
-/// A mod's own folder copied whole (a clone of the folder where the system has one)
-/// holds the same files, and a file the mod's folder has but the copies don't name
-/// stays out.
-#[test]
-fn copied_files_replace_the_base_links_and_the_last_file_wins() {
-    let scratch = std::env::temp_dir().join(format!("horizon-mod-copyall-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&scratch);
-    let (base, out) = (scratch.join("base"), scratch.join("out"));
-    fs::create_dir_all(base.join("assets/minecraft/textures")).unwrap();
-    fs::write(base.join("assets/minecraft/textures/stone.png"), b"vanilla").unwrap();
-    fs::write(base.join("assets/minecraft/textures/dirt.png"), b"dirt").unwrap();
-    let mut copies = Vec::new();
-    for (i, name) in ["first", "second"].iter().enumerate() {
-        let root = scratch.join(name);
-        let mut add = |rel: String, bytes: String| {
-            fs::create_dir_all(root.join(&rel).parent().unwrap()).unwrap();
-            fs::write(root.join(&rel), bytes).unwrap();
-            copies.push((rel.clone(), root.join(&rel)));
-        };
-        add("assets/minecraft/textures/stone.png".into(), (*name).into());
-        add(
-            format!("assets/ruby{i}/textures/block/own.png"),
-            format!("own{i}"),
-        );
-        add(format!("assets/ruby{i}/models/block/own.json"), "{}".into());
-    }
-    // Not among the second mod's copies (a refused block's files): they stay out, and so
-    // does a folder only they were in.
-    fs::write(scratch.join("second/assets/ruby1/notes.txt"), "notes").unwrap();
-    let refused = scratch.join("second/assets/ruby1/refused/deep");
-    fs::create_dir_all(&refused).unwrap();
-    fs::write(refused.join("model.json"), "{}").unwrap();
-    let overlay = Overlay::new(&base, &out).unwrap();
-    overlay.copy_all(&copies).unwrap();
-    let stone = out.join("assets/minecraft/textures/stone.png");
-    assert!(
-        !fs::symlink_metadata(&stone)
-            .unwrap()
-            .file_type()
-            .is_symlink()
-    );
-    assert_eq!(fs::read(&stone).unwrap(), b"second");
-    assert_eq!(
-        fs::read(out.join("assets/minecraft/textures/dirt.png")).unwrap(),
-        b"dirt"
-    );
-    for i in 0..2 {
-        let own = out.join(format!("assets/ruby{i}/textures/block/own.png"));
-        assert!(!fs::symlink_metadata(&own).unwrap().file_type().is_symlink());
-        assert_eq!(fs::read(own).unwrap(), format!("own{i}").as_bytes());
-        let model = out.join(format!("assets/ruby{i}/models/block/own.json"));
-        assert_eq!(fs::read(model).unwrap(), b"{}");
-    }
-    assert!(!out.join("assets/ruby1/notes.txt").exists());
-    assert!(!out.join("assets/ruby1/refused").exists());
-    // A copy, not the mod's file: editing the mod's leaves the overlay's.
-    fs::write(
-        scratch.join("first/assets/ruby0/textures/block/own.png"),
-        "edited",
-    )
-    .unwrap();
-    assert_eq!(
-        fs::read(out.join("assets/ruby0/textures/block/own.png")).unwrap(),
-        b"own0"
-    );
-    // The base is untouched: its file was linked, never written through.
-    assert_eq!(
-        fs::read(base.join("assets/minecraft/textures/stone.png")).unwrap(),
-        b"vanilla"
-    );
-    let _ = fs::remove_dir_all(&scratch);
-=======
 /// A declared sign text colour is the index into the dye table the signs draw with.
 #[test]
 fn sign_text_colors_are_the_signs_dye_ids() {
@@ -7225,7 +4778,6 @@ fn sign_text_colors_are_the_signs_dye_ids() {
         .map(|(name, _)| *name)
         .collect();
     assert_eq!(names, horizon_mod_package::content::DYE_COLORS);
->>>>>>> c666da0c
 }
 
 /// A content mod of recipes, a tag and a name, for vanilla's items: what
@@ -7314,11 +4866,7 @@ fn only_assets_and_data_switch_live() {
 /// never changes a root a game was given, and a set seen before reuses its
 /// root without building it again.
 #[test]
-<<<<<<< HEAD
-#[ignore = "full content root: CI and pr_ready run it"]
-=======
 #[ignore = "daily"]
->>>>>>> c666da0c
 fn a_data_mod_loads_unloads_and_loads_again() {
     let Some(base) = prepared() else {
         return;
@@ -7330,14 +4878,6 @@ fn a_data_mod_loads_unloads_and_loads_again() {
     let dirt = || Some(crate::items::ItemStack::new("minecraft:dirt", 1));
     let grid = [dirt(), dirt(), None, None];
     // What a world reads from a root: the item tags and the recipes.
-<<<<<<< HEAD
-    let tables = |root: &Path| {
-        let assets = Assets::load(root).unwrap();
-        let facts = BlockFacts::load(root, assets.registry).unwrap();
-        let items = Items::load(root, assets.registry, &facts, &PackOverlay::NONE).unwrap();
-        let recipes = crate::crafting::Recipes::load(root, &items, &PackOverlay::NONE).unwrap();
-        let crafted = recipes.find(&grid, 2).map(|(_, out)| out.item.to_string());
-=======
     let tables = |root: &Path, mods: &[ContentMod]| {
         let resources = resolved_resources(
             &base,
@@ -7363,16 +4903,11 @@ fn a_data_mod_loads_unloads_and_loads_again() {
         let crafted = recipes
             .find(crate::test_resources::server_loop_context(), &grid, 2)
             .map(|(_, out)| out.item.to_string());
->>>>>>> c666da0c
         let tagged = items.item_tag_order.get("c:gems/glint").cloned();
         (
             crafted,
             tagged,
-<<<<<<< HEAD
-            root.join("assets/glint/lang/en_us.json").is_file(),
-=======
             resources.source().contains("assets/glint/lang/en_us.json"),
->>>>>>> c666da0c
         )
     };
     let loaded = (
@@ -7382,18 +4917,6 @@ fn a_data_mod_loads_unloads_and_loads_again() {
     );
 
     let started = std::time::Instant::now();
-<<<<<<< HEAD
-    let on = resource_root(&base, std::slice::from_ref(&glint), &cache).unwrap();
-    eprintln!("content root built in {} ms", started.elapsed().as_millis());
-    assert_ne!(on, base);
-    assert_eq!(tables(&on), loaded);
-
-    // Off: the base root, without any of it.
-    let off = resource_root(&base, &[], &cache).unwrap();
-    assert_eq!(off, base);
-    assert_eq!(tables(&off), (None, None, false));
-    assert!(on.join("assets/glint/lang/en_us.json").is_file());
-=======
     let on =
         resource_root_fixture(&base, Path::new(""), std::slice::from_ref(&glint), &cache).unwrap();
     eprintln!("content root built in {} ms", started.elapsed().as_millis());
@@ -7417,39 +4940,19 @@ fn a_data_mod_loads_unloads_and_loads_again() {
         .source()
         .contains("assets/glint/lang/en_us.json")
     );
->>>>>>> c666da0c
 
     // On again: the same root, not built again.
     let sentinel = on.join("sentinel");
     fs::write(&sentinel, b"").unwrap();
     let started = std::time::Instant::now();
-<<<<<<< HEAD
-    let again = resource_root(&base, std::slice::from_ref(&glint), &cache).unwrap();
-=======
     let again =
         resource_root_fixture(&base, Path::new(""), std::slice::from_ref(&glint), &cache).unwrap();
->>>>>>> c666da0c
     eprintln!(
         "content root reused in {} ms",
         started.elapsed().as_millis()
     );
     assert_eq!(again, on);
     assert!(sentinel.exists());
-<<<<<<< HEAD
-    assert_eq!(tables(&again), loaded);
-
-    // Another set of mods builds its own root beside it and leaves this one as it was.
-    let ruby = ruby_mod(&scratch.join("ruby"));
-    let package = horizon_mods::Package::read(&scratch.join("glint")).unwrap();
-    let glint_again = ContentMod {
-        id: "glint".into(),
-        content: Content::read(&scratch.join("glint"), &package.manifest).unwrap(),
-    };
-    let both = resource_root(&base, &[glint_again, ruby], &cache).unwrap();
-    assert_ne!(both, on);
-    assert!(sentinel.exists());
-    assert_eq!(tables(&both).0, loaded.0);
-=======
     assert_eq!(tables(&again, std::slice::from_ref(&glint)), loaded);
 
     // Another set of mods builds its own root beside it and leaves this one as it was.
@@ -7465,7 +4968,6 @@ fn a_data_mod_loads_unloads_and_loads_again() {
     assert_ne!(both, on);
     assert!(sentinel.exists());
     assert_eq!(tables(&both, &both_mods).0, loaded.0);
->>>>>>> c666da0c
     fs::remove_dir_all(&scratch).unwrap();
 }
 
@@ -7513,25 +5015,6 @@ fn roots_unused_for_a_day_are_removed() {
     fs::remove_dir_all(&scratch).unwrap();
 }
 
-<<<<<<< HEAD
-/// A mod's features reach the features bundle from 26.3's `feature/` folder
-/// and from the older `configured_feature/` one.
-#[test]
-fn worldgen_entry_reads_both_feature_folders() {
-    for folder in ["feature", "configured_feature"] {
-        let file = format!("data/zinc/worldgen/{folder}/ore_zinc.json");
-        assert_eq!(
-            worldgen_entry(&file),
-            Some(("worldgen/features.json", "zinc:ore_zinc".to_owned())),
-            "{folder}"
-        );
-    }
-    assert_eq!(
-        worldgen_entry("data/zinc/worldgen/nope/ore_zinc.json"),
-        None
-    );
-}
-=======
 /// The content generator writes family metadata to both rows, and the world
 /// behaviour loader consumes those rows as one custom head/body pair.
 #[test]
@@ -7984,4 +5467,3 @@ fn resource_root_fixture(
 
 #[path = "mod_content_load_conditions_tests.rs"]
 mod registered_conditions_tests;
->>>>>>> c666da0c

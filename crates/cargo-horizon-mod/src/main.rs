@@ -2,16 +2,12 @@
 //! items, data and assets, no code. Code mods are native (docs/modding/src/how-to/native-mods.md).
 //!
 //! - `new <path> [--name "Name"]`: a content mod from the template; with
-<<<<<<< HEAD
-//!   `--template native [--horizon <commit>]`, a native trait mod's bundle.
-=======
 //!   `--template native|wasm [--horizon <build>]`, a code mod pinned to the current Nightly's
 //!   SDK unless `--horizon` names another build (`nightly-<date>` or a sha), with that SDK fetched
 //!   into `.horizon/sdk/` (`sdk_fetch.rs`).
 //! - `update [--horizon <build>]`: repin this native mod and diff/refresh declared internals.
 //! - `internals sync [--repo <path>]`: sync declarations for native or wasm mods.
 //! - `internals add <path>… [--kind <kind>]`: declare internals from the prebuilt catalog.
->>>>>>> c666da0c
 //! - `build`: the `.hmod` in `target/horizon-mod/`, with the mod's `assets/`
 //!   and `data/`; with `--wasm`, a Rust mod built to `mod.wasm` first (`wasm.rs`).
 //! - `wasm-std <out.wasm>`: the standard library member the game ships for wasm mods.
@@ -108,15 +104,11 @@ fn main() -> ExitCode {
         Some("sdk") => sdk_cmds::sdk(&args[1..]),
         Some("fits") => return sdk_cmds::fits(entry, &args[1..]),
         Some("registry") => registry::main(&args[1..]),
-<<<<<<< HEAD
-        _ => Err("usage: cargo horizon-mod new <path> [--name \"Name\"] [--template content|native [--horizon <commit>]] | build | run [--game <horizon-client>] [-- <game args>] | check <file> [--kind <kind>] [--key <public key> --signature <file.minisig>] [--json] | registry build|review|check|list".into()),
-=======
         Some("use-jar") => jar::run(&args[1..]),
         Some("internals") => internals::run(&args[1..]),
         Some("update") => update_command(entry, &args[1..]),
         Some(command) => Err(format!("unknown cargo horizon-mod command `{command}`")),
         _ => Err("usage: cargo horizon-mod new <path> [--name \"Name\"] [--template content|native|wasm [--horizon <build>]] | update [--horizon <build>] | internals sync [--repo <path>] | internals add <path>… [--kind <kind>] | build [--wasm] | wasm-std <out.wasm> | run [--game <horizon-client>] [-- <game args>] | check [--uses] | check <file> [--kind <kind>] [--key <public key> --signature <file.minisig>] [--json] | hooks <text> [--all] | sdk diff <build> <build> | fits [<file.hmod>] [--build <name>]… | registry build|review|check|list | use-jar <path> [--take <prefix>]...".into()),
->>>>>>> c666da0c
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -254,15 +246,6 @@ fn new(args: &[String]) -> Result<Option<PathBuf>, String> {
     // The name lands inside a TOML basic string, so it is escaped there; the id is [a-z0-9_] already.
     let name = toml_escape(&name);
     let fill = |t: &str| t.replace("{id}", &id).replace("{name}", &name);
-<<<<<<< HEAD
-    match flag(args, "--template") {
-        None | Some("content") => {}
-        Some("native") => return new_native(dir, &id, flag(args, "--horizon"), fill),
-        Some(_) => return Err("--template is content or native".into()),
-    }
-    // A block copying a vanilla one, with its model, name, loot, recipe and tag.
-    let files = [
-=======
     let (files, folders) = match template {
         None | Some("content") => (content_files(&fill), Vec::new()),
         Some(template @ ("native" | "wasm")) => (
@@ -329,7 +312,6 @@ fn toml_escape(text: &str) -> String {
 /// A block copying a vanilla one, with its model, name, loot, recipe and tag.
 fn content_files(fill: &dyn Fn(&str) -> String) -> Vec<(String, String)> {
     [
->>>>>>> c666da0c
         (
             MANIFEST,
             include_str!("../template/content/horizon-mod.toml"),
@@ -367,23 +349,6 @@ fn content_files(fill: &dyn Fn(&str) -> String) -> Vec<(String, String)> {
             include_str!("../template/content/pickaxe.json"),
         ),
         (".gitignore", include_str!("../template/gitignore")),
-<<<<<<< HEAD
-    ];
-    for (file, text) in files {
-        let file = fill(file);
-        let file = file.as_str();
-        let to = dir.join(file);
-        std::fs::create_dir_all(to.parent().expect("a file in the mod"))
-            .map_err(|e| e.to_string())?;
-        std::fs::write(&to, fill(text)).map_err(|e| format!("{}: {e}", to.display()))?;
-    }
-    let manifest =
-        Manifest::parse(&std::fs::read_to_string(dir.join(MANIFEST)).map_err(|e| e.to_string())?)?;
-    Content::read(dir, &manifest)?;
-    println!(
-        "Created {} (mod id {id}). Next: cd {path} && cargo horizon-mod run",
-        dir.display()
-=======
     ]
     .map(|(file, text)| (fill(file), fill(text)))
     .into()
@@ -592,7 +557,6 @@ fn update(dir: &Path, horizon: Option<&str>) -> Result<(), String> {
     internals::set_string(
         doc["native"]["horizon"].as_value_mut().expect("native pin"),
         &horizon,
->>>>>>> c666da0c
     );
     let candidate = doc.to_string();
     internals::atomic_write_manifest(&path, candidate)?;
@@ -602,73 +566,6 @@ fn update(dir: &Path, horizon: Option<&str>) -> Result<(), String> {
     Ok(())
 }
 
-<<<<<<< HEAD
-/// A native trait mod's bundle in `dir` (docs/native-mods.md, "Trait mods"): its
-/// `horizon-mixin.toml` and an `[api]` crate with one hook. It is what the launcher
-/// builds (`native-build <dir>`) and packs as `mixins/<id>/` of a `.hnmod`
-/// (docs/api/mod-files.md). `horizon` pins the Horizon commit it is made for.
-fn new_native(
-    dir: &Path,
-    id: &str,
-    horizon: Option<&str>,
-    fill: impl Fn(&str) -> String,
-) -> Result<(), String> {
-    // `[mod] id`, as `horizon-native.json` needs it: the template keeps to its characters.
-    if id.len() > 64 {
-        return Err(format!("mod id {id}: 64 characters at most"));
-    }
-    let (compatibility, rev) = match horizon {
-        Some(commit) if horizon_mods::index::native::revision(commit) => (
-            format!("[compatibility]\nhorizon_revision = \"{commit}\"\n"),
-            format!(", rev = \"{commit}\""),
-        ),
-        Some(commit) => {
-            return Err(format!(
-                "--horizon {commit}: a Horizon commit is 40 lowercase hex digits"
-            ));
-        }
-        // Unpinned, it builds on the instance's own Horizon.
-        None => (
-            "# The Horizon commit it is made for; unpinned, it builds on the instance's own.\n\
-             # [compatibility]\n# horizon_revision = \"<40 hex digits>\"\n"
-                .to_owned(),
-            String::new(),
-        ),
-    };
-    let files = [
-        (
-            "horizon-mixin.toml",
-            include_str!("../template/native/horizon-mixin.toml"),
-        ),
-        (
-            "api/Cargo.toml",
-            include_str!("../template/native/api.toml"),
-        ),
-        ("api/src/lib.rs", include_str!("../template/native/lib.rs")),
-        (".gitignore", include_str!("../template/gitignore")),
-    ];
-    for (file, text) in files {
-        let to = dir.join(file);
-        std::fs::create_dir_all(to.parent().expect("a file in the mod"))
-            .map_err(|e| e.to_string())?;
-        let text = fill(text)
-            .replace("{compatibility}", &compatibility)
-            .replace("{rev}", &rev);
-        std::fs::write(&to, text).map_err(|e| format!("{}: {e}", to.display()))?;
-    }
-    println!(
-        "Created {} (native mod id {id}). Next: horizon-launcher native-build {} --instance <instance> --trust-native-code",
-        dir.display(),
-        dir.display()
-    );
-    Ok(())
-}
-
-/// Packs the content mod in the current folder into `target/horizon-mod/<id>.hmod`: the
-/// manifest and the files in `assets/` and `data/`.
-fn build() -> Result<PathBuf, String> {
-    build_in(Path::new("."))
-=======
 /// The files of a flat code mod project, native or wasm, pinned to the build it is made for. Its
 /// `Cargo.toml` names the SDK by path (`.horizon/sdk/api/crates/horizon-mod-api`); a native mod pins
 /// its build in `[native] horizon`, a wasm mod in `[package.metadata.horizon] sdk`.
@@ -889,7 +786,6 @@ fn build(
         eprintln!("{hint}");
     }
     Ok(())
->>>>>>> c666da0c
 }
 
 fn build_in(root: &Path) -> Result<PathBuf, String> {
@@ -1222,10 +1118,6 @@ mod tests {
     }
 
     #[test]
-<<<<<<< HEAD
-    fn the_native_template_packs_into_an_hnmod_the_registry_accepts() {
-        use std::io::Write;
-=======
     fn content_rejects_a_build_pin_before_creating_the_project() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("gems");
@@ -1489,7 +1381,6 @@ mod tests {
 
     #[test]
     fn the_native_template_packs_into_an_hmod_the_registry_accepts() {
->>>>>>> c666da0c
         let dir = std::env::temp_dir().join(format!("horizon-mod-native-{}", std::process::id()));
         let path = dir.join("machine-mod");
         let commit = "0123456789abcdef0123456789abcdef01234567";
@@ -1500,64 +1391,6 @@ mod tests {
             "--horizon".into(),
             commit.into(),
         ];
-<<<<<<< HEAD
-        new(&args).unwrap();
-        let api = std::fs::read_to_string(path.join("api/Cargo.toml")).unwrap();
-        assert!(api.contains(&format!("rev = \"{commit}\"")), "{api}");
-        // Packed as the launcher packs a mod folder: the manifest, then the bundle under
-        // `mixins/<id>/` (docs/api/mod-files.md).
-        let manifest = serde_json::json!({
-            "schema": 1, "id": "machine_mod", "version": "0.1.0", "game": "26.3",
-            "horizon": commit, "mixins": "b".repeat(40),
-        });
-        let hnmod = dir.join("machine_mod.hnmod");
-        let mut zip = zip::ZipWriter::new(std::fs::File::create(&hnmod).unwrap());
-        let options = zip::write::SimpleFileOptions::default();
-        zip.start_file("horizon-native.json", options).unwrap();
-        zip.write_all(manifest.to_string().as_bytes()).unwrap();
-        for file in [
-            "horizon-mixin.toml",
-            "api/Cargo.toml",
-            "api/src/lib.rs",
-            ".gitignore",
-        ] {
-            assert!(horizon_mods::index::native::allowed(file), "{file}");
-            zip.start_file(format!("mixins/machine_mod/{file}"), options)
-                .unwrap();
-            zip.write_all(&std::fs::read(path.join(file)).unwrap())
-                .unwrap();
-        }
-        zip.finish().unwrap();
-        let report = check::check(&hnmod, check::kind_of(&hnmod).unwrap(), None, None).unwrap();
-        assert!(report.text().contains("machine_mod"), "{}", report.text());
-        let combined = dir.join("machine_mod.hmod");
-        std::fs::copy(&hnmod, &combined).unwrap();
-        assert_eq!(
-            check::kind_of(&combined),
-            Some(horizon_mods::index::Kind::NativeMod)
-        );
-        assert!(check::check(&combined, check::kind_of(&combined).unwrap(), None, None).is_ok());
-        // A pin that is not a commit is refused; with none, the folder builds on the
-        // instance's Horizon.
-        let bad = [
-            dir.join("bad").display().to_string(),
-            "--template".into(),
-            "native".into(),
-            "--horizon".into(),
-            "main".into(),
-        ];
-        assert!(new(&bad).unwrap_err().contains("40 lowercase hex"));
-        let free = dir.join("free");
-        new(&[
-            free.display().to_string(),
-            "--template".into(),
-            "native".into(),
-        ])
-        .unwrap();
-        let mixin = std::fs::read_to_string(free.join("horizon-mixin.toml")).unwrap();
-        assert!(!mixin.contains("\nhorizon_revision"), "{mixin}");
-        std::fs::remove_dir_all(&dir).unwrap();
-=======
         assert_eq!(new(&args).unwrap(), Some(path.clone()));
         let api = std::fs::read_to_string(path.join("Cargo.toml")).unwrap();
         // The SDK by path, never git: the build is the manifest's pin.
@@ -1852,6 +1685,5 @@ mod wrapper_suffix_tests {
         ] {
             assert_eq!(super::is_compiler_wrapper(name), expected, "{name}");
         }
->>>>>>> c666da0c
     }
 }

@@ -1,16 +1,15 @@
 # Upstream merge in progress (does not build yet)
 
 Merging Horizon c666da0ce8 (the commit Cobblemon targets) into CubeX, base 8c02c0b8.
-The files below still hold conflict markers (hunks, path). Delete/modify conflicts also need a review.
+Files below still hold conflict markers (hunks, path). Delete/modify conflicts also need a review.
+Tests, examples and desktop-only tools were taken from upstream.
 
 86 crates/horizon-client-render/src/gfx.rs
 76 crates/horizon-client/src/game.rs
 52 crates/horizon-client/src/mod_content.rs
 50 crates/horizon-client-render/src/gfx/pack_post.rs
-40 crates/horizon-client/src/mod_content_tests.rs
 30 crates/horizon-threads/src/jobs.rs
 30 crates/horizon-shader-api/src/manifest.rs
-29 crates/horizon-mod-api-gen/src/lib.rs
 23 crates/horizon-shaders/src/translate/mod.rs
 23 crates/horizon-shader-api/src/stages.rs
 23 crates/horizon-client-render/src/touch.rs
@@ -23,7 +22,6 @@ The files below still hold conflict markers (hunks, path). Delete/modify conflic
 18 crates/horizon-client-render/src/keypad.rs
 18 crates/horizon-client-render/src/hud.rs
 18 crates/horizon-client-render/src/block_entity_render.rs
-17 crates/horizon-mod-registry/src/lib.rs
 16 crates/horizon-shaders/src/macros.rs
 16 crates/horizon-client/src/mod_registry.rs
 16 crates/horizon-client-render/src/options_ui.rs
@@ -43,9 +41,7 @@ The files below still hold conflict markers (hunks, path). Delete/modify conflic
 11 crates/horizon-client/src/game/interface/startup_menu.rs
 11 crates/horizon-client-render/src/mesher.rs
 10 launcher/src/browser/horizon/tests.rs
-10 crates/horizon-mod-package/src/index/registry.rs
 9 crates/horizon-protocol/src/connection.rs
-9 crates/horizon-mod-registry/Cargo.lock
 9 crates/horizon-client/src/breathing.rs
 8 crates/horizon-shaders/src/translate/rewrite.rs
 8 crates/horizon-shaders/src/translate/geometry.rs
@@ -55,7 +51,6 @@ The files below still hold conflict markers (hunks, path). Delete/modify conflic
 8 crates/horizon-client-render/src/gfx/flat.rs
 7 crates/horizon-world/src/worldgen/aquifer/noise_based.rs
 7 crates/horizon-world/src/block_collision_scan.rs
-7 crates/horizon-mod-api-gen/src/build.rs
 7 crates/horizon-client/src/native_client_hooks.rs
 7 crates/horizon-client/src/item_render/gui.rs
 7 crates/horizon-client-render/src/touch/custom.rs
@@ -64,7 +59,6 @@ The files below still hold conflict markers (hunks, path). Delete/modify conflic
 7 crates/horizon-client-render/src/menu_blur.rs
 7 crates/horizon-client-render/src/crash.rs
 7 crates/horizon-client-render/src/containers.rs
-7 crates/cargo-horizon-mod/src/main.rs
 6 crates/horizon-world/src/climbing.rs
 6 crates/horizon-threads/src/heap_census.rs
 6 crates/horizon-shaders/src/translate/scan.rs
@@ -81,8 +75,6 @@ The files below still hold conflict markers (hunks, path). Delete/modify conflic
 5 launcher/src/browser/details.rs
 5 crates/horizon-world/src/worldgen/carving.rs
 5 crates/horizon-protocol/src/chunk.rs
-5 crates/horizon-mod-package/src/index/page.rs
-5 crates/horizon-mod-api-gen/src/staged.rs
 5 crates/horizon-client/src/mobs/model_layers.rs
 5 crates/horizon-client-render/src/gfx/panorama.rs
 4 launcher/src/browser/java.rs
@@ -95,7 +87,6 @@ The files below still hold conflict markers (hunks, path). Delete/modify conflic
 4 crates/horizon-port-pack/src/worldgen.rs
 4 crates/horizon-port-pack/src/net.rs
 4 crates/horizon-port-pack/src/jar.rs
-4 crates/horizon-mod-registry/src/page.rs
 4 crates/horizon-hooks/src/settings.rs
 4 crates/horizon-client/src/mobs/path.rs
 4 crates/horizon-client/src/game/items/recipe_book.rs
@@ -117,8 +108,6 @@ The files below still hold conflict markers (hunks, path). Delete/modify conflic
 3 crates/horizon-world/src/json_folder.rs
 3 crates/horizon-world/src/block_render.rs
 3 crates/horizon-shaders/src/preprocess.rs
-3 crates/horizon-mod-registry/tests/submit.rs
-3 crates/horizon-mod-package/src/modpack.rs
 3 crates/horizon-client/src/game/interface/extras.rs
 3 crates/horizon-client/Cargo.toml
 3 crates/horizon-client-render/src/world.rs
@@ -142,10 +131,6 @@ The files below still hold conflict markers (hunks, path). Delete/modify conflic
 2 crates/horizon-shader-api/src/package.rs
 2 crates/horizon-port-pack/src/upgrade/mod.rs
 2 crates/horizon-port-pack-cli/src/main.rs
-2 crates/horizon-mod-registry/src/github.rs
-2 crates/horizon-mod-registry/Cargo.toml
-2 crates/horizon-mod-package/src/runtime.rs
-2 crates/horizon-mod-deps/Cargo.toml
 2 crates/horizon-client/src/title.rs
 2 crates/horizon-client/src/mobs/render.rs
 2 crates/horizon-client/src/mobs/ai.rs
@@ -163,9 +148,6 @@ The files below still hold conflict markers (hunks, path). Delete/modify conflic
 2 crates/horizon-client-render/src/gfx/hdr.rs
 2 crates/horizon-client-render/src/gfx/cull.rs
 2 crates/horizon-client-render/src/chat.rs
-2 crates/cargo-horizon-mod/src/check.rs
-1 xtask/src/mod_api.rs
-1 tools/test_translucency_parity.py
 1 tools/check_public_tree.py
 1 third_party/naga/src/front/glsl/functions.rs
 1 launcher/src/browser/modrinth.rs
@@ -197,9 +179,6 @@ The files below still hold conflict markers (hunks, path). Delete/modify conflic
 1 crates/horizon-port-pack/Cargo.toml
 1 crates/horizon-polytone/src/lib.rs
 1 crates/horizon-polytone/src/expr/tests.rs
-1 crates/horizon-mod-api-gen/dispatch-tests/src/lib.rs
-1 crates/horizon-mod-api-gen/dispatch-tests/Cargo.toml
-1 crates/horizon-mod-api-gen/Cargo.toml
 1 crates/horizon-core/src/lib.rs
 1 crates/horizon-core/src/geometry/shape.rs
 1 crates/horizon-client/src/save.rs
@@ -243,7 +222,3 @@ The files below still hold conflict markers (hunks, path). Delete/modify conflic
 1 crates/horizon-client-input/src/gamepad.rs
 1 crates/horizon-client-input/Cargo.toml
 1 crates/horizon-client-gameplay/src/transient_blocks.rs
-1 crates/cargo-horizon-mod/template/native/lib.rs
-1 crates/cargo-horizon-mod/template/native/api.toml
-1 crates/cargo-horizon-mod/src/registry.rs
-1 crates/cargo-horizon-mod/Cargo.toml

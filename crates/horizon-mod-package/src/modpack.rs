@@ -183,9 +183,6 @@ impl Modpack {
         for name in &pack.overrides {
             // A zip's declared sizes are the pack's own claim, so the limits
             // are counted again on the bytes actually inflated.
-<<<<<<< HEAD:crates/horizon-mods/src/modpack.rs
-            let result = Self::extract_one(&mut zip, name, home, &mut total);
-=======
             let result = Self::extract_one(
                 &mut zip,
                 name,
@@ -194,7 +191,6 @@ impl Modpack {
                 max_override,
                 max_overrides,
             );
->>>>>>> c666da0c:crates/horizon-mod-package/src/modpack.rs
             match result {
                 Ok(target) => written.push(target),
                 Err(e) => {
@@ -213,11 +209,8 @@ impl Modpack {
         name: &str,
         home: &Path,
         total: &mut u64,
-<<<<<<< HEAD:crates/horizon-mods/src/modpack.rs
-=======
         max_override: u64,
         max_overrides: u64,
->>>>>>> c666da0c:crates/horizon-mod-package/src/modpack.rs
     ) -> Result<PathBuf, String> {
         let mut entry = zip
             .by_name(&format!("{OVERRIDES}{name}"))
@@ -226,16 +219,6 @@ impl Modpack {
         if let Some(dir) = target.parent() {
             std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         }
-<<<<<<< HEAD:crates/horizon-mods/src/modpack.rs
-        let mut out =
-            std::fs::File::create(&target).map_err(|e| format!("{}: {e}", target.display()))?;
-        let copied = std::io::copy(&mut (&mut entry).take(MAX_OVERRIDE + 1), &mut out)
-            .map_err(|e| format!("{}: {e}", target.display()))?;
-        *total += copied;
-        if copied > MAX_OVERRIDE || *total > MAX_OVERRIDES {
-            let _ = std::fs::remove_file(&target);
-            return Err(if copied > MAX_OVERRIDE {
-=======
         let mut out = std::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -255,7 +238,6 @@ impl Modpack {
         if copied > max_override || *total > max_overrides {
             let _ = std::fs::remove_file(&target);
             return Err(if copied > max_override {
->>>>>>> c666da0c:crates/horizon-mod-package/src/modpack.rs
                 format!("{name} is over {} MiB", MAX_OVERRIDE >> 20)
             } else {
                 format!("overrides are over {} MiB", MAX_OVERRIDES >> 20)

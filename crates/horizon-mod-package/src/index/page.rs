@@ -280,8 +280,6 @@ pub fn image_size(bytes: &[u8]) -> Option<(Image, u32, u32)> {
     }
 }
 
-<<<<<<< HEAD:crates/horizon-mods/src/index/page.rs
-=======
 /// Whether `bytes` is a structurally complete JPEG: every segment's length
 /// fits inside the file, a frame precedes every scan, the scans cover every
 /// component of the frame (each component exactly once across the scans of
@@ -452,7 +450,6 @@ fn validate_jpeg(bytes: &[u8]) -> Result<(), &'static str> {
     }
 }
 
->>>>>>> c666da0c:crates/horizon-mod-package/src/index/page.rs
 /// Checks an icon's bytes: a square PNG of [`ICON_SIDE`] pixels.
 pub fn check_icon(bytes: &[u8]) -> Result<(), String> {
     match image_size(bytes) {
@@ -467,13 +464,8 @@ pub fn check_icon(bytes: &[u8]) -> Result<(), String> {
 }
 
 /// Checks a screenshot's bytes and its file name's extension: a PNG or a
-<<<<<<< HEAD:crates/horizon-mods/src/index/page.rs
-/// JPEG within [`SCREENSHOT_MIN`] and [`SCREENSHOT_MAX`], at most
-/// [`MAX_SCREENSHOT`] bytes.
-=======
 /// complete JPEG ([`validate_jpeg`]) within [`SCREENSHOT_MIN`] and
 /// [`SCREENSHOT_MAX`], at most [`MAX_SCREENSHOT`] bytes.
->>>>>>> c666da0c:crates/horizon-mod-package/src/index/page.rs
 pub fn check_screenshot(name: &str, bytes: &[u8]) -> Result<(), String> {
     if bytes.len() as u64 > MAX_SCREENSHOT {
         return Err(format!(
@@ -498,12 +490,9 @@ pub fn check_screenshot(name: &str, bytes: &[u8]) -> Result<(), String> {
             "{name}: {w}×{h} pixels, from {min_w}×{min_h} to {max_w}×{max_h}"
         ));
     }
-<<<<<<< HEAD:crates/horizon-mods/src/index/page.rs
-=======
     if format == Image::Jpeg {
         validate_jpeg(bytes).map_err(|why| format!("{name}: {why}"))?;
     }
->>>>>>> c666da0c:crates/horizon-mod-package/src/index/page.rs
     Ok(())
 }
 
@@ -591,16 +580,6 @@ mod tests {
         b
     }
 
-<<<<<<< HEAD:crates/horizon-mods/src/index/page.rs
-    fn jpeg(w: u16, h: u16) -> Vec<u8> {
-        // SOI, an APP0 segment of 16 bytes, then a baseline SOF0.
-        let mut b = vec![0xff, 0xd8, 0xff, 0xe0, 0, 16];
-        b.extend([0; 14]);
-        b.extend([0xff, 0xc0, 0, 17, 8]);
-        b.extend(h.to_be_bytes());
-        b.extend(w.to_be_bytes());
-        b.extend([3; 12]);
-=======
     fn seg(b: &mut Vec<u8>, marker: u8, payload: &[u8]) {
         b.extend([0xff, marker]);
         b.extend(u16::try_from(payload.len() + 2).unwrap().to_be_bytes());
@@ -656,7 +635,6 @@ mod tests {
             &[0x11, 0xff, 0xd0, 0x22, 0xff, 0x00, 0x33, 0xff, 0xd1, 0x44],
         );
         b.extend([0xff, 0xd9]);
->>>>>>> c666da0c:crates/horizon-mod-package/src/index/page.rs
         b
     }
 
@@ -698,8 +676,6 @@ mod tests {
         big.resize(MAX_SCREENSHOT as usize + 1, 0);
         assert!(check_screenshot("1.png", &big).unwrap_err().contains("KiB"));
     }
-<<<<<<< HEAD:crates/horizon-mods/src/index/page.rs
-=======
 
     #[test]
     fn complete_jpegs_pass_and_cut_short_ones_do_not() {
@@ -826,5 +802,4 @@ mod tests {
         b.extend([0xff, 0xd9]);
         assert!(validate_jpeg(&b).unwrap_err().contains("empty"));
     }
->>>>>>> c666da0c:crates/horizon-mod-package/src/index/page.rs
 }

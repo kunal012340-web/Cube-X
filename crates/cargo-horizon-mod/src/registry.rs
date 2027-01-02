@@ -126,11 +126,7 @@ pub fn main(args: &[String]) -> Result<(), String> {
             let (base, _) = registry::load(Path::new(base)).map_err(lines)?;
             let (head, revoked) = registry::load(Path::new(head)).map_err(lines)?;
             let review = registry::review_with_revoked(&base, &head, &revoked, author);
-<<<<<<< HEAD
-            if rest.iter().any(|a| a == "--json") {
-=======
             if parsed.has("--json") {
->>>>>>> c666da0c
                 let json = serde_json::json!({"errors": review.errors, "notes": review.notes});
                 println!("{json}");
             } else {

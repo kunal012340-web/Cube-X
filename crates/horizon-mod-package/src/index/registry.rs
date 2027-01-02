@@ -51,15 +51,12 @@ pub struct Entry {
     /// by login and always waits for a reviewer.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub owner_ids: Vec<u64>,
-<<<<<<< HEAD:crates/horizon-mods/src/index/registry.rs
-=======
     /// The primary project this package is grouped under as a companion
     /// ([`Project::companion_of`]), or None for a primary project. The
     /// primary must be listed by an owner in common, checked when the
     /// index is built ([`Index::check`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub companion_of: Option<String>,
->>>>>>> c666da0c:crates/horizon-mod-package/src/index/registry.rs
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub license: String,
     /// Defaults to the repository's address.
@@ -74,12 +71,7 @@ pub struct Entry {
     /// Free-form, lowercase, at most 10.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
-<<<<<<< HEAD:crates/horizon-mods/src/index/registry.rs
-    /// At most 8, in order: `screenshots/<id>/<name>.png|.jpg` in the registry repository, or
-    /// `https://` addresses.
-=======
     /// At most 8, in order: `screenshots/<id>/<name>.png|.jpg` in the registry repository.
->>>>>>> c666da0c:crates/horizon-mod-package/src/index/registry.rs
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub screenshots: Vec<String>,
     /// The author's minisign public key.
@@ -197,8 +189,6 @@ impl Entry {
         if self.owners.is_empty() {
             errors.push(format!("{id}: needs at least one owner (a GitHub login)"));
         }
-<<<<<<< HEAD:crates/horizon-mods/src/index/registry.rs
-=======
         if let Some(primary) = &self.companion_of {
             if !valid_id(primary) {
                 errors.push(format!(
@@ -208,7 +198,6 @@ impl Entry {
                 errors.push(format!("{id}: companion_of is its own id"));
             }
         }
->>>>>>> c666da0c:crates/horizon-mod-package/src/index/registry.rs
         // Once an entry records IDs, only they make an owner: a login added to `owners` alone would
         // silently not be one (and be refused while listed). Both lists name the same accounts.
         if !self.owner_ids.is_empty() && self.owner_ids.len() != self.owners.len() {
@@ -400,12 +389,6 @@ pub fn project(entry: &Entry, src: &Sources) -> Result<Project, Vec<String>> {
     let mut versions = Vec::new();
     for v in &entry.versions {
         match version(entry, v, src) {
-<<<<<<< HEAD:crates/horizon-mods/src/index/registry.rs
-            // A mod that turned native keeps its `.hmod` versions published, but the index offers
-            // only its native ones: a launcher never installs a content-only `.hmod` as a native mod.
-            Ok(_) if file_kind(entry, v, &src.files.join(&v.sha256)) != entry.kind => {}
-=======
->>>>>>> c666da0c:crates/horizon-mod-package/src/index/registry.rs
             Ok(v) => versions.push(v),
             Err(e) => errors.push(format!("{id} {}: {e}", v.version)),
         }
@@ -488,18 +471,6 @@ fn image(
             errors.push(format!("{id}: {e}"));
             None
         }
-<<<<<<< HEAD:crates/horizon-mods/src/index/registry.rs
-    }
-}
-
-/// The kind of a version's file at `path`: the project's, but a `.hmod` without native code of a
-/// mod that turned native (`review`) is from before it did.
-fn file_kind(entry: &Entry, v: &EntryVersion, path: &Path) -> Kind {
-    match entry.kind {
-        Kind::NativeMod if v.file.ends_with(".hmod") && !super::native::holds(path) => Kind::Mod,
-        _ => entry.kind.clone(),
-=======
->>>>>>> c666da0c:crates/horizon-mod-package/src/index/registry.rs
     }
 }
 
@@ -535,11 +506,7 @@ fn version_at(
         (None, Some(_)) => return Err("signed, but the project has no key".into()),
         (None, None) => {}
     }
-<<<<<<< HEAD:crates/horizon-mods/src/index/registry.rs
-    let facts = inspect(&file_kind(entry, v, path), path)?;
-=======
     let facts = inspect(&entry.kind, path)?;
->>>>>>> c666da0c:crates/horizon-mod-package/src/index/registry.rs
     if facts.id.as_ref().is_some_and(|id| *id != entry.id) {
         return Err(format!(
             "the file's id is {:?}, not {:?}",
@@ -567,15 +534,8 @@ fn version_at(
         changelog: v.changelog.clone(),
         api: facts.api,
         side: facts.side,
-<<<<<<< HEAD:crates/horizon-mods/src/index/registry.rs
-        capabilities: facts.capabilities,
-        api_level: facts.api_level,
-        hooks: facts.hooks,
-=======
         capabilities: facts.capabilities.into(),
->>>>>>> c666da0c:crates/horizon-mod-package/src/index/registry.rs
         game: v.game.clone(),
-        broken_on: Vec::new(),
         requires: facts.requires,
         dependencies: facts.dependencies,
         file: File {
@@ -748,12 +708,7 @@ pub fn check_kind(id: &str, old: &Kind, new: &Kind) -> Result<(), String> {
 
 /// Compares the entries of a pull request (`head`) with `main`'s (`base`):
 /// a published file never changes and is never removed (take it down in
-<<<<<<< HEAD:crates/horizon-mods/src/index/registry.rs
-/// `revoked.toml`), a project's kind never changes but for a mod turning
-/// native (its next versions carry native code), and changes by someone who
-=======
 /// `revoked.toml`), a project's kind never changes, and changes by someone who
->>>>>>> c666da0c:crates/horizon-mod-package/src/index/registry.rs
 /// isn't an owner, or to owners and keys, are pointed out.
 pub fn review(base: &[Entry], head: &[Entry], author: &str) -> Review {
     review_with_revoked(base, head, &[], author)
@@ -788,18 +743,8 @@ pub fn review_with_revoked(
                 old.owners.join(", ")
             ));
         }
-<<<<<<< HEAD:crates/horizon-mods/src/index/registry.rs
-        if (&old.kind, &new.kind) == (&Kind::Mod, &Kind::NativeMod) {
-            r.notes.push(format!(
-                "{}: turns native; its content-only .hmod versions stay published, and launchers keep the installed copies",
-                old.id
-            ));
-        } else if new.kind != old.kind {
-            r.errors.push(format!("{}: its kind can't change", old.id));
-=======
         if let Err(error) = check_kind(&old.id, &old.kind, &new.kind) {
             r.errors.push(error);
->>>>>>> c666da0c:crates/horizon-mod-package/src/index/registry.rs
         }
         for v in &old.versions {
             let taken_down = || {
@@ -855,8 +800,6 @@ pub fn review_with_revoked(
                 ids(&new.owner_ids)
             ));
         }
-<<<<<<< HEAD:crates/horizon-mods/src/index/registry.rs
-=======
         if new.companion_of != old.companion_of {
             r.notes.push(format!(
                 "{}: its companion group {} -> {}: check the entries share an owner",
@@ -865,7 +808,6 @@ pub fn review_with_revoked(
                 new.companion_of.as_deref().unwrap_or("(none)")
             ));
         }
->>>>>>> c666da0c:crates/horizon-mod-package/src/index/registry.rs
         if new.key != old.key {
             r.notes.push(format!(
                 "{}: its signing key changes; updates signed with the old one stop working",

@@ -64,8 +64,6 @@ const POLLS_PER_ADDRESS: usize = 120;
 const POLLS_PER_HOUR: usize = 1200;
 /// How long a dispatched native build is deduplicated.
 const DISPATCH_DEDUP_WINDOW: Duration = Duration::from_secs(15 * 60);
-<<<<<<< HEAD
-=======
 /// How long a dispatched build counts as running when its archive hasn't shown up: about the
 /// build workflow's own timeout.
 const BUILD_RUNS_FOR: Duration = Duration::from_secs(60 * 60);
@@ -73,7 +71,6 @@ const BUILD_RUNS_FOR: Duration = Duration::from_secs(60 * 60);
 /// run. A request over either waits for one to finish.
 const BUILDS_RUNNING: usize = 24;
 const BUILDS_RUNNING_PER_ADDRESS: usize = 4;
->>>>>>> c666da0c
 /// How long the ratings' totals are served from memory (and cached by
 /// browsers and the launcher).
 const TOTALS_FOR: Duration = Duration::from_secs(60);
@@ -160,14 +157,9 @@ struct Inner {
     rated: Windows,
     /// Native build requests in the last hour, by client address ("" for everyone's).
     build_windows: Windows,
-<<<<<<< HEAD
-    /// Deduplication window for recently dispatched native builds (key -> dispatched instant).
-    dispatched: Mutex<HashMap<String, Instant>>,
-=======
     /// Native builds dispatched and not yet seen finished, for [`BUILD_RUNS_FOR`] at most:
     /// key -> (when, the requesting address). Deduplicates them and caps how many run.
     dispatched: Mutex<HashMap<String, (Instant, String)>>,
->>>>>>> c666da0c
     /// Status polls in the last hour, by client address ("" for everyone's).
     poll_windows: Windows,
     ratings: Mutex<Ratings>,
@@ -989,15 +981,9 @@ pub fn publish(
         return Err(bad("an id is 1 to 64 of a-z, 0-9 and _"));
     }
     page::check_form(form, &kind).map_err(bad)?;
-<<<<<<< HEAD
-    if !form.source.trim().starts_with("https://") {
-        return Err(bad("the source must be an https:// address of the code"));
-    }
-=======
     check_source(form.source.trim()).map_err(bad)?;
     check_shown("version", form.version.trim()).map_err(bad)?;
     check_shown("game", form.game.trim()).map_err(bad)?;
->>>>>>> c666da0c
     if form.name.trim().is_empty() || form.license.trim().is_empty() {
         return Err(bad("a project needs a name and a licence"));
     }
@@ -1034,11 +1020,6 @@ pub fn publish(
     if is_new {
         page::check_new(form, images).map_err(bad)?;
     }
-<<<<<<< HEAD
-    let turns_native =
-        kind == Kind::NativeMod && existing.as_ref().is_some_and(|(e, _)| e.kind == Kind::Mod);
-=======
->>>>>>> c666da0c
     // An owner update: an owner's new version and nothing else of the entry
     // changes (key and owners included).
     let mut owner_update = false;
@@ -1055,13 +1036,10 @@ pub fn publish(
                 authors: form.authors.clone(),
                 owners: vec![login.to_owned()],
                 owner_ids: vec![user_id],
-<<<<<<< HEAD
-=======
                 // The submission form names no primary project: companion
                 // groups are declared in the entry (= mods/<id>.toml) by
                 // hand, like a key change.
                 companion_of: None,
->>>>>>> c666da0c
                 license: form.license.trim().to_owned(),
                 source: form.source.trim().to_owned(),
                 icon: None,
@@ -1123,23 +1101,15 @@ pub fn publish(
             let (mut a, mut b) = (entry.clone(), before);
             a.versions.clear();
             b.versions.clear();
-<<<<<<< HEAD
-            // A mod turning native is reviewed by hand, never an owner update.
-=======
->>>>>>> c666da0c
             // Only an owner known by ID publishes on their own: a login match alone
             // could be someone who claimed the login after a rename.
             owner_update = matched == Ownership::ById
                 && a == b
                 && images.is_empty()
-<<<<<<< HEAD
-                && !turns_native
-=======
                 && form
                     .screenshots
                     .as_ref()
                     .is_none_or(|screenshots| screenshots == &entry.screenshots)
->>>>>>> c666da0c
                 && (entry.key.is_none() || version.signature.is_some())
                 && version
                     .version
@@ -1314,24 +1284,6 @@ pub fn publish(
     Ok(url)
 }
 
-<<<<<<< HEAD
-/// The client's address as the proxy in front of the service saw it: `X-Real-IP`, else the
-/// last `X-Forwarded-For` hop (the one the proxy appended). The first hop is whatever the
-/// client sent, so a limit keyed on it could be dodged by changing the header.
-fn client_ip(headers: &HeaderMap) -> String {
-    let real = headers.get("x-real-ip").and_then(|v| v.to_str().ok());
-    let forwarded = || {
-        headers
-            .get_all("x-forwarded-for")
-            .iter()
-            .filter_map(|v| v.to_str().ok())
-            .flat_map(|v| v.split(','))
-            .last()
-    };
-    real.or_else(forwarded)
-        .map(|s| s.trim().to_ascii_lowercase())
-        .filter(|s| !s.is_empty())
-=======
 /// The client's address, for the rate limits. Behind a proxy (`trust_proxy`) the TCP peer is the
 /// proxy, so it is Cloudflare's `CF-Connecting-IP` (its edge overwrites one a client sends), else
 /// the last `X-Forwarded-For` hop (the one the proxy appended; the first is whatever the client
@@ -1358,7 +1310,6 @@ fn client_ip(config: &Config, headers: &HeaderMap, peer: Option<SocketAddr>) -> 
         .then(forwarded)
         .flatten()
         .or_else(|| peer.map(|p| p.ip().to_string()))
->>>>>>> c666da0c
         .unwrap_or_else(|| "anonymous".to_string())
 }
 
@@ -1401,73 +1352,11 @@ pub struct NativeBuildQuery {
 
 async fn request_native_build(
     State(app): State<App>,
-<<<<<<< HEAD
-=======
     peer: Option<Extension<ConnectInfo<SocketAddr>>>,
->>>>>>> c666da0c
     headers: HeaderMap,
     Json(payload): Json<NativeBuildRequest>,
 ) -> Result<Json<serde_json::Value>, Refusal> {
     let inner = app.0.clone();
-<<<<<<< HEAD
-    let ip = client_ip(&headers);
-    if !allow(
-        &inner.build_windows,
-        &ip,
-        BUILDS_PER_ADDRESS,
-        BUILDS_PER_HOUR,
-    ) {
-        return Err(Refusal::new(
-            StatusCode::TOO_MANY_REQUESTS,
-            "too many native build requests this hour: try again later",
-        ));
-    }
-
-    if payload.mods.is_empty() {
-        return Err(bad("a native build request needs at least one mod"));
-    }
-    if payload.mods.len() > MAX_SET_MODS {
-        return Err(bad(format!(
-            "at most {MAX_SET_MODS} mods per native build request"
-        )));
-    }
-
-    let mods: Vec<Mod> = payload
-        .mods
-        .into_iter()
-        .map(|m| Mod {
-            id: m.id,
-            version: m.version,
-            sha256: m.sha256,
-        })
-        .collect();
-
-    let request = BuildRequest::new(&payload.target, &payload.base, mods).map_err(bad)?;
-
-    let key = request.key();
-    let tag = native_build::release_tag(&request.base);
-    let archive_name = native_build::archive(&key, &request.target);
-    let sig_name = native_build::signature(&key, &request.target);
-
-    let gh = inner.config.github.clone();
-    let tag_clone = tag.clone();
-    let archive_clone = archive_name.clone();
-
-    let exists =
-        tokio::task::spawn_blocking(move || gh.release_asset_exists(&tag_clone, &archive_clone))
-            .await
-            .map_err(|e| Refusal::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
-            .map_err(github_down)?;
-
-    let base_url = format!(
-        "https://github.com/{}/releases/download/{}",
-        inner.config.github.repo, tag
-    );
-    let archive_url = format!("{base_url}/{archive_name}");
-    let sig_url = format!("{base_url}/{sig_name}");
-
-    if exists {
-=======
     let ip = client_ip(
         &inner.config,
         &headers,
@@ -1537,7 +1426,6 @@ async fn request_native_build(
     }));
     if exists {
         inner.dispatched.lock().unwrap().remove(&key);
->>>>>>> c666da0c
         return Ok(Json(json!({
             "status": "ready",
             "key": key,
@@ -1549,8 +1437,6 @@ async fn request_native_build(
         })));
     }
 
-<<<<<<< HEAD
-=======
     // The same build dispatched recently is still on its way; otherwise this request takes one of
     // the running builds' places, given back if it doesn't dispatch.
     {
@@ -1591,7 +1477,6 @@ async fn request_native_build(
 
 /// A native build request's mods checked against the registry, then its build dispatched.
 async fn check_and_dispatch(inner: &Inner, request: BuildRequest) -> Result<(), Refusal> {
->>>>>>> c666da0c
     // Verify all requested mods exist in the registry, match version and sha256, and are not revoked
     let mods_to_check = request.mods.clone();
     let gh = inner.config.github.clone();
@@ -1634,50 +1519,6 @@ async fn check_and_dispatch(inner: &Inner, request: BuildRequest) -> Result<(), 
     .await
     .map_err(|e| Refusal::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))??;
 
-<<<<<<< HEAD
-    // Check dedup window
-    let recent = {
-        let dispatched = inner.dispatched.lock().unwrap();
-        dispatched
-            .get(&key)
-            .is_some_and(|at| at.elapsed() < DISPATCH_DEDUP_WINDOW)
-    };
-
-    if !recent {
-        let gh = inner.config.github.clone();
-        let target = request.target.clone();
-        let base = request.base.clone();
-        let mods_str = request
-            .mods
-            .iter()
-            .map(|m| format!("{}@{}", m.id, m.version))
-            .collect::<Vec<_>>()
-            .join(" ");
-
-        tokio::task::spawn_blocking(move || {
-            gh.dispatch_native_build("main", &target, &base, &mods_str)
-        })
-        .await
-        .map_err(|e| Refusal::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
-        .map_err(github_down)?;
-
-        inner
-            .dispatched
-            .lock()
-            .unwrap()
-            .insert(key.clone(), Instant::now());
-    }
-
-    Ok(Json(json!({
-        "status": "queued",
-        "key": key,
-        "tag": tag,
-        "archive": archive_name,
-        "signature": sig_name,
-        "url": archive_url,
-        "sig_url": sig_url,
-    })))
-=======
     let gh = inner.config.github.clone();
     tokio::task::spawn_blocking(move || -> Result<(), Refusal> {
         if !gh.native_base_on_main(&request.base).map_err(github_down)? {
@@ -1697,29 +1538,21 @@ async fn check_and_dispatch(inner: &Inner, request: BuildRequest) -> Result<(), 
     })
     .await
     .map_err(|e| Refusal::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
->>>>>>> c666da0c
 }
 
 async fn get_native_build(
     State(app): State<App>,
-<<<<<<< HEAD
-=======
     peer: Option<Extension<ConnectInfo<SocketAddr>>>,
->>>>>>> c666da0c
     headers: HeaderMap,
     Query(query): Query<NativeBuildQuery>,
 ) -> Result<Json<serde_json::Value>, Refusal> {
     if !allow(
         &app.0.poll_windows,
-<<<<<<< HEAD
-        &client_ip(&headers),
-=======
         &client_ip(
             &app.0.config,
             &headers,
             peer.map(|Extension(ConnectInfo(a))| a),
         ),
->>>>>>> c666da0c
         POLLS_PER_ADDRESS,
         POLLS_PER_HOUR,
     ) {
@@ -1768,13 +1601,10 @@ async fn get_native_build(
     let archive_url = format!("{base_url}/{archive_name}");
     let sig_url = format!("{base_url}/{sig_name}");
 
-<<<<<<< HEAD
-=======
     if exists {
         // A finished build no longer takes a running build's place.
         app.0.dispatched.lock().unwrap().remove(&query.key);
     }
->>>>>>> c666da0c
     let status = if exists { "ready" } else { "queued" };
     Ok(Json(json!({
         "status": status,
@@ -1961,14 +1791,6 @@ mod tests {
 
     #[test]
     fn a_client_cannot_pick_its_own_rate_limit_address() {
-<<<<<<< HEAD
-        let mut headers = HeaderMap::new();
-        headers.insert("x-forwarded-for", "1.2.3.4, 203.0.113.9".parse().unwrap());
-        assert_eq!(client_ip(&headers), "203.0.113.9");
-        headers.insert("x-real-ip", "198.51.100.7".parse().unwrap());
-        assert_eq!(client_ip(&headers), "198.51.100.7");
-        assert_eq!(client_ip(&HeaderMap::new()), "anonymous");
-=======
         let config = |trust_proxy| Config {
             public_url: "https://example.invalid".into(),
             session_key: Vec::new(),
@@ -1997,7 +1819,6 @@ mod tests {
         headers.remove("cf-connecting-ip");
         assert_eq!(client_ip(&behind, &headers, peer), "203.0.113.9");
         assert_eq!(client_ip(&behind, &HeaderMap::new(), peer), "192.0.2.1");
->>>>>>> c666da0c
     }
 
     #[test]
@@ -2010,13 +1831,10 @@ mod tests {
         assert!(is_target_triple("aarch64-apple-darwin"));
         assert!(!is_target_triple("riscv64gc-unknown-linux-gnu"));
     }
-<<<<<<< HEAD
-=======
     #[tokio::test]
     async fn healthz_names_the_shader_api_this_build_serves() {
         let body = healthz().await;
         assert!(body.contains(env!("CARGO_PKG_VERSION")), "{body}");
         assert!(body.contains(index::SHADER_API), "{body}");
     }
->>>>>>> c666da0c
 }

@@ -620,8 +620,6 @@ async fn everything_else_waits_for_a_reviewer() {
     let (body, labels) = update(
         published("alice", true),
         |f| f["categories"] = json!(["utility", "mobs"]),
-<<<<<<< HEAD
-=======
         Some(UPDATE_KEY),
     )
     .await;
@@ -634,7 +632,6 @@ async fn everything_else_waits_for_a_reviewer() {
             f.as_object_mut().unwrap().remove("key");
             f.as_object_mut().unwrap().remove("signature");
         },
->>>>>>> c666da0c
         Some(UPDATE_KEY),
     )
     .await;
@@ -830,10 +827,7 @@ async fn a_submission_comes_from_the_sites_own_pages() {
                 update_key: None,
                 scratch: std::env::temp_dir().join("horizon-mod-registry-test"),
                 database: ":memory:".into(),
-<<<<<<< HEAD
-=======
                 trust_proxy: false,
->>>>>>> c666da0c
             })
             .unwrap(),
         )
@@ -1347,8 +1341,6 @@ async fn an_owner_edits_the_page_without_a_version() {
     let csrf = client.sign_in().await;
     let (status, json) = edit(&mut client, &csrf, |f| f["tags"] = json!(["x"])).await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{json}");
-<<<<<<< HEAD
-=======
 }
 
 const BUILD_TARGET: &str = "x86_64-unknown-linux-gnu";
@@ -1618,5 +1610,4 @@ async fn an_edit_of_a_malformed_id_never_reaches_github() {
     let m = mock.lock().unwrap();
     assert!(m.requests.is_empty(), "{:?}", m.requests);
     assert!(m.branches.is_empty());
->>>>>>> c666da0c
 }

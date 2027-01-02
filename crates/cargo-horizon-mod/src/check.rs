@@ -228,18 +228,10 @@ pub(crate) fn renamed_folder_warnings<'a>(paths: impl IntoIterator<Item = &'a st
 /// The kind of a package, inspecting mod archives for their native manifest.
 pub fn kind_of(path: &Path) -> Option<Kind> {
     match path.extension()?.to_str()? {
-<<<<<<< HEAD
-        "hmod" if horizon_mods::index::native::holds(path) => Some(Kind::NativeMod),
-=======
         "hmod" if index::native::holds(path) => Some(Kind::NativeMod),
->>>>>>> c666da0c
         "hmod" => Some(Kind::Mod),
         "hpack" => Some(Kind::Modpack),
-<<<<<<< HEAD
-        "zip" => Some(horizon_mods::index::zip_kind(path)),
-=======
         "zip" => Some(horizon_mod_package::index::zip_kind(path)),
->>>>>>> c666da0c
         "hshader" => Some(Kind::Shader),
         _ => None,
     }
