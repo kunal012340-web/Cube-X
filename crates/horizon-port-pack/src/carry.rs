@@ -2471,20 +2471,6 @@ mod tests {
         zip.finish().unwrap();
     }
 
-<<<<<<< OURS
-    fn carry_alone(jar: &Path, out: &Path) -> Result<Report, String> {
-        let info = crate::jar::JarInfo {
-            mod_id: "example".into(),
-            ..Default::default()
-        };
-        let pack = Pack {
-            loaded: &|_| true,
-            mods: &|_| false,
-        };
-        carry(jar, &info, out, None, &|_| true, &pack, &BTreeMap::new())
-    }
-||||||| BASE
-=======
     fn carry_alone(jar: &Path, out: &Path) -> Result<Report, String> {
         let info = crate::jar::JarInfo {
             mod_id: "example".into(),
@@ -2497,7 +2483,6 @@ mod tests {
         };
         carry(jar, &info, out, None, &|_| true, &pack, &BTreeMap::new())
     }
->>>>>>> THEIRS
 
     fn temp_dir(tag: &str) -> std::path::PathBuf {
         let nonce = std::time::SystemTime::now()

@@ -224,14 +224,9 @@ pub(super) struct Panorama {
     layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     uniform: wgpu::Buffer,
-<<<<<<< OURS
-    vertices: wgpu::Buffer,
-||||||| BASE
-=======
     faces: Arc<Faces>,
     /// The cube and its bindings, while the title screen shows.
     cube: Option<wgpu::BindGroup>,
->>>>>>> THEIRS
 }
 
 // The same cube as CubeMap's procedural vertex indices. Passing positions

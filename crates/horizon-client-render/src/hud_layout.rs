@@ -320,42 +320,42 @@ pub fn hotbar_origin(w: i32, h: i32) -> [i32; 2] {
     [w / 2 - 91, h - 22]
 }
 
-<<<<<<< OURS
-/// `Hud.extractItemHotbar`.
-pub fn hotbar(w: i32, h: i32, i: &HotbarInputs) -> Vec<GuiDraw> {
-    hotbar_with_attack_side(w, h, i, None)
-}
-||||||| BASE
-=======
 /// `Hud.extractItemHotbar`.
 pub fn hotbar(w: i32, h: i32, i: &HotbarInputs) -> Vec<GuiDraw> {
     let mut out = Vec::new();
     hotbar_into(w, h, i, &mut out);
     out
 }
->>>>>>> THEIRS
 
-<<<<<<< OURS
-/// Optional mobile gauge side; hand and offhand item placement stay vanilla.
+/// [`hotbar`] with the attack gauge on the side a mobile layout asks for; hand and offhand
+/// placement stay vanilla.
 pub fn hotbar_with_attack_side(
     w: i32,
     h: i32,
     i: &HotbarInputs,
     attack_left: Option<bool>,
 ) -> Vec<GuiDraw> {
-||||||| BASE
-/// `Hud.extractItemHotbar`.
-pub fn hotbar(w: i32, h: i32, i: &HotbarInputs) -> Vec<GuiDraw> {
-=======
+    let mut out = hotbar(w, h, i);
+    let Some(left) = attack_left else {
+        return out;
+    };
+    let center = w / 2;
+    let mut to = if left { center - 91 - 22 } else { center + 91 + 6 };
+    if i.offhand && left == i.right_handed {
+        to += if left { -26 } else { 26 };
+    }
+    for draw in &mut out {
+        if let GuiDraw::Sprite { sprite, x, .. } = draw
+            && sprite.contains("hotbar_attack_indicator")
+        {
+            *x = to;
+        }
+    }
+    out
+}
+
 /// Appends [`hotbar`] draws to `out` without allocating a new buffer.
 pub fn hotbar_into(w: i32, h: i32, i: &HotbarInputs, out: &mut Vec<GuiDraw>) {
->>>>>>> THEIRS
-<<<<<<< OURS
-    let mut out = Vec::with_capacity(16);
-||||||| BASE
-    let mut out = Vec::new();
-=======
->>>>>>> THEIRS
     let center = w / 2;
     let [x, y] = hotbar_origin(w, h);
     out.push(sprite("hud/hotbar", x, y, 182, 22));

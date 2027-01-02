@@ -1228,23 +1228,13 @@ impl H {
             H::BatteryMode => g.battery = !g.battery,
             H::ShadowCache => g.shadow_cache = !g.shadow_cache,
             H::RayTracing => g.ray_tracing = step(&RayTracingMode::ALL, g.ray_tracing, back),
-<<<<<<< OURS
             H::GraphicsApi => {
-                // Android selects the backend before creating the renderer in
-                // launcher Settings. Stale/programmatic menu actions must not
-                // save a competing backend preference for the next launch.
+                // Android picks the backend in launcher Settings, before the renderer.
                 if !cfg!(target_os = "android") {
-                    g.api = step(GraphicsApi::choices(), g.api, back);
+                    let next = step(GraphicsApi::choices(), g.api, back);
+                    set_graphics_api(s, next);
                 }
             }
-||||||| BASE
-            H::GraphicsApi => g.api = step(GraphicsApi::choices(), g.api, back),
-=======
-            H::GraphicsApi => {
-                let next = step(GraphicsApi::choices(), g.api, back);
-                set_graphics_api(s, next);
-            }
->>>>>>> THEIRS
             H::TerrainPipeline => {
                 let mesh_offered = crate::graphics::mesh_pipeline_offer().reason().is_none();
                 let flat_offered = crate::graphics::flat_pipeline_offered();

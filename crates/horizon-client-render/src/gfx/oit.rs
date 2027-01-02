@@ -908,82 +908,6 @@ impl Oit {
                 accumulate_clear.as_slice(),
                 accumulate_load.as_slice(),
             ),
-<<<<<<< OURS
-        ];
-        // When no boat water mask is active, terrain_depth and depth are the exact same
-        // TextureView, so features draw inside the same RenderPass to avoid 3 full-screen
-        // Rgba16Float LoadOp::Load tile-memory round-trips per frame on mobile TBDR GPUs.
-        let share_depth = water_mask.is_none();
-        for (stage, label, group, first, feat_targets, then) in stages {
-            {
-                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some(label),
-                    color_attachments: first,
-                    depth_stencil_attachment: read_only(terrain_depth),
-                    ..Default::default()
-                });
-                pass.set_bind_group(GROUP, group, &[]);
-                draw(&mut pass, stage);
-                if share_depth
-                    && let Some(features) = extras.features
-                {
-                    pass.set_bind_group(GROUP, group, &[]);
-                    features(&mut pass, stage);
-                }
-            }
-            if !share_depth
-                && let Some(features) = extras.features
-            {
-                // Over the world's own depth, even where a water mask patched
-                // the terrain's: the masks only hide water.
-                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some(label),
-                    color_attachments: feat_targets,
-                    depth_stencil_attachment: read_only(depth),
-                    ..Default::default()
-                });
-                pass.set_bind_group(GROUP, group, &[]);
-                features(&mut pass, stage);
-            }
-            if stage == Stage::DepthBounds {
-                self.execute_depth_bounds_cull(encoder, t, depth);
-||||||| BASE
-        ] {
-            {
-                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some(label),
-                    color_attachments: &first,
-                    depth_stencil_attachment: read_only(terrain_depth),
-                    ..Default::default()
-                });
-                pass.set_bind_group(GROUP, group, &[]);
-                draw(&mut pass, stage);
-            }
-            if let Some(features) = extras.features {
-                // Over the world's own depth, even where a water mask patched
-                // the terrain's: the masks only hide water.
-                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some(label),
-                    color_attachments: &[attachment(
-                        match stage {
-                            Stage::DepthBounds => &t.views.bounds,
-                            Stage::Transmittance => c0,
-                            Stage::Accumulate => &t.views.accumulated,
-                        },
-                        load,
-                    )]
-                    .into_iter()
-                    .chain((stage == Stage::Transmittance).then(|| attachment(c1, load)))
-                    .collect::<Vec<_>>(),
-                    depth_stencil_attachment: read_only(depth),
-                    ..Default::default()
-                });
-                pass.set_bind_group(GROUP, group, &[]);
-                features(&mut pass, stage);
-            }
-            if stage == Stage::DepthBounds {
-                self.execute_depth_bounds_cull(encoder, t, depth);
-=======
         ] {
             if has_world_pass {
                 if has_terrain || features_mode == FeaturesPass::Coalesced {
@@ -1055,7 +979,6 @@ impl Oit {
                         weather(&mut pass, stage);
                     }
                 }
->>>>>>> THEIRS
             }
             if let Some((clouds, cloud_depth)) = cloud_depth {
                 // When only clouds are active, clear the OIT targets directly in the

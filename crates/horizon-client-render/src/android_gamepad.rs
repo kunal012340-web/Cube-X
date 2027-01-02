@@ -1,7 +1,3 @@
-<<<<<<< HEAD
-//! Android's standard controller axes and key codes, independent of USB/Bluetooth.
-//! Sources are checked by the native event backend before reaching this decoder.
-=======
 // Adapted from Starling (https://github.com/starling-client/starling, `android` branch at
 // 150a414b09a1, `crates/horizon-client-render/src/android_gamepad.rs` and the input-mode part of
 // `android_runtime.rs`), written by Vasysik and the Starling contributors. Copyright (c) 2026
@@ -12,7 +8,6 @@
 //! the same for USB and Bluetooth pads, decoded into `gamepad::PadState`, and
 //! which input device (touch, keyboard and mouse, or a controller) is in charge.
 //! Pure logic: the Android event backend feeds it, nothing here talks to the OS.
->>>>>>> c666da0c
 use crate::gamepad::{Button, PadState};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;

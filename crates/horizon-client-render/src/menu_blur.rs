@@ -190,34 +190,9 @@ impl MenuBlur {
         device: &wgpu::Device,
         sizes: Vec<[u32; 2]>,
     ) -> Vec<(wgpu::Texture, wgpu::TextureView)> {
-<<<<<<< OURS
-        if self.size == size && !self.targets.is_empty() || self.no_room == Some(size) {
-            return;
-        }
-        self.targets.clear();
-        self.size = size;
-        self.cached_valid = false;
-        let downscaled = if cfg!(target_os = "android") {
-            [(size[0] / 3).max(1), (size[1] / 3).max(1)]
-        } else {
-            size
-        };
-        self.targets = [size, downscaled]
-            .into_iter()
-            .map(|target_size| {
-||||||| BASE
-        if self.size == size && !self.targets.is_empty() || self.no_room == Some(size) {
-            return;
-        }
-        self.targets.clear();
-        self.size = size;
-        self.targets = (0..2)
-            .map(|_| {
-=======
         sizes
             .into_iter()
             .map(|size| {
->>>>>>> THEIRS
                 let texture = device.create_texture(&wgpu::TextureDescriptor {
                     label: Some("Menu blur target"),
                     size: wgpu::Extent3d {
@@ -301,57 +276,6 @@ impl MenuBlur {
         if !self.ready(device, size) {
             return;
         }
-<<<<<<< OURS
-        let copy = self.source(device, size).0;
-        encoder.copy_texture_to_texture(
-            frame.as_image_copy(),
-            copy.as_image_copy(),
-            wgpu::Extent3d {
-                width: copy_size[0],
-                height: copy_size[1],
-                depth_or_array_layers: 1,
-            },
-        );
-        if radius < 0.5 {
-            self.cached_valid = true;
-            self.cached_size = (copy_size[0], copy_size[1]);
-            self.cached_radius = 0;
-            return;
-        }
-        let active_passes = if cfg!(target_os = "android") {
-            &PASSES[..2]
-        } else {
-            &PASSES[..]
-        };
-        let down_size = if cfg!(target_os = "android") {
-            [(copy_size[0] / 3).max(1), (copy_size[1] / 3).max(1)]
-        } else {
-            copy_size
-        };
-        for (i, dir) in active_passes.iter().enumerate() {
-            let src_size = if cfg!(target_os = "android") && i > 0 {
-                down_size
-            } else {
-                copy_size
-            };
-            let pass_radius = if cfg!(target_os = "android") && i > 0 {
-                (radius * 0.45).max(1.0)
-            } else {
-                radius
-            };
-||||||| BASE
-        let copy = self.source(device, size).0;
-        encoder.copy_texture_to_texture(
-            frame.as_image_copy(),
-            copy.as_image_copy(),
-            wgpu::Extent3d {
-                width: copy_size[0],
-                height: copy_size[1],
-                depth_or_array_layers: 1,
-            },
-        );
-        for (i, dir) in PASSES.iter().enumerate() {
-=======
         let work = self.work_size(size);
         let radius = if self.half { radius / 2.0 } else { radius };
         if self.half {
@@ -374,7 +298,6 @@ impl MenuBlur {
             );
         }
         for (i, dir) in PASSES.iter().enumerate() {
->>>>>>> THEIRS
             let data = Uniform {
                 size_dir: [work[0] as f32, work[1] as f32, dir[0], dir[1]],
                 radius: [radius, 0.0, 0.0, 0.0],

@@ -332,54 +332,6 @@ pub use horizon_client_core::key_display::{
     reset_action_bindings, set_action_binding, set_action_resolver,
 };
 
-<<<<<<< OURS
-/// A key event: what the layout writes on its key, without modifiers, names
-/// that key from now on (`key_display::learn_layout`), so an AZERTY player's
-/// Q key shows A.
-#[cfg(not(target_os = "android"))]
-pub fn learn_layout(event: &winit::event::KeyEvent) {
-    use winit::keyboard::{Key, PhysicalKey};
-    use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
-    let PhysicalKey::Code(code) = event.physical_key else {
-        return;
-    };
-    let Some(name) = key_name(code) else {
-        return;
-    };
-    let learn = horizon_client_core::key_display::learn_layout;
-    match event.key_without_modifiers() {
-        Key::Character(text) => learn(name, &text),
-        Key::Dead(Some(c)) => learn(name, c.encode_utf8(&mut [0; 4])),
-        _ => {}
-    }
-}
-
-// Android's winit backend does not expose modifier-independent layout text.
-// Keep physical key labels rather than learning Shift/Ctrl-modified characters.
-#[cfg(target_os = "android")]
-pub fn learn_layout(_: &winit::event::KeyEvent) {}
-||||||| BASE
-/// A key event: what the layout writes on its key, without modifiers, names
-/// that key from now on (`key_display::learn_layout`), so an AZERTY player's
-/// Q key shows A.
-#[cfg(not(target_os = "android"))]
-pub fn learn_layout(event: &winit::event::KeyEvent) {
-    use winit::keyboard::{Key, PhysicalKey};
-    use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
-    let PhysicalKey::Code(code) = event.physical_key else {
-        return;
-    };
-    let Some(name) = key_name(code) else {
-        return;
-    };
-    let learn = horizon_client_core::key_display::learn_layout;
-    match event.key_without_modifiers() {
-        Key::Character(text) => learn(name, &text),
-        Key::Dead(Some(c)) => learn(name, c.encode_utf8(&mut [0; 4])),
-        _ => {}
-    }
-}
-=======
 /// A key event: what the layout writes on its key, without modifiers, names
 /// that key from now on (`key_display::learn_layout`), so an AZERTY player's
 /// Q key shows A.
@@ -404,7 +356,6 @@ pub fn learn_layout(event: &winit::event::KeyEvent) {
 // Android does not expose winit's unmodified key extension.
 #[cfg(target_os = "android")]
 pub fn learn_layout(_event: &winit::event::KeyEvent) {}
->>>>>>> THEIRS
 
 /// Vanilla's name for the key the layout produced (`InputEvent.Key.getKeycode`):
 /// `layout` is the event's key without modifiers. A letter or digit names its

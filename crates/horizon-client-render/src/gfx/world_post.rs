@@ -511,31 +511,6 @@ impl Post {
         self.taa_resources.is_some()
     }
 
-<<<<<<< OURS
-    /// The world's rendered size and the size it is shown at (TAA's history).
-    fn sizes(&self, window: [u32; 2]) -> ([u32; 2], [u32; 2]) {
-        let effective_scale =
-            if cfg!(target_os = "android") && self.pack_active && self.scale > 0.99 {
-                0.75
-            } else {
-                self.scale
-            };
-        let output = window.map(|v| ((v as f32 * effective_scale).round() as u32).clamp(1, 8192));
-        let upscale = if self.taa_on { self.upscale } else { 1.0 };
-        (
-            output.map(|v| ((v as f32 / upscale).round() as u32).max(1)),
-            output,
-        )
-||||||| BASE
-    /// The world's rendered size and the size it is shown at (TAA's history).
-    fn sizes(&self, window: [u32; 2]) -> ([u32; 2], [u32; 2]) {
-        let output = window.map(|v| ((v as f32 * self.scale).round() as u32).clamp(1, 8192));
-        let upscale = if self.taa_on { self.upscale } else { 1.0 };
-        (
-            output.map(|v| ((v as f32 / upscale).round() as u32).max(1)),
-            output,
-        )
-=======
     /// The world's rendered size and the size it is shown at (TAA's history), smaller by the
     /// upscaling ratio `pack` renders it for (`prepare`).
     fn sizes(&self, window: [u32; 2], pack: bool) -> ([u32; 2], [u32; 2]) {
@@ -573,7 +548,6 @@ impl Post {
     /// The next TAA frame's input size, even before its first jitter or resize.
     pub(super) fn taa_render_size(&self, window: [u32; 2]) -> [u32; 2] {
         self.sizes_with_upscale(window, self.taa_upscale()).0
->>>>>>> THEIRS
     }
 
     /// TAA's sub-pixel jitter this frame, as a clip-space matrix to multiply into the

@@ -51,11 +51,26 @@ fn unlock(file: &fs::File) -> std::io::Result<()> {
     file.unlock()?;
     Ok(ofd?)
 }
-#[cfg(not(target_os = "linux"))]
+// Rust's standard file locks return Unsupported on Android (rust-lang/rust#148325), so the
+// same kernel flock is taken through rustix.
+#[cfg(target_os = "android")]
+fn try_lock(file: &fs::File) -> std::result::Result<(), fs::TryLockError> {
+    use rustix::fs::{FlockOperation, flock};
+    match flock(file, FlockOperation::NonBlockingLockExclusive) {
+        Ok(()) => Ok(()),
+        Err(rustix::io::Errno::WOULDBLOCK) => Err(fs::TryLockError::WouldBlock),
+        Err(e) => Err(fs::TryLockError::Error(e.into())),
+    }
+}
+#[cfg(target_os = "android")]
+fn unlock(file: &fs::File) -> std::io::Result<()> {
+    Ok(rustix::fs::flock(file, rustix::fs::FlockOperation::Unlock)?)
+}
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
 fn try_lock(file: &fs::File) -> std::result::Result<(), fs::TryLockError> {
     file.try_lock()
 }
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
 fn unlock(file: &fs::File) -> std::io::Result<()> {
     file.unlock()
 }

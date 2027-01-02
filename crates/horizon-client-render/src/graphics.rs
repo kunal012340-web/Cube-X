@@ -1258,21 +1258,6 @@ impl Graphics {
                     g.lod_distance = number(g.lod_distance).min(crate::lod::MAX_CHUNKS)
                 }
                 "farDetail" => g.far_detail = FarDetail::parse(value),
-<<<<<<< HEAD
-                "caveCulling" => {
-                    g.cave_culling = if cfg!(target_os = "android") {
-                        true
-                    } else {
-                        flag(g.cave_culling)
-                    }
-                }
-                "entityCulling" => {
-                    g.entity_culling = if cfg!(target_os = "android") {
-                        true
-                    } else {
-                        flag(g.entity_culling)
-                    }
-=======
                 "caveCulling" => g.cave_culling = flag(g.cave_culling),
                 "gpuCulling" => g.gpu_culling = GpuCullingMode::parse(value, g.gpu_culling),
                 "entityCulling" => g.entity_culling = EntityCullingMode::parse(value),
@@ -1305,7 +1290,6 @@ impl Graphics {
                 "blockEntityCacheBanners" => g.cache_banners = flag(g.cache_banners),
                 "blockEntityCacheCopperGolemStatues" => {
                     g.cache_copper_golem_statues = flag(g.cache_copper_golem_statues)
->>>>>>> c666da0c
                 }
                 "chunkUpdates" => g.chunk_updates = number(g.chunk_updates).min(512),
                 "uploadBudgetKiB" => g.upload_budget_kib = number(g.upload_budget_kib).min(65536),
@@ -1545,22 +1529,9 @@ impl Graphics {
         // (horizon_threads: niced on Linux; on macOS and Windows the server
         // and render threads are raised above four cores, where vanilla
         // raises its server thread). Leaving two idled a core of a 4-thread
-<<<<<<< HEAD
-        // laptop while a world loaded: a teleport there took ~15% longer.
-        let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
-        let auto = if cfg!(target_os = "android") {
-            // Mobile big.LITTLE SoCs (e.g. 2x Cortex-A75 + 6x Cortex-A55 on Helio G85)
-            // need 4 cores free for android_main, integrated Server, Audio, and Vulkan driver.
-            cores.saturating_sub(2).clamp(1, 4)
-        } else {
-            cores.saturating_sub(1).max(1)
-        };
-        if self.battery { auto.div_ceil(2) } else { auto }
-=======
         // laptop while a world loaded: a teleport there took ~15% longer. On Apple
         // silicon only the performance cores count (horizon_threads::default_workers).
         horizon_threads::sizing::for_pool_with(self.battery, horizon_threads::sizing::Pool::Jobs)
->>>>>>> c666da0c
     }
     /// The frame cap battery mode adds: 60 in a world, 30 in menus without a
     /// world or while another window has focus.
@@ -2236,15 +2207,6 @@ mod tests {
     fn automatic_workers_leave_a_core_as_vanilla_does() {
         let g = Graphics::default();
         assert_eq!(g.workers, 0);
-<<<<<<< HEAD
-        let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
-        assert_eq!(
-            g.worker_threads(),
-            cores
-                .saturating_sub(if cfg!(target_os = "android") { 2 } else { 1 })
-                .max(1)
-        );
-=======
         let cores = horizon_threads::worker_count();
         // Vanilla's bound: one core is always left for the render and server threads.
         assert!((1..=cores.saturating_sub(1).max(1)).contains(&g.worker_threads()));
@@ -2252,7 +2214,6 @@ mod tests {
         // the *smaller* of the machine's cores and its performance cores (a Linux hybrid
         // CPU reports fewer of the latter), so it is not always `cores - 1`.
         assert_eq!(g.worker_threads(), horizon_threads::default_workers());
->>>>>>> c666da0c
         // A manual count is the player's own choice, kept as asked.
         let manual = Graphics { workers: 3, ..g };
         assert_eq!(manual.worker_threads(), 3);

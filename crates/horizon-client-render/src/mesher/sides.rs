@@ -57,16 +57,9 @@ enum Bucket {
     Other,
 }
 
-<<<<<<< OURS
-/// Whether meshes sorted from now on put every bucket's opaque quads before
-/// any cutout ones: set by the renderer when it draws them in two passes.
-static GROUPED: AtomicBool = AtomicBool::new(cfg!(all(target_os = "android", not(test))));
-||||||| BASE
-=======
 /// Whether meshes sorted from now on put every bucket's opaque quads before
 /// any cutout ones: set by the renderer when it draws them in two passes.
 static GROUPED: AtomicBool = AtomicBool::new(false);
->>>>>>> THEIRS
 
 /// Sorts later meshes for two solid passes (`true`) or one.
 pub fn group_parts(on: bool) {
@@ -166,15 +159,6 @@ impl Sides {
         self.visible_from(eye, eye[1], Part::All, draw);
     }
 
-<<<<<<< OURS
-    /// `visible` for every eye from `eye` straight down to the height `low`: the camera and
-    /// its water mirror's eye below the plane, which differ only in y. Only the quads of
-    /// `part`, but every quad of a mesh whose parts are not split.
-    pub fn visible_from(&self, eye: [f32; 3], low: f32, draw: impl FnMut(u32, u32)) {
-        self.visible_part_from(eye, low, Part::All, draw);
-    }
-||||||| BASE
-=======
     /// `visible` for every eye from `eye` straight down to the height `low`: the camera and
     /// its water mirror's eye below the plane, which differ only in y. Only the quads of
     /// `part`, but every quad of a mesh whose parts are not split.
@@ -227,7 +211,6 @@ impl Sides {
         }
         self.runs_mask(seen_mask, part, draw);
     }
->>>>>>> THEIRS
     pub fn visible_part_from(
         &self,
         eye: [f32; 3],
@@ -243,13 +226,6 @@ impl Sides {
         };
         self.runs(seen, part, draw);
     }
-<<<<<<< OURS
-    /// The runs of `part`'s quads facing every way.
-    pub fn every(&self, part: Part, draw: impl FnMut(u32, u32)) {
-        self.runs(|_| true, part, draw);
-    }
-||||||| BASE
-=======
     /// The runs of `part`'s quads facing every way.
     #[inline]
     pub fn every(&self, part: Part, mut draw: impl FnMut(u32, u32)) {
@@ -262,7 +238,6 @@ impl Sides {
         }
         self.runs_mask(0x7f, part, draw);
     }
->>>>>>> THEIRS
     /// For GPU culling's copy of `visible_from` with every part (`gfx::gpu_culling`),
     /// which then only compares: where each bucket of a mesh sorted for one pass ends,
     /// in `BUCKETS` order, and what `visible_from` compares the eye with for each. That
@@ -284,20 +259,8 @@ impl Sides {
     }
 
     
-<<<<<<< OURS
-    /// Calls `draw` for each run of `part`'s quads in the buckets `seen` keeps.
-||||||| BASE
-    /// its water mirror's eye below the plane, which differ only in y.
-=======
     /// Calls `draw` for each run of `part`'s quads in the buckets `seen_mask` keeps.
->>>>>>> THEIRS
-<<<<<<< OURS
-    fn runs(&self, seen_mask: u8, part: Part, mut draw: impl FnMut(u32, u32)) {
-||||||| BASE
-    fn visible_from(&self, seen_mask: u8, part: Part, mut draw: impl FnMut(u32, u32)) {
-=======
     fn runs_mask(&self, seen_mask: u8, part: Part, mut draw: impl FnMut(u32, u32)) {
->>>>>>> THEIRS
         // On Android TBDR GPUs (e.g. Mali-G52), per-draw command & tiler descriptor
         // overhead far exceeds hardware backface culling of a small gap between two
         // visible face buckets in the same `Part` (`Opaque` or `Cutout`). Coalesce
