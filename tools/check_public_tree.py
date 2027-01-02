@@ -12,19 +12,7 @@ import sys
 import tempfile
 
 PRIVATE_ROOTS = {".local", "decompiled", "minecraft", "assets", "run", "logs"}
-<<<<<<< OURS
 PRIVATE_EXTENSIONS = {".jar", ".class", ".jfr", ".hprof", ".java", ".apk", ".aab", ".keystore", ".jks"}
-ORIGINAL_JDK_TOOLS = {"tools/JfrSummary.java", "tests/java/JfrFixture.java"}
-# Owner-approved, original NativeActivity result callback; not recovered game code.
-ANDROID_RESULT_BRIDGE = "packaging/android/java/dev/horizon/android/HorizonActivity.java"
-ANDROID_DOCUMENTS_BRIDGE = "packaging/android/java/dev/horizon/android/HorizonDocumentsProvider.java"
-ANDROID_NATIVE_MODS_BRIDGE = "packaging/android/java/dev/horizon/android/NativeMods.java"
-ANDROID_UPDATE_PROVIDER_BRIDGE = "packaging/android/java/dev/horizon/android/UpdateApkProvider.java"
-||||||| BASE
-PRIVATE_EXTENSIONS = {".jar", ".class", ".jfr", ".hprof", ".java"}
-ORIGINAL_JDK_TOOLS = {"tools/JfrSummary.java", "tests/java/JfrFixture.java"}
-=======
-PRIVATE_EXTENSIONS = {".jar", ".class", ".jfr", ".hprof", ".java"}
 ORIGINAL_JDK_TOOLS = {
     # Original observer of public Paper API events, with no server implementation code.
     "tools/fixtures/paper-trace-plugin/PaperTrace.java",
@@ -47,7 +35,12 @@ RETIRED_TABLES = {"crates/horizon-world/src/datafix/flat_tables.rs",
 TABLE_FINGERPRINTS = [r"minecraft:[a-z_]+\.[0-9]+", "[0-9]+(\t|\\\\t)minecraft:[a-z_]+(\t|\\\\t)"]
 TABLE_ENTRIES = 50
 FINGERPRINT_RES = [re.compile(pattern) for pattern in TABLE_FINGERPRINTS]
->>>>>>> THEIRS
+ORIGINAL_JDK_TOOLS = {"tools/JfrSummary.java", "tests/java/JfrFixture.java"}
+# Owner-approved, original NativeActivity result callback; not recovered game code.
+ANDROID_RESULT_BRIDGE = "packaging/android/java/dev/horizon/android/HorizonActivity.java"
+ANDROID_DOCUMENTS_BRIDGE = "packaging/android/java/dev/horizon/android/HorizonDocumentsProvider.java"
+ANDROID_NATIVE_MODS_BRIDGE = "packaging/android/java/dev/horizon/android/NativeMods.java"
+ANDROID_UPDATE_PROVIDER_BRIDGE = "packaging/android/java/dev/horizon/android/UpdateApkProvider.java"
 
 
 def prohibited(path):

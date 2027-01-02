@@ -167,8 +167,8 @@ fn keyed_fingerprint(
     root: &Path,
 ) -> io::Result<[u8; 32]> {
     let mut hasher = Sha256::new();
-<<<<<<< OURS
-    hasher.update(b"horizon resolved behaviours 3");
+    hasher.update(label);
+    hasher.update(version.to_le_bytes());
     // Class ordinals are serialized. Android's current_exe is app_process,
     // so its timestamp cannot invalidate them when our native library changes.
     // Include variant names and order; loader/schema changes still bump VERSION.
@@ -176,34 +176,6 @@ fn keyed_fingerprint(
     for class in Class::ALL {
         hash_str(&mut hasher, class.as_str());
     }
-    // The build that resolved the tables: the version constant alone misses
-    // loader changes that keep the snapshot layout.
-    let exe = std::env::current_exe()?;
-    let built = fs::metadata(&exe)?;
-    hash_str(&mut hasher, &exe.to_string_lossy());
-    hasher.update(built.len().to_le_bytes());
-    let modified = built
-        .modified()?
-        .duration_since(UNIX_EPOCH)
-        .map_err(|e| invalid(e.to_string()))?;
-    hasher.update(modified.as_nanos().to_le_bytes());
-||||||| BASE
-    hasher.update(b"horizon resolved behaviours 2");
-    // The build that resolved the tables: the version constant alone misses
-    // loader changes that keep the snapshot layout.
-    let exe = std::env::current_exe()?;
-    let built = fs::metadata(&exe)?;
-    hash_str(&mut hasher, &exe.to_string_lossy());
-    hasher.update(built.len().to_le_bytes());
-    let modified = built
-        .modified()?
-        .duration_since(UNIX_EPOCH)
-        .map_err(|e| invalid(e.to_string()))?;
-    hasher.update(modified.as_nanos().to_le_bytes());
-=======
-    hasher.update(label);
-    hasher.update(version.to_le_bytes());
->>>>>>> THEIRS
     hasher.update(sources_digest(root)?);
     // The registry argument may be modified independently of facts.json.
     hasher.update((registry.len() as u64).to_le_bytes());

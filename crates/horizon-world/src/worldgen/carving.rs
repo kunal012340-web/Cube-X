@@ -104,16 +104,6 @@ where
     if mask.is_empty() {
         return Ok(());
     }
-<<<<<<< OURS
-    // Lazily initialize the material worker and compile the surface rule only
-    // if a carved column actually exposes dirt beneath grass/mycelium. Most
-    // underground caves never touch the surface, so this avoids compiling the
-    // full Overworld material rule tree on the majority of carved chunks.
-||||||| BASE
-    // Restoring the dirt under a carved cell used to build a fresh material
-    // worker, compile the whole surface rule and allocate its bindings for every
-    // cell. One worker now serves the pass; only the 1x1x1 bindings move.
-=======
     // Most carved columns never expose dirt below grass/mycelium. When `shared`
     // is already compiled and has no eager density bindings, defer constructing
     // the per-cell top-material worker until an exposed dirt block actually
@@ -128,7 +118,6 @@ where
     // `shared` is `None` or has eager density bindings, initialize the worker
     // up front at `[0, 0, 0]` before any terrain write so invalid rules and
     // eager origin sampling errors still fail before mutating the chunk.
->>>>>>> THEIRS
     let TopMaterialInputs {
         generation,
         root,

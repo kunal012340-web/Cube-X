@@ -411,7 +411,6 @@ impl Keyboard {
         }
     }
 
-<<<<<<< HEAD
     /// Touch the same key rectangles used by draw, in Ui coordinates.
     pub fn touch(&mut self, width: f32, height: f32, at_top: bool, p: [f32; 2]) -> Option<Output> {
         let x0 = ((width - 554.0) / 2.0).round();
@@ -430,7 +429,8 @@ impl Keyboard {
             }
         }
         None
-=======
+    }
+
     /// The hint line under the keys ("A Type   X Delete ..."), wrapped onto as many lines as it
     /// needs to stay within `width`: the panel grows to hold them.
     fn hint_lines(&self, ui: &Ui, glyphs: Glyphs, width: f32) -> Vec<String> {
@@ -455,7 +455,6 @@ impl Keyboard {
         wrap_hints(items, width, |line| {
             ui.measure(Face::Regular, ui_theme::small(), line)
         })
->>>>>>> c666da0c
     }
 
     /// Draw the keyboard across the bottom of the screen, or the top when

@@ -426,27 +426,20 @@ pub fn support(kind: Kind, game_versions: &[String], loaders: &[String]) -> Supp
 /// pack's own files (`crate::datapacks::coverage`).
 pub const DATAPACK_SUPPORT: &str = "Horizon runs a data pack's functions, function tags, predicates, item modifiers, recipes, loot tables, advancements, villager trades, damage types, most tags and most worldgen (biomes, features, structures, dimensions). Other files, such as world presets, are not read yet.";
 
-<<<<<<< OURS
-pub fn datapack_support() -> &'static str {
-    #[cfg(not(target_os = "android"))]
-    {
-        crate::i18n::tr(DATAPACK_SUPPORT)
-    }
-    #[cfg(target_os = "android")]
-    {
-        DATAPACK_SUPPORT
-    }
-}
-||||||| BASE
-=======
 /// What a data pack does in Horizon today, said before install; the install says it for the
 /// pack's own files (`crate::datapacks::coverage`).
 pub fn datapack_support() -> &'static str {
-    crate::i18n::tr(
-        "Horizon runs a data pack's functions, function tags, predicates, item modifiers, recipes, loot tables, advancements, villager trades, damage types, most tags and most worldgen (biomes, features, structures, dimensions). Other files, such as world presets, are not read yet.",
-    )
+    const TEXT: &str =
+        "Horizon runs a data pack's functions, function tags, predicates, item modifiers, recipes, loot tables, advancements, villager trades, damage types, most tags and most worldgen (biomes, features, structures, dimensions). Other files, such as world presets, are not read yet.";
+    #[cfg(not(target_os = "android"))]
+    {
+        crate::i18n::tr(TEXT)
+    }
+    #[cfg(target_os = "android")]
+    {
+        TEXT
+    }
 }
->>>>>>> THEIRS
 
 /// A Minecraft version whose mods port-pack carries over: 1.21 and later (the data folders
 /// took their current names in 1.21).
