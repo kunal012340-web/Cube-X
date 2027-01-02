@@ -124,10 +124,6 @@ const MODEL_PART_KEYS: [&str; 7] = [
 pub(crate) const ACCESSIBILITY_OPTIONS: &[Opt] = &[
     Opt::Narrator,
     Opt::ShowSubtitles,
-    #[cfg(target_os = "android")]
-    Opt::TouchHorizontalMargin,
-    #[cfg(target_os = "android")]
-    Opt::TouchVerticalMargin,
     Opt::HighContrast,
     Opt::MenuBlur,
     Opt::TextBackgroundOpacity,
@@ -158,9 +154,6 @@ pub(crate) const ACCESSIBILITY_OPTIONS: &[Opt] = &[
 /// other platforms just as `InputQuirks.EMULATE_RIGHT_CLICK_WITH_CTRL_KEY`
 /// does in Java.
 pub(crate) fn vanilla_control_options() -> Vec<Opt> {
-    if cfg!(target_os = "android") {
-        return vec![Opt::ToggleCrouch, Opt::ToggleSprint, Opt::AutoJump];
-    }
     let mut options = vec![
         Opt::ToggleCrouch,
         Opt::ToggleSprint,
@@ -190,9 +183,6 @@ pub(crate) const MOUSE_OPTIONS: &[Opt] = &[
 impl Opt {
     /// Keep controls visible while their underlying systems are still missing.
     pub(crate) fn available(self) -> bool {
-        if cfg!(target_os = "android") && self == Opt::GraphicsBackend {
-            return false;
-        }
         !matches!(
             self,
             // Stored, but signed chat is not enforced yet.
@@ -293,10 +283,22 @@ impl Opt {
             Opt::DiscreteScroll => "options.discrete_mouse_scroll",
             Opt::AllowCursorChanges => "options.allowCursorChanges",
             Opt::Volume(_) => "soundCategory.master",
-            Opt::ModSetting(..) => "horizon.mods.settings",
             Opt::SoundDevice => "options.audioDevice",
             Opt::GuiScale => "options.guiScale",
             Opt::DebugGuiScale => "F3 text scale",
+            Opt::Fov => "options.fov",
+            Opt::RenderDistance => "options.renderDistance",
+            Opt::SimulationDistance => "options.simulationDistance",
+            Opt::Sensitivity => "options.sensitivity",
+            Opt::WheelSensitivity => "options.mouseWheelSensitivity",
+            Opt::InvertX => "options.invertMouseX",
+            Opt::InvertY => "options.invertMouseY",
+            Opt::DiscreteScroll => "options.discrete_mouse_scroll",
+            Opt::AllowCursorChanges => "options.allowCursorChanges",
+            Opt::Volume(_) => "soundCategory.master",
+            Opt::ModSetting(..) => "horizon.mods.settings",
+            Opt::SoundDevice => "options.audioDevice",
+            Opt::GuiScale => "options.guiScale",
             Opt::ViewBobbing => "options.viewBobbing",
             Opt::Gamma => "options.gamma",
             Opt::MaxFps => "options.framerateLimit",
@@ -431,15 +433,6 @@ impl Opt {
             Opt::ModSetting(i, j) => {
                 Kind::Slider(mod_setting(s, i, j).map_or(0.0, |m| m.value.fraction()))
             }
-            Opt::ChatDelay => values::kind(s.file.double("chatDelay")),
-            Opt::FovEffects | Opt::DarknessPulsing => {
-                Kind::Slider(s.file.double(self.file_key().unwrap()).sqrt() as f32)
-            }
-            Opt::DistortionEffects
-            | Opt::DamageTilt
-            | Opt::GlintSpeed
-            | Opt::GlintStrength
-            | Opt::PanoramaSpeed => Kind::Slider(s.file.double(self.file_key().unwrap()) as f32),
             Opt::TouchCircleSize => unit(s.touch.circle_size, 16.0, 64.0),
             Opt::TouchDynamicAreaX => unit(s.touch.dynamic_area_x, 0.0, 1.0),
             Opt::TouchDynamicAreaY => unit(s.touch.dynamic_area_y, 0.0, 1.0),
@@ -452,6 +445,15 @@ impl Opt {
             Opt::TouchSensitivityVertical => unit(s.touch.sensitivity_vertical, 0.1, 3.0),
             Opt::TouchMouseSensitivity => unit(s.touch.virtual_mouse_sensitivity, 0.25, 3.0),
             Opt::TouchButtonScale => unit(s.touch.button_scale, 0.5, 2.0),
+            Opt::ChatDelay => values::kind(s.file.double("chatDelay")),
+            Opt::FovEffects | Opt::DarknessPulsing => {
+                Kind::Slider(s.file.double(self.file_key().unwrap()).sqrt() as f32)
+            }
+            Opt::DistortionEffects
+            | Opt::DamageTilt
+            | Opt::GlintSpeed
+            | Opt::GlintStrength
+            | Opt::PanoramaSpeed => Kind::Slider(s.file.double(self.file_key().unwrap()) as f32),
             Opt::Fov => unit(s.fov, 30.0, 110.0),
             Opt::RenderDistance => unit(
                 s.render_distance as f32,
@@ -1025,17 +1027,11 @@ impl Opt {
                 "options.textureFiltering.rgss",
                 "options.textureFiltering.anisotropic",
             ][s.file.int("textureFiltering").clamp(0, 2) as usize]),
-            Opt::GraphicsBackend => tr(
-                match if cfg!(target_os = "android") {
-                    crate::android_runtime::graphics_api()
-                } else {
-                    s.horizon.api
-                } {
-                    crate::graphics::GraphicsApi::OpenGl => "options.graphicsApi.opengl",
-                    crate::graphics::GraphicsApi::Vulkan => "options.graphicsApi.vulkan",
-                    _ => "options.graphicsApi.default",
-                },
-            ),
+            Opt::GraphicsBackend => tr(match s.horizon.api {
+                crate::graphics::GraphicsApi::OpenGl => "options.graphicsApi.opengl",
+                crate::graphics::GraphicsApi::Vulkan => "options.graphicsApi.vulkan",
+                _ => "options.graphicsApi.default",
+            }),
             Opt::SmoothLighting => on_off(s.smooth_lighting),
             Opt::Clouds => tr(match s.clouds.as_str() {
                 "false" => "options.off",
@@ -1192,7 +1188,6 @@ impl Opt {
         let v = v.clamp(0.0, 1.0);
         let step = |lo: f32, hi: f32| (lo + v * (hi - lo)).round();
         match self {
-<<<<<<< HEAD
             Opt::TouchCircleSize => s.touch.circle_size = step(16.0, 64.0),
             Opt::TouchDynamicAreaX => s.touch.dynamic_area_x = (v * 100.0).round() / 100.0,
             Opt::TouchDynamicAreaY => s.touch.dynamic_area_y = (v * 100.0).round() / 100.0,
@@ -1208,9 +1203,7 @@ impl Opt {
             Opt::TouchSensitivityVertical => s.touch.sensitivity_vertical = 0.1 + v * 2.9,
             Opt::TouchMouseSensitivity => s.touch.virtual_mouse_sensitivity = 0.25 + v * 2.75,
             Opt::TouchButtonScale => s.touch.button_scale = 0.5 + v * 1.5,
-=======
             Opt::ChatDelay => values::set(s, v),
->>>>>>> c666da0c
             Opt::FovEffects | Opt::DarknessPulsing => s.file.set(
                 self.file_key().unwrap(),
                 crate::options_file::V::Double(f64::from(v).powi(2)),
@@ -1319,45 +1312,6 @@ impl Opt {
             }
         };
         match self {
-            Opt::TouchMode => {
-                let i = crate::touch::Mode::SCHEMES
-                    .iter()
-                    .position(|(mode, split, _)| {
-                        *mode == s.touch.mode
-                            && (!matches!(mode, crate::touch::Mode::Dpad | crate::touch::Mode::Tap)
-                                || *split == s.touch.split_controls)
-                    })
-                    .unwrap_or(0);
-                let (mode, split, _) = crate::touch::Mode::SCHEMES
-                    [usize::from(next(i as u8, crate::touch::Mode::SCHEMES.len() as u8))];
-                s.touch.mode = mode;
-                s.touch.split_controls = split;
-            }
-            Opt::AndroidGyroscope => s.touch.gyroscope ^= true,
-            Opt::TouchAnalog => s.touch.analog_movement ^= true,
-            Opt::TouchInteract => s.touch.contextual_interact ^= true,
-            Opt::TouchOffhand => s.touch.offhand_button ^= true,
-            Opt::TouchShield => s.touch.shield_button ^= true,
-            Opt::TouchLeftHand => s.touch.left_handed ^= true,
-            Opt::TouchSprintButton => s.touch.sprint_button ^= true,
-            Opt::TouchSprintToggle => s.touch.sprint_toggle ^= true,
-            Opt::TouchInventoryControls => s.touch.inventory_controls ^= true,
-            Opt::TouchDynamicJoystick => s.touch.dynamic_joystick ^= true,
-            Opt::TouchCrosshairGestures => s.touch.crosshair_gestures ^= true,
-            Opt::TouchAttackButtonLook => s.touch.attack_button_look ^= true,
-            Opt::AndroidInputMode => {
-                let all = crate::android_gamepad::InputMode::ALL;
-                let i = all
-                    .iter()
-                    .position(|m| *m == crate::android_runtime::input_mode())
-                    .unwrap_or(0);
-                crate::android_runtime::configure_input(
-                    all[usize::from(next(i as u8, all.len() as u8))],
-                );
-            }
-            Opt::TouchAttackSide => s.touch.attack_indicator_left ^= true,
-            Opt::TouchSwapJumpSneak => s.touch.swap_jump_sneak ^= true,
-            Opt::TouchAutoSprint => s.touch.sprint_with_joystick ^= true,
             Opt::GuiScale => {
                 let max = crate::window::calculate_scale(framebuffer, 0, s.force_unicode) as u32;
                 let value = s.gui_scale.min(max);
@@ -1483,6 +1437,45 @@ impl Opt {
                 s.extras.macos_shift_hotbar_scroll_fix = !s.extras.macos_shift_hotbar_scroll_fix
             }
             Opt::ToggleAttack => s.toggle_attack = !s.toggle_attack,
+            Opt::TouchMode => {
+                let i = crate::touch::Mode::SCHEMES
+                    .iter()
+                    .position(|(mode, split, _)| {
+                        *mode == s.touch.mode
+                            && (!matches!(mode, crate::touch::Mode::Dpad | crate::touch::Mode::Tap)
+                                || *split == s.touch.split_controls)
+                    })
+                    .unwrap_or(0);
+                let (mode, split, _) = crate::touch::Mode::SCHEMES
+                    [usize::from(next(i as u8, crate::touch::Mode::SCHEMES.len() as u8))];
+                s.touch.mode = mode;
+                s.touch.split_controls = split;
+            }
+            Opt::AndroidGyroscope => s.touch.gyroscope ^= true,
+            Opt::TouchAnalog => s.touch.analog_movement ^= true,
+            Opt::TouchInteract => s.touch.contextual_interact ^= true,
+            Opt::TouchOffhand => s.touch.offhand_button ^= true,
+            Opt::TouchShield => s.touch.shield_button ^= true,
+            Opt::TouchLeftHand => s.touch.left_handed ^= true,
+            Opt::TouchSprintButton => s.touch.sprint_button ^= true,
+            Opt::TouchSprintToggle => s.touch.sprint_toggle ^= true,
+            Opt::TouchInventoryControls => s.touch.inventory_controls ^= true,
+            Opt::TouchDynamicJoystick => s.touch.dynamic_joystick ^= true,
+            Opt::TouchCrosshairGestures => s.touch.crosshair_gestures ^= true,
+            Opt::TouchAttackButtonLook => s.touch.attack_button_look ^= true,
+            Opt::AndroidInputMode => {
+                let all = crate::android_gamepad::InputMode::ALL;
+                let i = all
+                    .iter()
+                    .position(|m| *m == crate::android_runtime::input_mode())
+                    .unwrap_or(0);
+                crate::android_runtime::configure_input(
+                    all[usize::from(next(i as u8, all.len() as u8))],
+                );
+            }
+            Opt::TouchAttackSide => s.touch.attack_indicator_left ^= true,
+            Opt::TouchSwapJumpSneak => s.touch.swap_jump_sneak ^= true,
+            Opt::TouchAutoSprint => s.touch.sprint_with_joystick ^= true,
             Opt::ToggleUse => s.toggle_use = !s.toggle_use,
             Opt::AutoJump => s.auto_jump = !s.auto_jump,
             Opt::QuitShortcuts => s.quit_shortcuts = !s.quit_shortcuts,
@@ -1683,9 +1676,6 @@ fn set_filtering(s: &mut Settings, anisotropy_bit: i32, filtering: i32) {
 /// `Options.preferredGraphicsBackend`'s tooltip: the restart note once the choice differs from
 /// the startup one, the description, and Vulkan's warning.
 fn graphics_api_tooltip(s: &Settings) -> Text {
-    if cfg!(target_os = "android") {
-        return Text::literal("Selected in Horizon Android launcher > Setup.");
-    }
     let line = |key: &str| lang::get_or(key, key);
     let mut lines = Vec::new();
     if s.horizon.api != s.startup_api {
@@ -1835,7 +1825,6 @@ pub enum Page {
     HdrCalibration,
     /// Horizon's controller settings and button binds.
     Controller,
-    Touch,
     PadBinds,
     /// The radial menu's pages (`radial_editor`), on the settings shell, and a page's name.
     ControllerRadial,
@@ -1845,6 +1834,7 @@ pub enum Page {
     Extras,
     /// PvP & HUD (`pvp`): the extras a PvP player sets, on their own page.
     Pvp,
+    Touch,
     /// CreditsAndAttributionScreen.
     Credits,
     /// Horizon Settings: every page Horizon adds, as a mod's settings
@@ -1898,10 +1888,8 @@ pub(crate) enum Act {
     /// Credits & Attribution's Credits button (WinScreen without the poem).
     Credits,
     CopyAgentDetails,
-<<<<<<< HEAD
     #[cfg(target_os = "android")]
     TouchControls,
-=======
     /// AI Agent: start or stop the repro recording.
     ToggleRecording,
     /// AI Agent: write the repro bundle now.
@@ -1910,7 +1898,6 @@ pub(crate) enum Act {
     PlayMusicTrack(String, String),
     /// The Music page: turn this track off, or back on.
     MusicTrackOn(String, bool),
->>>>>>> c666da0c
 }
 #[derive(Clone, Debug, PartialEq)]
 enum WKind {
@@ -2052,9 +2039,6 @@ pub enum Event {
     /// A shader pack was picked or turned off: save and apply it.
     ShaderPack,
     OpenShaderPackFolder,
-    /// Open the mod's own settings page (capability `ui`): the installed
-    /// mod's index in `mods.installed`.
-    ModSettings(usize),
     /// The Shader Options page opened: read the picked pack's options into `shader_options`.
     OpenShaderOptions,
     /// The Shader Options page closed with changes: save them and load the pack again.
@@ -2073,15 +2057,12 @@ pub enum Event {
     HudEditor,
     /// Copy how an agent connects (the AI Agent page).
     CopyAgentDetails,
-<<<<<<< HEAD
     #[cfg(target_os = "android")]
     TouchControls,
-=======
     /// The AI Agent page's recording button: start or stop.
     ToggleRecording,
     /// The AI Agent page's export button.
     ExportRepro,
->>>>>>> c666da0c
     /// The narrator option changed (after its `Changed`): the option's
     /// `onValueUpdate`, `GameNarrator.updateNarratorStatus`.
     Narrator,
@@ -2333,25 +2314,9 @@ impl Default for OptionsUi {
     }
 }
 fn option_widget(s: &Settings, opt: Opt, x: f32, y: f32, w: f32) -> Widget {
-    let touch_available = match opt {
-        Opt::TouchAnalog | Opt::TouchAutoSprint | Opt::TouchDynamicJoystick => {
-            s.touch.mode != crate::touch::Mode::Dpad
-        }
-        Opt::TouchDynamicAreaX | Opt::TouchDynamicAreaY => {
-            s.touch.dynamic_joystick && s.touch.mode != crate::touch::Mode::Dpad
-        }
-        Opt::TouchSprintButton => {
-            s.touch.mode != crate::touch::Mode::Dpad && !s.touch.sprint_with_joystick
-        }
-        Opt::TouchInteract => !s.touch.crosshair(),
-        Opt::TouchCrosshairGestures | Opt::TouchAttackButtonLook => s.touch.crosshair(),
-        Opt::TouchSwapJumpSneak => s.touch.mode == crate::touch::Mode::Dpad,
-        _ => true,
-    };
-    if !opt.available()
-        || !touch_available
-        || opt == Opt::Narrator && !horizon_narrator::is_active()
-    {
+    // OptionsSubScreen.addContents: the narrator button is active only while
+    // the narrator is (`narratorButton.active = narrator.isActive()`).
+    if !opt.available() || opt == Opt::Narrator && !horizon_narrator::is_active() {
         return inactive(button(x, y, w, opt.label(s), Act::Cycle(opt)));
     }
     // VideoSettingsScreen.tick: Max Anisotropy only works with Anisotropic filtering.
@@ -2656,6 +2621,22 @@ fn pairs(opts: &[Opt]) -> Vec<Row> {
         .collect()
 }
 impl OptionsUi {
+    /// The focused text field's value, for Android's keyboard to edit.
+    #[cfg(target_os = "android")]
+    pub fn android_edit_value(&mut self, atlas: &HudAtlas) -> String {
+        if self.page() == Page::Packs
+            && let Some(pack) = &mut self.pack_screen
+        {
+            return pack.android_edit_value(&crate::screen_draw::Measure(&atlas.font));
+        }
+        let edit = if self.page() == Page::Language {
+            &mut self.language_search
+        } else {
+            &mut self.settings_search
+        };
+        edit.move_cursor_to_end(false);
+        edit.value.clone()
+    }
     /// No widget keeps the highlight a click gave it; a focus the keyboard
     /// moved stays.
     pub fn clear_click_focus(&mut self) {
@@ -2676,46 +2657,10 @@ impl OptionsUi {
     }
     fn settings_search_active(&self) -> bool {
         self.settings_search.focused
-<<<<<<< HEAD
-            && matches!(self.page(), Page::Video | Page::Controls | Page::KeyBinds)
-    }
-    #[cfg(target_os = "android")]
-    pub fn android_edit_value(&mut self, atlas: &HudAtlas) -> String {
-        if self.page() == Page::Packs
-            && let Some(pack) = &mut self.pack_screen
-        {
-            return pack.android_edit_value(&crate::screen_draw::Measure(&atlas.font));
-        }
-        let edit = if self.page() == Page::Language {
-            &mut self.language_search
-        } else {
-            &mut self.settings_search
-        };
-        edit.move_cursor_to_end(false);
-        edit.value.clone()
-    }
-    /// Whether the resource pack screen is open (not Create World's data packs on the same
-    /// page).
-    pub fn resource_packs_open(&self) -> bool {
-        self.page() == Page::Packs && self.data_pack_dir.is_none()
-    }
-    /// The packs in `resourcepacks/` changed while the pack screen is open
-    /// (`PackSelectionScreen`'s directory watcher): the screen is made again over
-    /// `infos`, keeping the selection made on it so far.
-    pub fn update_pack_infos(&mut self, infos: Vec<crate::pack_screen::PackInfo>) {
-        if let Some(p) = self.pack_screen.take()
-            && p.changed
-        {
-            self.pack_selection = p.commit();
-            self.pack_reselected = true;
-        }
-        self.pack_infos = infos;
-=======
             && matches!(
                 self.page(),
                 Page::Video | Page::Controls | Page::KeyBinds | Page::ModBrowser
             )
->>>>>>> c666da0c
     }
     pub fn page(&self) -> Page {
         *self.stack.last().unwrap_or(&Page::Main)
@@ -2947,11 +2892,8 @@ impl OptionsUi {
             Page::ControllerRadialName => "horizon.radial.name_title",
             Page::ControllerRadialPick => "horizon.radial.pick_title",
             Page::Extras => "horizon.pages.extras",
-<<<<<<< HEAD
-            Page::Touch => "Touch Controls",
-=======
             Page::Pvp => "horizon.pages.pvp",
->>>>>>> c666da0c
+            Page::Touch => "Touch Controls",
             Page::Credits => "credits_and_attribution.screen.title",
             Page::Horizon => "horizon.pages.settings",
             Page::Studio => "horizon.pages.studio",
@@ -3258,6 +3200,53 @@ impl OptionsUi {
     fn list_rows(&self, s: &Settings) -> Vec<Row> {
         match self.page() {
             Page::SplitSetup => Vec::new(),
+            Page::Touch => {
+                let mut rows = vec![Row::Header("Movement & Look Sensitivity")];
+                rows.push(Row::Big(Opt::TouchMode));
+                rows.extend(pairs(&[
+                    Opt::TouchCrosshairGestures,
+                    Opt::TouchAttackButtonLook,
+                    Opt::TouchSensitivity,
+                    Opt::TouchSensitivityHorizontal,
+                    Opt::TouchSensitivityVertical,
+                ]));
+                rows.push(Row::Header("HUD Buttons & Layout"));
+                rows.extend(pairs(&[
+                    Opt::TouchOffhand,
+                    Opt::TouchShield,
+                    Opt::TouchButtonScale,
+                    Opt::TouchCircleSize,
+                    Opt::TouchAttackSide,
+                    Opt::DebugGuiScale,
+                    Opt::TouchLeftHand,
+                    Opt::TouchSwapJumpSneak,
+                ]));
+                rows.push(Row::Header("Joystick, Actions & Gyroscope"));
+                rows.extend(pairs(&[
+                    Opt::TouchAnalog,
+                    Opt::TouchSprintButton,
+                    Opt::TouchSprintToggle,
+                    Opt::TouchInventoryControls,
+                    Opt::TouchInteract,
+                    Opt::TouchDynamicJoystick,
+                    Opt::TouchDynamicAreaX,
+                    Opt::TouchDynamicAreaY,
+                    Opt::AndroidGyroscope,
+                    Opt::AndroidGyroSensitivity,
+                ]));
+                #[cfg(target_os = "android")]
+                rows.push(Row::Buttons(
+                    button(
+                        0.0,
+                        0.0,
+                        310.0,
+                        Text::literal("Customize Touch & GoyControl Layout..."),
+                        Act::TouchControls,
+                    ),
+                    None,
+                ));
+                self.filter_option_rows(rows)
+            }
             Page::Pvp => {
                 // Each section's switches two to a row, as vanilla's
                 // OptionsList.addSmall lays out an options screen; one whose label would run
@@ -3495,84 +3484,21 @@ impl OptionsUi {
                         Act::Push(Page::KeyBinds),
                     )),
                 )];
-                #[cfg(target_os = "android")]
-                rows.insert(0, Row::Big(Opt::AndroidInputMode));
                 let controls = vanilla_control_options();
                 #[cfg(target_os = "android")]
-                let controls = {
-                    let mut controls = controls;
-                    controls.push(Opt::TouchAutoSprint);
-                    controls
-                };
-                rows.extend(pairs(&controls));
-<<<<<<< HEAD
+                rows.insert(0, Row::Big(Opt::AndroidInputMode));
+                #[cfg(target_os = "android")]
                 rows.push(Row::Buttons(
                     button(
                         0.0,
                         0.0,
-                        if cfg!(target_os = "android") {
-                            150.0
-                        } else {
-                            310.0
-                        },
-                        Text::literal("Controller Settings..."),
-                        Act::Push(Page::Controller),
+                        310.0,
+                        Text::literal("Touch Controls..."),
+                        Act::Push(Page::Touch),
                     ),
-                    {
-                        #[cfg(target_os = "android")]
-                        {
-                            Some(button(
-                                0.0,
-                                0.0,
-                                150.0,
-                                Text::literal("Touch Controls..."),
-                                Act::Push(Page::Touch),
-                            ))
-                        }
-                        #[cfg(not(target_os = "android"))]
-                        {
-                            None
-                        }
-                    },
+                    None,
                 ));
-                self.filter_option_rows(rows)
-            }
-            Page::Touch => {
-                let mut rows = vec![Row::Header("Movement & Look Sensitivity")];
-                rows.push(Row::Big(Opt::TouchMode));
-                rows.extend(pairs(&[
-                    Opt::TouchCrosshairGestures,
-                    Opt::TouchAttackButtonLook,
-                    Opt::TouchSensitivity,
-                    Opt::TouchSensitivityHorizontal,
-                    Opt::TouchSensitivityVertical,
-                ]));
-                rows.push(Row::Header("HUD Buttons & Layout"));
-                rows.extend(pairs(&[
-                    Opt::TouchOffhand,
-                    Opt::TouchShield,
-                    Opt::TouchButtonScale,
-                    Opt::TouchCircleSize,
-                    Opt::TouchAttackSide,
-                    Opt::DebugGuiScale,
-                    Opt::TouchLeftHand,
-                    Opt::TouchSwapJumpSneak,
-                ]));
-                rows.push(Row::Header("Joystick, Actions & Gyroscope"));
-                rows.extend(pairs(&[
-                    Opt::TouchAnalog,
-                    Opt::TouchSprintButton,
-                    Opt::TouchSprintToggle,
-                    Opt::TouchInventoryControls,
-                    Opt::TouchInteract,
-                    Opt::TouchDynamicJoystick,
-                    Opt::TouchDynamicAreaX,
-                    Opt::TouchDynamicAreaY,
-                    Opt::AndroidGyroscope,
-                    Opt::AndroidGyroSensitivity,
-                ]));
-                #[cfg(target_os = "android")]
-=======
+                rows.extend(pairs(&controls));
                 // Horizon's macOS-only Shift-scroll fix (MC-266429), after
                 // vanilla's rows and off by default. A whole row: the caption
                 // is long in every language.
@@ -3580,14 +3506,13 @@ impl OptionsUi {
                     rows.push(Row::Big(Opt::MacosShiftHotbarScrollFix));
                 }
                 // Horizon's controller page, after vanilla's rows.
->>>>>>> c666da0c
                 rows.push(Row::Buttons(
                     button(
                         0.0,
                         0.0,
                         310.0,
-                        Text::literal("Customize Touch & GoyControl Layout..."),
-                        Act::TouchControls,
+                        tr("horizon.pages.open.controller"),
+                        Act::Push(Page::Controller),
                     ),
                     None,
                 ));
@@ -3638,628 +3563,6 @@ impl OptionsUi {
             }
         }
     }
-<<<<<<< HEAD
-    /// Build every widget of the current page.
-    fn layout(&mut self, s: &Settings, w: f32, h: f32) -> (Vec<Widget>, f32, f32, f32) {
-        let mut out = Vec::new();
-        let mut rows = ListRows::default();
-        let page = self.page();
-        let cx = (w / 2.0).floor();
-        if matches!(page, Page::Video | Page::Controls | Page::KeyBinds) {
-            self.settings_search.x = cx - 100.0;
-            self.settings_search.y = 17.0;
-        }
-        let done = |y: f32| button(cx - 100.0, y, 200.0, tr("gui.done"), Act::Done);
-        // (list top, list bottom, content height)
-        let (mut top, mut bottom, mut content) = (33.0, h - 33.0, 0.0);
-        match page {
-            Page::Main => {
-                out.push(Widget {
-                    x: 0.0,
-                    y: 12.0,
-                    w,
-                    h: 9.0,
-                    kind: WKind::Text {
-                        text: tr("options.title"),
-                        color: u32::MAX,
-                        centered: true,
-                    },
-                    list: false,
-                    row: 0,
-                });
-                out.push(option_widget(s, Opt::Fov, cx - 154.0, 29.0, 150.0));
-                out.push(button(
-                    cx + 4.0,
-                    29.0,
-                    150.0,
-                    tr("options.online"),
-                    Act::Push(Page::Online),
-                ));
-                let entries = [
-                    ("options.skinCustomisation", Some(Page::Skin)),
-                    ("options.sounds", Some(Page::Sound)),
-                    ("options.video", Some(Page::Video)),
-                    ("options.controls", Some(Page::Controls)),
-                    (
-                        "options.language",
-                        (!self.split_guest).then_some(Page::Language),
-                    ),
-                    ("options.chat", Some(Page::Chat)),
-                    (
-                        "options.resourcepack",
-                        (!self.split_guest).then_some(Page::Packs),
-                    ),
-                    ("options.accessibility", Some(Page::Accessibility)),
-                    // Vanilla's Telemetry Data and Credits slots: Horizon's
-                    // settings and its mods, as a mod adds its button here.
-                    // Credits & Attribution (WinScreen's credits) follows them.
-                    ("horizon.pages.open.horizon_settings", Some(Page::Horizon)),
-                    ("horizon.pages.open.mods", Some(Page::Mods)),
-                    ("options.credits_and_attribution", Some(Page::Credits)),
-                ];
-                let rows = entries.len().div_ceil(2) as f32;
-                let gy = (61.0 + 30.0f32).min(h - 33.0 - rows * 24.0);
-                for (i, (key, page)) in entries.iter().enumerate() {
-                    let x = cx - 158.0 + 4.0 + (i % 2) as f32 * 158.0;
-                    let y = gy + (i / 2) as f32 * 24.0;
-                    let b = button(x, y, 150.0, tr(key), page.map_or(Act::None, Act::Push));
-                    out.push(if page.is_some() { b } else { inactive(b) });
-                }
-                out.push(done(h - 27.0));
-                top = 0.0;
-                bottom = 0.0;
-            }
-            Page::Credits => {
-                // CreditsAndAttributionScreen: the title header, three 210-wide
-                // buttons 8 apart (HeaderAndFooterLayout: 30 below the header
-                // unless the footer is closer), Done.
-                out.push(Widget {
-                    x: 0.0,
-                    y: 12.0,
-                    w,
-                    h: 9.0,
-                    kind: WKind::Text {
-                        text: tr(Self::title(page)),
-                        color: u32::MAX,
-                        centered: true,
-                    },
-                    list: false,
-                    row: 0,
-                });
-                let y = (33.0 + 30.0f32).min(h - 33.0 - 76.0);
-                let x = cx - 105.0;
-                out.push(button(
-                    x,
-                    y,
-                    210.0,
-                    tr("credits_and_attribution.button.credits"),
-                    Act::Credits,
-                ));
-                // ConfirmLinkScreen to minecraft.net: Horizon opens no links.
-                for (i, key) in [
-                    "credits_and_attribution.button.attribution",
-                    "credits_and_attribution.button.licenses",
-                ]
-                .into_iter()
-                .enumerate()
-                {
-                    let y = y + 28.0 * (i + 1) as f32;
-                    out.push(inactive(button(x, y, 210.0, tr(key), Act::None)));
-                }
-                out.push(done(h - 27.0));
-                top = 0.0;
-                bottom = 0.0;
-            }
-            Page::KeyBinds => {
-                top = 38.0;
-                out.push(Widget {
-                    x: 0.0,
-                    y: 4.0,
-                    w,
-                    h: 9.0,
-                    kind: WKind::Text {
-                        text: tr(Self::title(page)),
-                        color: u32::MAX,
-                        centered: true,
-                    },
-                    list: false,
-                    row: 0,
-                });
-                let keypad = s.keypad.enabled;
-                if cfg!(target_os = "android") || keypad {
-                    top = 64.0;
-                    out.push(button(
-                        cx - 150.0,
-                        39.0,
-                        300.0,
-                        Text::literal(if keypad {
-                            "Input profile: D-pad / keypad"
-                        } else {
-                            "Input profile: Keyboard"
-                        }),
-                        Act::KeyboardProfile,
-                    ));
-                }
-                let label = |name: &str| {
-                    crate::keypad::ACTIONS
-                        .iter()
-                        .find(|a| a.0 == name)
-                        .map_or_else(|| lang::get(name), |a| a.1.to_owned())
-                };
-                let mut mappings: Vec<(&str, &str)> = if keypad {
-                    crate::keypad::ACTIONS
-                        .iter()
-                        .map(|a| (a.0, "movement"))
-                        .collect()
-                } else {
-                    MAPPINGS.iter().map(|(n, _, c)| (*n, *c)).collect()
-                };
-                let query = self.settings_search.value.to_lowercase();
-                mappings.retain(|(name, _)| {
-                    query.is_empty() || label(name).to_lowercase().contains(&query)
-                });
-                mappings.sort_by(|a, b| {
-                    let ca = CATEGORIES.iter().position(|c| *c == a.1).unwrap_or(99);
-                    let cb = CATEGORIES.iter().position(|c| *c == b.1).unwrap_or(99);
-                    ca.cmp(&cb).then_with(|| label(a.0).cmp(&label(b.0)))
-                });
-                let row_left = cx - 170.0;
-                let scrollbar_x = row_left + 340.0 + 6.0 + 2.0;
-                // VideoSettingsScreen.addTitle: a changed graphics API needs a restart.
-                if page == Page::Video && s.horizon.api != s.startup_api {
-                    out.push(Widget {
-                        x: 0.0,
-                        y: 15.0,
-                        w,
-                        h: 9.0,
-                        kind: WKind::Text {
-                            text: tr("options.restartRequired"),
-                            color: rgba(223, 80, 80, 255),
-                            centered: true,
-                        },
-                        list: false,
-                        row: 0,
-                    });
-                }
-                let list_start = out.len();
-                let mut y = top + 2.0 - self.scroll;
-                let mut last_category = "";
-                for (name, category) in mappings {
-                    if category != last_category {
-                        last_category = category;
-                        rows.begin(&out, y);
-                        let label =
-                            Text::translate(&format!("key.category.minecraft.{category}"), &[])
-                                .with_style(&Style {
-                                    bold: Some(true),
-                                    underlined: Some(true),
-                                    ..Style::default()
-                                });
-                        out.push(Widget {
-                            x: 0.0,
-                            y: y + 7.0,
-                            w,
-                            h: 9.0,
-                            kind: WKind::Text {
-                                text: label,
-                                color: u32::MAX,
-                                centered: true,
-                            },
-                            list: false,
-                            row: 0,
-                        });
-                        y += 20.0;
-                        rows.end(&mut out, y);
-                    }
-                    rows.begin(&out, y);
-                    out.push(Widget {
-                        x: row_left + 2.0,
-                        y: y + 6.0,
-                        w: 200.0,
-                        h: 9.0,
-                        kind: WKind::Text {
-                            text: if keypad {
-                                Text::literal(label(name))
-                            } else {
-                                tr(name)
-                            },
-                            color: u32::MAX,
-                            centered: false,
-                        },
-                        list: false,
-                        row: 0,
-                    });
-                    let key = if keypad {
-                        s.keypad
-                            .keys(name)
-                            .first()
-                            .cloned()
-                            .unwrap_or_else(|| "key.keyboard.unknown".into())
-                    } else {
-                        s.keys.get(name).to_owned()
-                    };
-                    let mut message = keybinds::display_name(&key);
-                    let conflicts: Vec<_> = if keypad {
-                        crate::keypad::ACTIONS
-                            .iter()
-                            .filter(|a| {
-                                a.0 != name
-                                    && s.keypad.keys(a.0).contains(&key)
-                                    && key != "key.keyboard.unknown"
-                            })
-                            .map(|a| a.0)
-                            .collect()
-                    } else {
-                        s.keys.conflicts(name)
-                    };
-                    if !conflicts.is_empty() {
-                        message = Text::literal("[ ")
-                            .append(message.with_color(text::WHITE))
-                            .append(" ]")
-                            .with_color(text::YELLOW);
-                    }
-                    if self.selected_key == Some(name) {
-                        message = Text::literal("> ")
-                            .append(message.with_style(&Style {
-                                color: Some(text::WHITE),
-                                underlined: Some(true),
-                                ..Style::default()
-                            }))
-                            .append(" <")
-                            .with_color(text::YELLOW);
-                    }
-                    let reset_x = scrollbar_x - 50.0 - 10.0;
-                    let change_x = reset_x - 5.0 - 75.0;
-                    let name_static = if keypad {
-                        crate::keypad::ACTIONS
-                            .iter()
-                            .find(|a| a.0 == name)
-                            .map_or("", |a| a.0)
-                    } else {
-                        MAPPINGS.iter().find(|m| m.0 == name).map_or("", |m| m.0)
-                    };
-                    out.push(button(change_x, y, 75.0, message, Act::Key(name_static)));
-                    if !conflicts.is_empty() {
-                        out.push(Widget {
-                            x: change_x - 6.0,
-                            y: y + 1.0,
-                            w: 3.0,
-                            h: 18.0,
-                            kind: WKind::Text {
-                                text: Text::empty(),
-                                color: rgba(255, 255, 0, 255),
-                                centered: false,
-                            },
-                            list: false,
-                            row: 0,
-                        });
-                    }
-                    let reset = button(
-                        reset_x,
-                        y,
-                        50.0,
-                        tr("controls.reset"),
-                        Act::ResetKey(name_static),
-                    );
-                    out.push(
-                        if (keypad && !s.keypad.bindings.contains_key(name))
-                            || (!keypad && s.keys.is_default(name))
-                        {
-                            inactive(reset)
-                        } else {
-                            reset
-                        },
-                    );
-                    y += 20.0;
-                    rows.end(&mut out, y);
-                }
-                content = y + self.scroll - top + 2.0;
-                out[list_start..].iter_mut().for_each(|w| w.list = true);
-                out.push(button(
-                    cx - 154.0,
-                    h - 27.0,
-                    150.0,
-                    tr("controls.resetAll"),
-                    Act::ResetKeys,
-                ));
-                out.push(button(cx + 4.0, h - 27.0, 150.0, tr("gui.done"), Act::Done));
-            }
-            Page::PadBinds => {
-                out.push(Widget {
-                    x: 0.0,
-                    y: 12.0,
-                    w,
-                    h: 9.0,
-                    kind: WKind::Text {
-                        text: tr(Self::title(page)),
-                        color: u32::MAX,
-                        centered: true,
-                    },
-                    list: false,
-                    row: 0,
-                });
-                let row_left = cx - 170.0;
-                let scrollbar_x = row_left + 340.0 + 6.0 + 2.0;
-                let list_start = out.len();
-                let mut y = top + 2.0 - self.scroll;
-                let pad = &s.controller;
-                for (action, _) in gamepad::ACTIONS {
-                    rows.begin(&out, y);
-                    out.push(Widget {
-                        x: row_left + 2.0,
-                        y: y + 6.0,
-                        w: 200.0,
-                        h: 9.0,
-                        kind: WKind::Text {
-                            text: tr(gamepad::action_caption(action)),
-                            color: u32::MAX,
-                            centered: false,
-                        },
-                        list: false,
-                        row: 0,
-                    });
-                    let mut message = match pad.binding(action) {
-                        Some(b) => {
-                            let [r, g, bl] = b.color(self.pad_style);
-                            Text::literal(b.label(self.pad_style))
-                                .with_color(u32::from(r) << 16 | u32::from(g) << 8 | u32::from(bl))
-                        }
-                        None => tr("key.keyboard.unknown"),
-                    };
-                    if pad.conflicts(action) {
-                        message = Text::literal("[ ")
-                            .append(message)
-                            .append(" ]")
-                            .with_color(text::YELLOW);
-                    }
-                    if self.selected_pad_action == Some(*action) {
-                        message = Text::literal("> ")
-                            .append(message.with_style(&Style {
-                                underlined: Some(true),
-                                ..Style::default()
-                            }))
-                            .append(" <")
-                            .with_color(text::YELLOW);
-                    }
-                    let reset_x = scrollbar_x - 50.0 - 10.0;
-                    let change_x = reset_x - 5.0 - 75.0;
-                    out.push(button(change_x, y, 75.0, message, Act::PadKey(action)));
-                    let reset = button(
-                        reset_x,
-                        y,
-                        50.0,
-                        tr("controls.reset"),
-                        Act::ResetPadKey(action),
-                    );
-                    out.push(if pad.is_default(action) {
-                        inactive(reset)
-                    } else {
-                        reset
-                    });
-                    y += 20.0;
-                    rows.end(&mut out, y);
-                }
-                content = y + self.scroll - top + 2.0;
-                out[list_start..].iter_mut().for_each(|w| w.list = true);
-                out.push(button(
-                    cx - 154.0,
-                    h - 27.0,
-                    150.0,
-                    tr("controls.resetAll"),
-                    Act::ResetPadKeys,
-                ));
-                out.push(button(cx + 4.0, h - 27.0, 150.0, tr("gui.done"), Act::Done));
-            }
-            Page::Language => {
-                top = 36.0;
-                bottom = h - 53.0;
-                out.push(Widget {
-                    x: 0.0,
-                    y: 4.0,
-                    w,
-                    h: 9.0,
-                    kind: WKind::Text {
-                        text: tr(Self::title(page)),
-                        color: u32::MAX,
-                        centered: true,
-                    },
-                    list: false,
-                    row: 0,
-                });
-                self.language_search.x = cx - 100.0;
-                self.language_search.y = 17.0;
-                let query = self.language_search.value.to_lowercase();
-                let current = self
-                    .language_choice
-                    .clone()
-                    .unwrap_or_else(|| s.language.clone());
-                if std::mem::take(&mut self.center_language)
-                    && let Some(i) = self.languages.iter().position(|l| l.code == current)
-                {
-                    // AbstractSelectionList.centerScrollOn.
-                    self.scroll = (i as f32 * 18.0 + 9.0 - (bottom - top) / 2.0).max(0.0);
-                }
-                let list_start = out.len();
-                let mut y = top + 2.0 - self.scroll;
-                for l in &self.languages {
-                    if !query.is_empty()
-                        && !l.label().to_lowercase().contains(&query)
-                        && !l.code.contains(&query)
-                    {
-                        continue;
-                    }
-                    rows.begin(&out, y);
-                    out.push(Widget {
-                        x: cx - 110.0,
-                        y,
-                        w: 220.0,
-                        h: 18.0,
-                        kind: WKind::LanguageRow {
-                            label: Text::literal(l.label()),
-                            selected: l.code == current,
-                            code: l.code.clone(),
-                        },
-                        list: false,
-                        row: 0,
-                    });
-                    y += 18.0;
-                    rows.end(&mut out, y);
-                }
-                content = y + self.scroll - top + 2.0;
-                out[list_start..].iter_mut().for_each(|w| w.list = true);
-                out.push(Widget {
-                    x: 0.0,
-                    y: h - 45.0,
-                    w,
-                    h: 9.0,
-                    kind: WKind::Text {
-                        text: tr("options.languageAccuracyWarning"),
-                        color: rgba(0xBA, 0xBA, 0xBA, 255),
-                        centered: true,
-                    },
-                    list: false,
-                    row: 0,
-                });
-                out.push(button(
-                    cx - 154.0,
-                    h - 28.0,
-                    150.0,
-                    tr("options.font"),
-                    Act::Push(Page::Font),
-                ));
-                out.push(button(cx + 4.0, h - 28.0, 150.0, tr("gui.done"), Act::Done));
-            }
-            // Drawn by `pack_screen`.
-            Page::Packs => {}
-            _ => {
-                if matches!(page, Page::Video | Page::Controls) {
-                    top = 38.0;
-                }
-                out.push(Widget {
-                    x: 0.0,
-                    y: if matches!(page, Page::Video | Page::Controls) {
-                        4.0
-                    } else {
-                        12.0
-                    },
-                    w,
-                    h: 9.0,
-                    kind: WKind::Text {
-                        text: Self::pack_page_title(s, page)
-                            .unwrap_or_else(|| tr(Self::title(page))),
-                        color: u32::MAX,
-                        centered: true,
-                    },
-                    list: false,
-                    row: 0,
-                });
-                let list_start = out.len();
-                let mut y = top + 2.0 - self.scroll;
-                for row in self.list_rows(s) {
-                    rows.begin(&out, y);
-                    match row {
-                        Row::Header(key) => {
-                            let padding = if y + self.scroll <= top + 2.0 {
-                                0.0
-                            } else {
-                                18.0
-                            };
-                            let label = tr(key).with_style(&Style {
-                                bold: Some(true),
-                                underlined: Some(true),
-                                ..Style::default()
-                            });
-                            out.push(Widget {
-                                x: 0.0,
-                                y: y + 2.0 + padding + 4.0,
-                                w,
-                                h: 9.0,
-                                kind: WKind::Text {
-                                    text: label,
-                                    color: u32::MAX,
-                                    centered: true,
-                                },
-                                list: false,
-                                row: 0,
-                            });
-                            y += padding + 18.0;
-                        }
-                        Row::Note(text) => {
-                            out.push(Widget {
-                                x: 0.0,
-                                y: y + 4.0,
-                                w,
-                                h: 9.0,
-                                kind: WKind::Text {
-                                    text: Text::literal(text),
-                                    color: 0xFFA0A0A0,
-                                    centered: true,
-                                },
-                                list: false,
-                                row: 0,
-                            });
-                            y += 16.0;
-                        }
-                        Row::Big(opt) => {
-                            out.push(option_widget(s, opt, cx - 155.0, y + 2.0, 310.0));
-                            y += 25.0;
-                        }
-                        Row::Pair(a, b) => {
-                            out.push(option_widget(s, a, cx - 155.0, y + 2.0, 150.0));
-                            if let Some(b) = b {
-                                out.push(option_widget(s, b, cx + 5.0, y + 2.0, 150.0));
-                            }
-                            y += 25.0;
-                        }
-                        Row::Buttons(mut a, b) => {
-                            a.x = cx - 155.0;
-                            a.y = y + 2.0;
-                            out.push(a);
-                            if let Some(mut b) = b {
-                                b.x = cx + 5.0;
-                                b.y = y + 2.0;
-                                out.push(b);
-                            }
-                            y += 25.0;
-                        }
-                    }
-                    rows.end(&mut out, y);
-                }
-                content = y + self.scroll - top + 2.0;
-                out[list_start..].iter_mut().for_each(|w| w.list = true);
-                let folder = match page {
-                    Page::Mods => Some(("horizon.mods.open_folder", Act::OpenModFolder)),
-                    Page::ShaderPacks => Some(("pack.openFolder", Act::OpenShaderPackFolder)),
-                    Page::ShaderOptions => Some(("controls.reset", Act::ShaderReset)),
-                    Page::NativePackOptions(i, _) => {
-                        Some(("controls.reset", Act::NativePackReset(i)))
-                    }
-                    _ => None,
-                };
-                if let Some((label, act)) = folder {
-                    out.push(button(cx - 154.0, h - 27.0, 150.0, tr(label), act));
-                    out.push(button(cx + 4.0, h - 27.0, 150.0, tr("gui.done"), Act::Done));
-                } else {
-                    out.push(done(h - 27.0));
-                }
-            }
-        }
-        // Layout may change the offset (language centering), or the list may
-        // shrink after a resize/search. Correct the rows in this same frame.
-        let previous_scroll = self.scroll;
-        self.clamp_scroll(top, bottom, content);
-        for widget in &mut out {
-            if widget.list {
-                widget.y += previous_scroll - self.scroll;
-            }
-        }
-        self.row_bands = rows
-            .bands
-            .into_iter()
-            .map(|band| band.map(|y| y + previous_scroll - self.scroll))
-            .collect();
-        (out, top, bottom, content)
-=======
     /// `OptionsList.addHeader` (and `KeyBindsList.CategoryEntry`): a section
     /// heading of a list (`Row::Header`, `Row::Heading`), at `y` — a
     /// focusable text widget, centred, 18 tall with its top padding.
@@ -4285,7 +3588,6 @@ impl OptionsUi {
             row: 0,
         });
         *y += padding + 18.0;
->>>>>>> c666da0c
     }
     fn clamp_scroll(&mut self, top: f32, bottom: f32, content: f32) {
         let max = (content - (bottom - top)).max(0.0);
@@ -4702,29 +4004,6 @@ impl OptionsUi {
                                 events.push(Event::Changed);
                             }
                         }
-<<<<<<< HEAD
-                        Act::Key(name) => self.selected_key = Some(name),
-                        Act::KeyboardProfile => {
-                            s.keypad.enabled = !s.keypad.enabled;
-                            self.scroll = 0.0;
-                            self.selected_key = None;
-                            events.push(Event::Changed);
-                        }
-                        Act::ResetKey(name) => {
-                            if name.starts_with("key.keypad.") {
-                                s.keypad.bindings.remove(name);
-                            } else {
-                                s.keys.set(name, KeyBinds::default_of(name));
-                            }
-                            events.push(Event::Changed);
-                        }
-                        Act::ResetKeys => {
-                            if s.keypad.enabled {
-                                s.keypad.bindings.clear();
-                            } else {
-                                s.keys.reset_all();
-                            }
-=======
                         Act::PlayMusicTrack(event, track) => {
                             events.push(Event::PlayMusicTrack(event.clone(), track.clone()));
                         }
@@ -4745,7 +4024,6 @@ impl OptionsUi {
                         Act::ResetKeys => {
                             s.reset_bindings();
                             s.mods.keys.clear();
->>>>>>> c666da0c
                             events.push(Event::Changed);
                         }
                         Act::ModKey(i, k) => {
@@ -4790,99 +4068,14 @@ impl OptionsUi {
                             crate::pvp::apply_preset(s);
                             events.push(Event::Changed);
                         }
-<<<<<<< HEAD
-                        Act::ResetPadKeys => {
-                            s.controller.reset_bindings();
-                            events.push(Event::Changed);
-                        }
-                        Act::ToggleMod(i) => {
-                            s.mods.toggle(i);
-                            events.push(Event::Changed);
-                        }
-                        Act::ModSettings(i) => {
-                            events.push(Event::ButtonClick);
-                            if s.mods.installed.get(i).is_some_and(|m| m.native.is_some()) {
-                                self.push(Page::NativeMod(i));
-                                events.push(Event::NativeSettings(i));
-                            } else {
-                                events.push(Event::ModSettings(i));
-                            }
-                        }
-                        Act::NativeKey(i, k) => {
-                            self.selected_key = Some(NATIVE_KEY);
-                            self.selected_native_key = Some((i, k));
-                        }
-                        Act::NativeButton(i, b) => events.push(Event::NativeButton(i, b)),
-                        Act::OpenModFolder => events.push(Event::OpenModFolder),
-                        Act::PickShaderPack(i) => {
-                            if let Some(pack) = s.shader_packs.get(i) {
-                                s.horizon.shader_pack = if s.horizon.shader_pack == pack.file {
-                                    String::new()
-                                } else {
-                                    pack.file.clone()
-                                };
-                                events.push(Event::ShaderPack);
-                            }
-                        }
-                        Act::OpenShaderPackFolder => events.push(Event::OpenShaderPackFolder),
-                        Act::ShaderOptions => {
-                            s.shader_options = None;
-                            self.push(Page::ShaderOptions);
-                            events.push(Event::OpenShaderOptions);
-                        }
-                        Act::ShaderOption(name) => {
-                            if let Some(options) = &mut s.shader_options {
-                                if self.shift {
-                                    options.reset_option(&name);
-                                } else {
-                                    options.cycle(&name, false);
-                                }
-                            }
-                        }
-                        Act::ShaderScreen(screen) => {
-                            if let Some(options) = &mut s.shader_options {
-                                options.path.push(screen);
-                                self.scroll = 0.0;
-                            }
-                        }
-                        Act::ShaderProfile => {
-                            if let Some(options) = &mut s.shader_options {
-                                options.next_profile();
-                            }
-                        }
-                        Act::ShaderReset => {
-                            if let Some(options) = &mut s.shader_options {
-                                options.reset();
-                            }
-                        }
-                        Act::NativePackOptions(i) => {
-                            self.push(Page::NativePackOptions(i, 0));
-                        }
-                        Act::NativePackOption(pack, option) => {
-                            if let Some(entry) = s.shader_packs.get_mut(pack)
-                                && entry.step_option(option, false, self.shift)
-                            {
-                                events.push(Event::NativePackOptions(pack));
-                            }
-                        }
-                        Act::NativePackReset(pack) => {
-                            if let Some(entry) = s.shader_packs.get_mut(pack) {
-                                entry.reset_options();
-                                events.push(Event::NativePackOptions(pack));
-                            }
-                        }
-                        Act::Credits => events.push(Event::Credits),
-                        Act::CopyAgentDetails => events.push(Event::CopyAgentDetails),
-                        #[cfg(target_os = "android")]
-                        Act::TouchControls => events.push(Event::TouchControls),
-=======
                         Act::HudEditor => events.push(Event::HudEditor),
                         Act::AccessibilityHelp => events.push(Event::AccessibilityHelp),
                         Act::Credits => events.push(Event::Credits),
                         Act::CopyAgentDetails => events.push(Event::CopyAgentDetails),
+                        #[cfg(target_os = "android")]
+                        Act::TouchControls => events.push(Event::TouchControls),
                         Act::ToggleRecording => events.push(Event::ToggleRecording),
                         Act::ExportRepro => events.push(Event::ExportRepro),
->>>>>>> c666da0c
                         Act::None => {}
                     }
                 }
@@ -5106,24 +4299,6 @@ impl OptionsUi {
                 Vec::new()
             }
         }
-    }
-    /// Touch uses direct manipulation rather than sticky keyboard selection.
-    /// Text-editor focus is independent and is retained for the IME.
-    pub fn touch_start(&mut self) {
-        self.focus = None;
-        self.graphics.focus = None;
-    }
-    /// A touchscreen scroll moves the list, never the last focused or hovered
-    /// option. Keep physical wheel handling in `wheel` separate.
-    pub fn touch_scroll(
-        &mut self,
-        s: &Settings,
-        size: (f32, f32),
-        cursor: (f32, f32),
-        amount: f32,
-    ) {
-        self.touch_start();
-        self.scroll_at(s, size, cursor, amount);
     }
     /// The mouse wheel at the cursor.
     pub fn scroll_at(&mut self, s: &Settings, size: (f32, f32), cursor: (f32, f32), amount: f32) {
@@ -5466,16 +4641,8 @@ impl OptionsUi {
             s.mods.set_binding(&id, &mapping, &value, modifiers);
             return vec![Event::Changed];
         }
-<<<<<<< HEAD
-        if name.starts_with("key.keypad.") {
-            s.keypad.set(name, value);
-        } else if !s.extras.set_key(name, value.clone()) && !s.horizon.set_key(name, value.clone())
-        {
-            s.keys.set(name, &value);
-=======
         if !s.extras.set_key(name, value.clone()) {
             s.bind_key(name, &value);
->>>>>>> c666da0c
         }
         vec![Event::Changed]
     }
@@ -5969,102 +5136,12 @@ impl OptionsUi {
                             crate::pvp::apply_preset(s);
                             events.push(Event::Changed);
                         }
-<<<<<<< HEAD
-                        Act::ResetPadKeys => {
-                            s.controller.reset_bindings();
-                            events.push(Event::Changed);
-                        }
-                        Act::ToggleMod(i) => {
-                            s.mods.toggle(i);
-                            events.push(Event::Changed);
-                        }
-                        Act::ModSettings(i) => {
-                            self.focus = None;
-                            self.can_change_value = false;
-                            self.push(Page::NativeMod(i));
-                            events.push(Event::NativeSettings(i));
-                        }
-                        Act::NativeKey(i, k) => {
-                            self.selected_key = Some(NATIVE_KEY);
-                            self.selected_native_key = Some((i, k));
-                        }
-                        Act::NativeButton(i, b) => events.push(Event::NativeButton(i, b)),
-                        Act::OpenModFolder => events.push(Event::OpenModFolder),
-                        Act::PickShaderPack(i) => {
-                            if let Some(pack) = s.shader_packs.get(i) {
-                                s.horizon.shader_pack = if s.horizon.shader_pack == pack.file {
-                                    String::new()
-                                } else {
-                                    pack.file.clone()
-                                };
-                                events.push(Event::ShaderPack);
-                            }
-                        }
-                        Act::OpenShaderPackFolder => events.push(Event::OpenShaderPackFolder),
-                        // The shader options page's buttons, as a click does them.
-                        Act::ShaderOptions => {
-                            self.focus = None;
-                            self.can_change_value = false;
-                            s.shader_options = None;
-                            self.push(Page::ShaderOptions);
-                            events.push(Event::OpenShaderOptions);
-                        }
-                        Act::ShaderOption(name) => {
-                            if let Some(options) = &mut s.shader_options {
-                                if shift {
-                                    options.reset_option(&name);
-                                } else {
-                                    options.cycle(&name, false);
-                                }
-                            }
-                        }
-                        Act::ShaderScreen(screen) => {
-                            if let Some(options) = &mut s.shader_options {
-                                self.focus = None;
-                                options.path.push(screen);
-                                self.scroll = 0.0;
-                            }
-                        }
-                        Act::ShaderProfile => {
-                            if let Some(options) = &mut s.shader_options {
-                                options.next_profile();
-                            }
-                        }
-                        Act::ShaderReset => {
-                            if let Some(options) = &mut s.shader_options {
-                                options.reset();
-                            }
-                        }
-                        Act::NativePackOptions(i) => {
-                            self.push(Page::NativePackOptions(i, 0));
-                        }
-                        Act::NativePackOption(pack, option) => {
-                            if let Some(entry) = s.shader_packs.get_mut(pack)
-                                && entry.step_option(option, false, shift)
-                            {
-                                events.push(Event::NativePackOptions(pack));
-                            }
-                        }
-                        Act::NativePackReset(pack) => {
-                            if let Some(entry) = s.shader_packs.get_mut(pack) {
-                                entry.reset_options();
-                                events.push(Event::NativePackOptions(pack));
-                            }
-                        }
-                        Act::KeyboardProfile => {
-                            s.keypad.enabled = !s.keypad.enabled;
-                            self.scroll = 0.0;
-                            self.selected_key = None;
-                            events.push(Event::Changed);
-                        }
-                        #[cfg(target_os = "android")]
-                        Act::TouchControls => events.push(Event::TouchControls),
-=======
                         Act::HudEditor => events.push(Event::HudEditor),
                         Act::AccessibilityHelp => events.push(Event::AccessibilityHelp),
->>>>>>> c666da0c
                         Act::Credits => events.push(Event::Credits),
                         Act::CopyAgentDetails => events.push(Event::CopyAgentDetails),
+                        #[cfg(target_os = "android")]
+                        Act::TouchControls => events.push(Event::TouchControls),
                         Act::ToggleRecording => events.push(Event::ToggleRecording),
                         Act::ExportRepro => events.push(Event::ExportRepro),
                         Act::None => {}
@@ -6888,7 +5965,6 @@ mod tests {
             description: String::new(),
             problem: None,
             dev: false,
-            has_settings: false,
             native: Some(crate::mod_list::NativePage {
                 settings: vec![crate::mod_list::NativeSetting {
                     key: "trails".into(),
@@ -8032,7 +7108,6 @@ mod tests {
             description: String::new(),
             problem: None,
             dev: false,
-            has_settings: false,
             native: Some(crate::mod_list::NativePage {
                 mappings: vec![crate::mod_list::KeyMapping {
                     id: "zoom".into(),
@@ -9534,51 +8609,6 @@ mod tests {
     }
 
     #[test]
-    fn touch_scroll_after_click_moves_list_without_changing_options() {
-        let atlas = atlas();
-        let size = (480.0, 160.0);
-        for slider in [false, true] {
-            let mut settings = Settings::default();
-            let mut ui = OptionsUi::default();
-            ui.show(Page::Chat);
-            let (widgets, _, _, _) = ui.layout(&settings, size.0, size.1);
-            let widget = widgets
-                .iter()
-                .find(|w| {
-                    if slider {
-                        matches!(w.kind, WKind::Slider { .. })
-                    } else {
-                        matches!(
-                            w.kind,
-                            WKind::Button {
-                                act: Act::Cycle(_),
-                                ..
-                            }
-                        )
-                    }
-                })
-                .unwrap();
-            let cursor = (widget.x + widget.w / 2.0, widget.y + widget.h / 2.0);
-            ui.click(
-                &mut settings,
-                &atlas,
-                cursor.0,
-                cursor.1,
-                size,
-                [960, 320],
-                false,
-                false,
-            );
-            ui.release();
-            let before = (settings.chat_visibility, settings.chat_opacity);
-            ui.touch_scroll(&settings, size, cursor, -2.0);
-            assert_eq!(ui.scroll, 36.0);
-            assert_eq!((settings.chat_visibility, settings.chat_opacity), before);
-            assert!(ui.focus.is_none());
-        }
-    }
-
-    #[test]
     fn classic_scrollbar_drag_is_bounded_silent_and_stops_on_release() {
         let atlas = atlas();
         let size = (480.0, 160.0);
@@ -10422,43 +9452,6 @@ mod tests {
         assert!(acts.contains(&&Act::CopyAgentDetails));
         ui.stack = vec![Page::Main, Page::Controls];
         assert!(pushes(&mut ui).contains(&Page::Controller));
-    }
-    #[test]
-    fn touch_options_cycle_four_schemes_and_adjust_circle_and_sensitivity() {
-        let mut settings = Settings::default();
-        for i in 0..crate::touch::Mode::SCHEMES.len() {
-            let (mode, split, _) = crate::touch::Mode::SCHEMES[i];
-            assert_eq!(settings.touch.mode, mode);
-            assert_eq!(settings.touch.crosshair(), i == 0 || i == 3);
-            if mode == crate::touch::Mode::Dpad {
-                assert_eq!(settings.touch.split_controls, split);
-            }
-            Opt::TouchMode.cycle(&mut settings, false, [1280, 720]);
-        }
-        Opt::TouchAnalog.cycle(&mut settings, false, [1280, 720]);
-        Opt::TouchSprintButton.cycle(&mut settings, false, [1280, 720]);
-        assert!(settings.touch.analog_movement);
-        assert!(!settings.touch.visible(crate::touch::Control::Sprint));
-        Opt::TouchCircleSize.set_slider(&mut settings, 0.75);
-        assert_eq!(settings.touch.circle_size, 52.0);
-        Opt::TouchHorizontalMargin.set_slider(&mut settings, 0.5);
-        Opt::TouchVerticalMargin.set_slider(&mut settings, 1.0);
-        assert_eq!(settings.touch.horizontal_margin, 0.06);
-        assert_eq!(settings.touch.vertical_margin, 0.12);
-        Opt::DebugGuiScale.set_slider(&mut settings, 0.5);
-        assert_eq!(settings.file.int("debugGuiScale"), 3);
-        Opt::TouchSensitivity.set_slider(&mut settings, 0.0);
-        assert!((settings.touch.sensitivity - 0.1).abs() < 0.0001);
-        let mut ui = OptionsUi::default();
-        ui.push(Page::Touch);
-        let (widgets, _, _, _) = ui.layout(&settings, 427.0, 240.0);
-        assert!(widgets.iter().any(|w| matches!(
-            w.kind,
-            WKind::Slider {
-                opt: Opt::TouchCircleSize,
-                ..
-            }
-        )));
     }
 
     #[test]
