@@ -284,19 +284,6 @@ impl Arena {
         usage: wgpu::BufferUsages,
         page_bytes: u64,
     ) -> Self {
-<<<<<<< OURS
-        // 256 MiB pages, or less where the device's buffers are smaller.
-        let limits = device.limits();
-        let mut bytes = limits.max_buffer_size.min(PAGE_BYTES);
-        // A storage arena binds the whole page. Mobile Vulkan devices commonly
-        // allow 1 GiB buffers but only 128 MiB per shader storage binding.
-        if usage.contains(wgpu::BufferUsages::STORAGE) {
-            bytes = bytes.min(limits.max_storage_buffer_binding_size);
-        }
-||||||| BASE
-        // 256 MiB pages, or less where the device's buffers are smaller.
-        let bytes = device.limits().max_buffer_size.min(PAGE_BYTES);
-=======
         // Pages of `page_bytes`, or less where the device's buffers (or the
         // storage bindings that read them whole) are smaller.
         let limits = device.limits();
@@ -304,7 +291,6 @@ impl Arena {
         if usage.contains(wgpu::BufferUsages::STORAGE) {
             bytes = bytes.min(limits.max_storage_buffer_binding_size);
         }
->>>>>>> THEIRS
         let page_limit = (bytes / stride) / GRAIN * GRAIN;
         let growth_limit = if cfg!(all(target_os = "android", target_pointer_width = "64")) {
             ((32 * 1024 * 1024 / stride) / GRAIN * GRAIN)
@@ -747,22 +733,17 @@ impl Arena {
     /// ranges can take. `None` when the arena is dense enough or already
     /// emptying a page.
     pub fn sparsest(&self) -> Option<u32> {
-<<<<<<< OURS
-        // Scale the compaction floor with `growth_limit` so mobile arenas (8-32 MiB pages)
-        // compact fragmented pages instead of waiting for desktop's 128 MiB threshold.
-        let min_free = COMPACT_MIN_FREE.min((self.growth_limit * self.stride / 2).max(4 << 20));
+        // Scale the compaction floor with `growth_limit`: mobile arenas have 8-32 MiB pages.
+        let min_free = self
+            .compact_min_free
+            .min((self.growth_limit * self.stride / 2).max(4 << 20));
         self.sparsest_from(min_free)
-||||||| BASE
-        self.sparsest_from(COMPACT_MIN_FREE)
-=======
-        self.sparsest_from(self.compact_min_free)
     }
     /// `sparsest` after terrain has settled: one page may be reclaimed even
     /// when less than half of the arena is free, provided its ranges fit in
     /// other pages.
     pub fn sparsest_after_settle(&self) -> Option<u32> {
         self.sparsest_after_settle_from(self.compact_min_free)
->>>>>>> THEIRS
     }
     /// `sparsest` for an arena with at least `min_free` bytes in free ranges.
     fn sparsest_from(&self, min_free: u64) -> Option<u32> {

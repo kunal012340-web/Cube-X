@@ -1108,7 +1108,6 @@ impl Hdr {
         label: &'static str,
         timing: Option<&mut super::pack_timing::PassTiming>,
     ) {
-<<<<<<< OURS
         Self::draw_output(encoder, pipeline, group, target, false);
     }
     fn draw_output(
@@ -1121,10 +1120,6 @@ impl Hdr {
         #[cfg(not(target_os = "android"))]
         let _ = presentation;
         let view = target.create_view(&Default::default());
-||||||| BASE
-        let view = target.create_view(&Default::default());
-=======
->>>>>>> THEIRS
         let attachments = [Some(wgpu::RenderPassColorAttachment {
             view,
             resolve_target: None,

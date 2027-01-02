@@ -193,15 +193,12 @@ not a separate third-party asset or license. See `CREDITS-GreatDocBrown.txt` bes
 license (`crates/horizon-theme/icons/pixel/LICENSE-pixelarticons.txt`). `star.svg` is Horizon's own, drawn on
 the same grid.
 
-<<<<<<< OURS
 ## winit
 
 `third_party/winit` is [winit](https://github.com/rust-windowing/winit) 0.30.13,
 licensed under Apache-2.0 (see `third_party/winit/LICENSE`). The Android backend
 has local mouse and modifier-event fixes described in `third_party/winit/PATCHES.md`.
 
-||||||| BASE
-=======
 ## Hugeicons
 
 `crates/horizon-theme/icons/glass/*.svg` are icons from the free set of
@@ -213,7 +210,6 @@ stroke in `currentColor`.
 [Simple Icons](https://github.com/simple-icons/simple-icons) 13.21.0 (CC0 1.0). The logo is Discord's
 trademark, used only on the button that opens Horizon's Discord server.
 
->>>>>>> THEIRS
 ## AMD FidelityFX SDK (FSR 3.1 frame generation)
 
 `crates/horizon-client-render/src/gfx/frame_gen/optical_flow.wgsl` and `interpolation.wgsl` are
@@ -252,7 +248,6 @@ with Microsoft accounts
 The four-square Microsoft symbol in `launcher/src/microsoft.rs` reproduces the squares, positions and
 colours of Microsoft's official `ms-symbollockup_mssymbol_19.svg` from that page, unmodified. Microsoft
 and its logo are trademarks of the Microsoft group of companies; Horizon is not endorsed by Microsoft.
-<<<<<<< OURS
 
 
 ## Statically bundled Android mods
@@ -265,8 +260,6 @@ copyright 2026 d3grando, MIT. Exact revisions and adaptation notes are recorded 
 module retains its full MIT LICENSE. Changes provide static Android hook
 adapters, opt-in configuration, profile-state reset and compatibility guards.
 These are a fixed compiled set, not support for loading arbitrary native mods.
-||||||| BASE
-=======
 
 ## CIT Resewn
 
@@ -480,4 +473,3 @@ NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FO
 OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
->>>>>>> THEIRS

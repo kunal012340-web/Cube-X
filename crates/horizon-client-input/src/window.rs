@@ -187,18 +187,11 @@ pub fn chosen_present_mode(
     vsync: bool,
     setting: Option<PresentMode>,
 ) -> Option<PresentMode> {
-<<<<<<< HEAD
-    // A Mailbox present can block for seconds in Android's GLES/Vulkan
-    // drivers (seen on Mali) and ANR the activity during loading. The
-    // Android surface avoids Mailbox and presents via Immediate when VSync is off,
-    // or Fifo when VSync is on.
+    // A Mailbox present can block for seconds in Android's GLES/Vulkan drivers (seen on
+    // Mali) and ANR the activity, so Android has its own choice.
     if cfg!(target_os = "android") {
         return android_chosen_present_mode(supported, vsync, setting);
     }
-    setting
-        .filter(|m| !vsync && supported.contains(m))
-        .or_else(|| vsync_present_mode(supported, vsync))
-=======
     match setting {
         Some(PresentMode::Mailbox) if !vsync => [PresentMode::Mailbox, PresentMode::Fifo]
             .into_iter()
@@ -207,7 +200,6 @@ pub fn chosen_present_mode(
         Some(mode) if !vsync && supported.contains(&mode) => Some(mode),
         _ => vsync_present_mode(supported, vsync),
     }
->>>>>>> c666da0c
 }
 
 /// `FramerateLimiter.limitDisplayFPS` with an injectable clock so the sleep

@@ -226,15 +226,9 @@ pub fn wanted(adapter: &wgpu::Adapter, device: &wgpu::Device) -> bool {
 
 /// Whether frames without a shader pack's terrain draw flat: where the backend
 /// emulates multi-draw (Metal, past `MIN_SECTIONS`), on Intel Gen11/Gen12's Vulkan
-<<<<<<< OURS
-/// driver, or with `HORIZON_FLAT_DRAWS=1`. On Android Vulkan, direct per-page
-/// batched draws are preserved by default to prevent chunk displacement.
-||||||| BASE
-/// driver, or with `HORIZON_FLAT_DRAWS=1`. Elsewhere per-section draws stay.
-=======
 /// driver, on Qualcomm's Adreno under DirectX 12, or with `HORIZON_FLAT_DRAWS=1`.
 /// Elsewhere per-section draws stay.
->>>>>>> THEIRS
+/// On Android Vulkan, direct per-page batched draws stay the default (chunk displacement).
 pub fn for_vanilla(info: &wgpu::AdapterInfo) -> bool {
     std::env::var("HORIZON_FLAT_DRAWS").as_deref() == Ok("1")
         || info.backend == wgpu::Backend::Metal

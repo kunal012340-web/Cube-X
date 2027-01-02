@@ -869,29 +869,12 @@ impl Cull {
     pub fn features(adapter: &wgpu::Adapter) -> wgpu::Features {
         adapter.features() & wgpu::Features::SHADER_EARLY_DEPTH_TEST
     }
-<<<<<<< OURS
-    /// Where the device can run the test, if it can: Vulkan with early
-    /// depth tests, or Metal, both drawing an indirect multi-draw's entries
-    /// with the instance counts the GPU wrote, with fragment shaders that
-    /// write storage.
-    pub fn supported(adapter: &wgpu::Adapter, device: &wgpu::Device) -> Option<DepthTest> {
-        if cfg!(target_os = "android") {
-            return None;
-        }
-        let depth_test = match adapter.get_info().backend {
-            wgpu::Backend::Vulkan
-||||||| BASE
-    /// Where the device can run the test, if it can: Vulkan with early
-    /// depth tests, or Metal, both drawing an indirect multi-draw's entries
-    /// with the instance counts the GPU wrote, with fragment shaders that
-    /// write storage.
-    pub fn supported(adapter: &wgpu::Adapter, device: &wgpu::Device) -> Option<DepthTest> {
-        let depth_test = match adapter.get_info().backend {
-            wgpu::Backend::Vulkan
-=======
     /// The raster occlusion backend this adapter and device support (`Early` on
     /// Vulkan/GL with early depth tests, `InShader` on Metal/DX12/Adreno), if any.
     pub fn supported_raster(adapter: &wgpu::Adapter, device: &wgpu::Device) -> Option<DepthTest> {
+        if cfg!(target_os = "android") {
+            return None;
+        }
         if !device
             .features()
             .contains(wgpu::Features::INDIRECT_FIRST_INSTANCE)
@@ -909,7 +892,6 @@ impl Cull {
             // execution (#15633).
             wgpu::Backend::Gl if is_nouveau(&info) => return None,
             wgpu::Backend::Vulkan | wgpu::Backend::Gl
->>>>>>> THEIRS
                 if device
                     .features()
                     .contains(wgpu::Features::SHADER_EARLY_DEPTH_TEST) =>
