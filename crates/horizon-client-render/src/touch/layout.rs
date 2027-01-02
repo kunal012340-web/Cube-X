@@ -58,16 +58,6 @@ impl Mode {
         (Self::Dpad, false, "D-Pad & tap to interact"),
         (Self::Dpad, true, "D-Pad & aim crosshair"),
     ];
-<<<<<<< HEAD
-    pub fn index(self) -> usize {
-        match self {
-            Self::Crosshair => 0,
-            Self::Tap => 1,
-            Self::Dpad => 2,
-        }
-    }
-}
-=======
 
     /// This mode's row in [`Settings::layouts`].
     pub fn index(self) -> usize {
@@ -77,7 +67,6 @@ impl Mode {
 
 /// The built-in controls. The order is the index into a layout row and into
 /// `button_visibility`, so new controls go at the end.
->>>>>>> c666da0c
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Control {
     Move,
@@ -95,13 +84,10 @@ pub enum Control {
     Offhand,
     Shield,
 }
-<<<<<<< HEAD
-=======
 
 /// How many built-in controls a layout row holds.
 pub const CONTROLS: usize = Control::ALL.len();
 
->>>>>>> c666da0c
 impl Control {
     pub const ALL: [Self; 14] = [
         Self::Move,
@@ -119,11 +105,8 @@ impl Control {
         Self::Offhand,
         Self::Shield,
     ];
-<<<<<<< HEAD
-=======
 
     /// The name the layout editor shows.
->>>>>>> c666da0c
     pub fn name(self) -> &'static str {
         match self {
             Self::Move => "Movement",
@@ -341,170 +324,14 @@ pub struct Placement {
     pub center: [f32; 2],
     pub size: f32,
     pub opacity: f32,
-<<<<<<< HEAD
-    /// GoyControl Pass-through: dragging on this button also turns the camera.
-    #[serde(default)]
-    pub passthrough: bool,
-    /// GoyControl Toggle mode: tapping latches the button on/off until tapped again.
-    #[serde(default)]
-    pub toggleable: bool,
-    /// GoyControl Swipeable: sliding a finger from outside onto this button activates it.
-    #[serde(default)]
-    pub swipeable: bool,
-    /// Button shape: 0 = Rounded, 1 = Square (Sharp 0px), 2 = Round/Circle, 3 = CutOctagon, 4 = Diamond, 5 = Hexagon, 6 = Triangle.
-    #[serde(default)]
-    pub shape: u8,
-    /// Optional vector icon badge (0 = None/Text only, 1..=12 = built-in vector icon).
-    #[serde(default)]
-    pub icon_id: u8,
-    /// Independent horizontal expansion ratio (drag right/left handle).
-    #[serde(default = "default_one")]
-    pub width_ratio: f32,
-    /// Independent vertical expansion ratio (drag bottom/top handle).
-    #[serde(default = "default_one")]
-    pub height_ratio: f32,
-    /// Component Style Manager: false = Default (MCPE look), true = Static (GoyControl look).
-    #[serde(default)]
-    pub use_goy_style: bool,
-    #[serde(default = "default_stroke_size")]
-    pub stroke_size: f32,
-    #[serde(default)]
-    pub stroke_margin: f32,
-    #[serde(default = "default_roundness")]
-    pub stroke_roundness: f32,
-    #[serde(default = "default_stroke_color")]
-    pub stroke_color: u32,
-    #[serde(default = "default_button_color")]
-    pub button_color: u32,
-    #[serde(default = "default_shadow_size")]
-    pub shadow_size: f32,
-    #[serde(default = "default_shadow_color")]
-    pub shadow_color: u32,
-    #[serde(default = "default_roundness")]
-    pub roundness: f32,
-    #[serde(default = "default_click_color")]
-    pub on_click_color: u32,
-    #[serde(default = "default_click_stroke")]
-    pub on_click_stroke_color: u32,
-    #[serde(default = "default_toggle_color")]
-    pub on_toggle_color: u32,
-    #[serde(default = "default_toggle_stroke")]
-    pub on_toggle_stroke_color: u32,
-    /// Whether this control/button is visible while playing in the 3D world.
-    #[serde(default = "default_true")]
-    pub visible_in_game: bool,
-    /// Whether this control/button is visible & interactive while a menu/inventory/title screen is open.
-    #[serde(default)]
-    pub visible_in_menu: bool,
-}
-impl Placement {
-    pub fn new(x: f32, y: f32, size: f32) -> Self {
-=======
 }
 
 impl Placement {
     pub const fn new(x: f32, y: f32, size: f32) -> Self {
->>>>>>> c666da0c
         Self {
             center: [x, y],
             size,
             opacity: 0.65,
-<<<<<<< HEAD
-            passthrough: false,
-            toggleable: false,
-            swipeable: false,
-            shape: 0,
-            icon_id: 0,
-            width_ratio: 1.0,
-            height_ratio: 1.0,
-            use_goy_style: false,
-            stroke_size: 1.6,
-            stroke_margin: 0.0,
-            stroke_roundness: 10.0,
-            stroke_color: 0xFF8A7AE6,
-            button_color: 0xFF1E1B2E,
-            shadow_size: 0.0,
-            shadow_color: 0x96000000,
-            roundness: 10.0,
-            on_click_color: 0xFF423675,
-            on_click_stroke_color: 0xFFD0BCFF,
-            on_toggle_color: 0xFF543B94,
-            on_toggle_stroke_color: 0xFFEADDFF,
-            visible_in_game: true,
-            visible_in_menu: false,
-        }
-    }
-    pub fn rect(self, aspect: f32) -> [f32; 4] {
-        let wr = if self.width_ratio.is_finite() && self.width_ratio > 0.05 {
-            self.width_ratio
-        } else {
-            1.0
-        };
-        let hr = if self.height_ratio.is_finite() && self.height_ratio > 0.05 {
-            self.height_ratio
-        } else {
-            1.0
-        };
-        let sx = (self.size * wr) / aspect.max(0.1);
-        let sy = self.size * hr;
-        [self.center[0] - sx / 2.0, self.center[1] - sy / 2.0, sx, sy]
-    }
-    pub fn sanitize(&mut self) {
-        if !self.size.is_finite() {
-            self.size = 0.15;
-        }
-        if !self.opacity.is_finite() {
-            self.opacity = 0.65;
-        }
-        self.size = self.size.clamp(0.045, 0.45);
-        self.opacity = self.opacity.clamp(0.0, 1.0);
-        self.shape = self.shape.min(6);
-        self.icon_id = self.icon_id.min(12);
-        self.width_ratio = if self.width_ratio.is_finite() && self.width_ratio > 0.05 {
-            self.width_ratio.clamp(0.4, 3.2)
-        } else {
-            1.0
-        };
-        self.height_ratio = if self.height_ratio.is_finite() && self.height_ratio > 0.05 {
-            self.height_ratio.clamp(0.4, 3.2)
-        } else {
-            1.0
-        };
-        self.stroke_size = if self.stroke_size.is_finite() {
-            self.stroke_size.clamp(0.0, 8.0)
-        } else {
-            1.6
-        };
-        self.stroke_margin = if self.stroke_margin.is_finite() {
-            self.stroke_margin.clamp(-4.0, 8.0)
-        } else {
-            0.0
-        };
-        self.stroke_roundness = if self.stroke_roundness.is_finite() {
-            self.stroke_roundness.clamp(0.0, 50.0)
-        } else {
-            10.0
-        };
-        self.shadow_size = if self.shadow_size.is_finite() {
-            self.shadow_size.clamp(0.0, 12.0)
-        } else {
-            0.0
-        };
-        self.roundness = if self.roundness.is_finite() {
-            self.roundness.clamp(0.0, 50.0)
-        } else {
-            10.0
-        };
-        for c in &mut self.center {
-            *c = if c.is_finite() {
-                c.clamp(0.025, 0.975)
-            } else {
-                0.5
-            };
-        }
-    }
-}
-=======
         }
     }
 
@@ -537,7 +364,6 @@ pub const HIDDEN: u8 = 2;
 
 /// The player's touch layout, saved as JSON. Missing fields take their
 /// defaults, so later options can be added without resetting a saved file.
->>>>>>> c666da0c
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -2434,27 +2260,6 @@ impl Settings {
             _ => true,
         }
     }
-<<<<<<< HEAD
-    pub fn control_label(&self, c: Control) -> &str {
-        let custom = self.control_labels[c as usize].trim();
-        if custom.is_empty() {
-            c.name()
-        } else {
-            custom
-        }
-    }
-    pub fn slot(&self, c: Control) -> usize {
-        match c {
-            Control::Jump if self.mode == Mode::Dpad && self.swap_jump_sneak => {
-                Control::Sneak as usize
-            }
-            Control::Sneak if self.mode == Mode::Dpad && self.swap_jump_sneak => {
-                Control::Jump as usize
-            }
-            _ => c as usize,
-        }
-    }
-=======
 
     /// The layout slot a control is drawn in (jump and sneak may trade places).
     pub fn slot(&self, c: Control) -> usize {
@@ -2467,7 +2272,6 @@ impl Settings {
     }
 
     /// Where a control is in the current scheme, mirrored for left hands.
->>>>>>> c666da0c
     pub fn placement(&self, c: Control) -> Placement {
         let mut p = self.layouts[self.mode.index()][self.slot(c)];
         if self.left_handed {
@@ -2476,11 +2280,8 @@ impl Settings {
         p
     }
 }
-<<<<<<< HEAD
-=======
 
 /// Whether `p` lies in the rectangle `[x, y, w, h]` (edges included).
->>>>>>> c666da0c
 pub fn contains([x, y, w, h]: [f32; 4], p: [f32; 2]) -> bool {
     (x..=x + w).contains(&p[0]) && (y..=y + h).contains(&p[1])
 }

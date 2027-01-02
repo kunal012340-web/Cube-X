@@ -18,12 +18,8 @@
 use std::collections::HashMap;
 
 use glam::{DMat4, DVec3};
-<<<<<<< HEAD
-use horizon_shaders::{Format, Group, Kind, Post};
-=======
 use horizon_shaders::{BUFFERS, Format, Group, Kind, Post, SHADOW_COLORS};
 use smallvec::SmallVec;
->>>>>>> c666da0c
 
 use super::pack_draw::DrawUniforms;
 use super::pack_entities::{PROGRAMS, PackEntities};
@@ -770,16 +766,9 @@ struct Pass {
     image_copies: u64,
     /// The pack's images a compute pass's loads read as they were before it: copied first.
     snapshots: u64,
-<<<<<<< HEAD
-    /// `[scale, x, y]` of `scale.<program>` when not `[1, 0, 0]`: draws into that sub-viewport.
-    viewport: Option<[f32; 3]>,
-    /// `hz_depth_linear`: `1.0` where a depth sampler uses hardware linear filtering.
-    depth_linear: [f32; 4],
-=======
     /// `scale.<program>` (scale, offset x, offset y): the pass draws only that part of its
     /// buffers and keeps the rest.
     viewport: Option<[f32; 3]>,
->>>>>>> c666da0c
 }
 
 impl Pass {
@@ -1005,13 +994,6 @@ pub struct PackPost {
     down: HashMap<wgpu::TextureFormat, (wgpu::RenderPipeline, wgpu::BindGroupLayout)>,
     /// The per-draw uniforms of gbuffers programs.
     draws: DrawUniforms,
-<<<<<<< HEAD
-    /// Set 3 of terrain (`mc_Entity`'s table), a single bind group for non-flat terrain,
-    /// and its per-page bind group (with the page buffer) for flat terrain.
-    block_ids: Option<(wgpu::BindGroupLayout, wgpu::Buffer)>,
-    block_ids_group: Option<wgpu::BindGroup>,
-    page_groups: HashMap<u32, (wgpu::Buffer, wgpu::BindGroup)>,
-=======
     /// On devices using the attribute stream, resolve model/fluid ids at upload.
     pub(super) attribute_ids: Option<Vec<i32>>,
     /// Set 3 of pulled terrain: an unknown-source fallback and immutable state/sprite tables.
@@ -1019,7 +1001,6 @@ pub struct PackPost {
     block_ids: Option<(wgpu::BindGroupLayout, wgpu::Buffer, wgpu::Buffer)>,
     page_groups: HashMap<u32, (wgpu::Buffer, Option<wgpu::Buffer>, wgpu::BindGroup)>,
     gui_size: [u32; 2],
->>>>>>> c666da0c
     /// GPU time of each pass, while the renderer asks for it (`pack_timing.rs`).
     pub timing: Option<super::pack_timing::PassTiming>,
     /// `depthtex0` at the screen's centre, read back for `centerDepthSmooth`.
@@ -1096,11 +1077,6 @@ pub struct PackPost {
     blit_group: Option<([wgpu::TextureView; 2], wgpu::BindGroup)>,
     /// Shows colortex0 when the pack has no `final` (OQ-5).
     copy: (wgpu::RenderPipeline, wgpu::BindGroupLayout),
-<<<<<<< HEAD
-    /// Upscales `final_out` (rendered at `size`) onto `screen` (`window` size).
-    upscale: (wgpu::RenderPipeline, wgpu::BindGroupLayout),
-    screen_format: wgpu::TextureFormat,
-=======
     /// Copies the picture `final` drew at the world's size onto the window: no flip, it is
     /// already in the screen's rows.
     upscale: (wgpu::RenderPipeline, wgpu::BindGroupLayout),
@@ -1112,7 +1088,6 @@ pub struct PackPost {
     /// images (bit n: image n) and the storage buffers, dropped where its scopes failed.
     unchecked: (u64, bool),
     screen: wgpu::TextureFormat,
->>>>>>> c666da0c
     uniforms: FrameUniforms,
 }
 
@@ -1612,12 +1587,8 @@ pub(super) type TerrainDraw<'a> = dyn FnMut(
         &mut wgpu::RenderPass<'_>,
         TerrainList,
         &dyn Fn(&mut wgpu::RenderPass<'_>, u32),
-<<<<<<< HEAD
-        Option<(u32, u32, &wgpu::BindGroupLayout)>,
-=======
         Option<(u32, &wgpu::BindGroupLayout)>,
         &mut GeometryIndicesCache,
->>>>>>> c666da0c
     ) + 'a;
 
 /// An arena page's key, native vertices and optional per-quad source records.
@@ -1634,25 +1605,6 @@ pub(super) fn terrain_tables(table: &[i32], rects: &[u32]) -> Vec<i32> {
         .collect()
 }
 
-<<<<<<< HEAD
-/// Set 3 of flat terrain, read by the vertex stage: `mc_Entity`'s table (-1 pairs when empty)
-/// and, per arena page, the page's vertices (a vertex reads its quad's corners for its normal).
-fn block_ids(
-    device: &wgpu::Device,
-    table: &[i32],
-    flat: bool,
-) -> (wgpu::BindGroupLayout, wgpu::Buffer, Option<wgpu::BindGroup>) {
-    let empty = [-1, -1];
-    let table = if table.is_empty() { &empty[..] } else { table };
-    let buffer = wgpu::util::DeviceExt::create_buffer_init(
-        device,
-        &wgpu::util::BufferInitDescriptor {
-            label: Some("Shader pack block ids"),
-            contents: bytemuck::cast_slice(table),
-            usage: wgpu::BufferUsages::STORAGE,
-        },
-    );
-=======
 pub(super) fn block_ids(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -1677,7 +1629,6 @@ pub(super) fn block_ids(
         "Shader pack terrain tables",
         bytemuck::cast_slice(&terrain_tables(table, rects)),
     )?;
->>>>>>> c666da0c
     let storage = |binding| wgpu::BindGroupLayoutEntry {
         binding,
         visibility: wgpu::ShaderStages::VERTEX,
@@ -1695,25 +1646,9 @@ pub(super) fn block_ids(
     };
     let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("Shader pack terrain"),
-<<<<<<< HEAD
-        entries,
-    });
-    let single_group = (!flat).then(|| {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("Shader pack terrain ids"),
-            layout: &layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: buffer.as_entire_binding(),
-            }],
-        })
-    });
-    (layout, buffer, single_group)
-=======
         entries: &[storage(0), storage(1), storage(2)],
     });
     Some((layout, ids, rects))
->>>>>>> c666da0c
 }
 
 /// The game's geometry a gbuffers program draws: its vertex buffers and, for flat draws
@@ -1746,10 +1681,6 @@ struct Resources<'a> {
     gpu: Gpu,
     /// The buffers whose format can be bound as an image.
     storable: u16,
-<<<<<<< HEAD
-    /// Stage and flipped buffer mask so `texture.<stage>.colortexN` yields to buffer N once written.
-    released: std::cell::Cell<(&'static str, u16)>,
-=======
     /// Shadow buffers whose actual format supports storage binding on this device.
     shadow_storable: u16,
     /// Buffer formats this adapter can't blend though every device may (`Rgba8Snorm` on
@@ -1955,7 +1886,6 @@ fn owned_buffers(
                 .map(|b| (b.array_stride, b.step_mode, b.attributes.to_vec()))
         })
         .collect()
->>>>>>> c666da0c
 }
 
 /// A program's bind group layout (its uniform block, samplers and images) and how each sampler
@@ -2029,12 +1959,6 @@ fn bindings(
         let released = pack.released.get();
         let custom = pack_textures::find(textures, group, &s.ty, &s.name).filter(|&i| {
             let t = &textures[i];
-<<<<<<< HEAD
-            t.stage != pack_textures::stage(group)
-                || released.0 != t.stage
-                || horizon_shaders::buffer_index(&t.name)
-                    .is_none_or(|b| released.1 & 1 << b == 0)
-=======
             // A PNG under `texture.<stage>.<name>` whose name is no sampler of the game's
             // isn't bound: the sampler reads as if it had no texture. Iris 1.11.7 with a probe
             // pack of ours (#9064) bound it over `gaux2` and `noisetex` but not over names of its
@@ -2047,7 +1971,6 @@ fn bindings(
                     || released.0 != t.stage
                     || horizon_shaders::buffer_index(&t.name)
                         .is_none_or(|b| released.1 & 1 << b == 0))
->>>>>>> c666da0c
         });
         let image = pack
             .images
@@ -2082,23 +2005,6 @@ fn bindings(
             }
             None => {
                 let mut src = source(&s.name, group.shadow(), shadow.is_some(), watershadow);
-<<<<<<< HEAD
-                if matches!(group, Group::Deferred | Group::Composite | Group::Final)
-                    && src == Source::Atlas
-                {
-                    src = Source::Color(0);
-                } else if group == Group::Gbuffers
-                    && matches!(s.name.as_str(), "colortex0" | "gcolor" | "colortex1" | "gdepth" | "colortex2" | "gnormal" | "colortex3" | "composite")
-                {
-                    src = Source::Atlas;
-                }
-                if group == Group::Translucent && src == Source::Depth {
-                    // Translucent gbuffers (`gbuffers_water`, `gbuffers_entities_translucent`,
-                    // `gbuffers_weather`) sample pre-translucent opaque depth (`depthtex1`) when
-                    // reading `depthtex0` / `gdepthtex` so water depth absorption, shoreline foam,
-                    // underwater refraction, and SSR work without a depth read-write feedback loop.
-                    src = Source::Depth1;
-=======
                 // A sampler the game gives no texture reads texture unit 0, as do the atlas's
                 // names: the atlas in gbuffers programs, `colortex0` in deferred, composite and
                 // final (OptiFine's shaders.txt). Iris 1.11.7 read the atlas through a name of
@@ -2128,7 +2034,6 @@ fn bindings(
                     && (src == Source::Atlas || unknown || not_gbuffers)
                 {
                     src = unit_0;
->>>>>>> c666da0c
                 }
                 let blank = match src {
                     // The shadow pass writes the shadow map.
@@ -2136,16 +2041,10 @@ fn bindings(
                     Source::Atlas => geometry.is_none(),
                     Source::Depth => geometry.is_some(),
                     // Translucent terrain reads the copy; opaque terrain would read itself.
-<<<<<<< HEAD
-                    Source::Depth1 => group == Group::Gbuffers,
-                    // Translucent passes copy any written colortex buffer they also sample into `scratch`.
-                    Source::Color(n) => group != Group::Translucent && (in_place & 1 << n != 0),
-=======
                     Source::Depth1 | Source::Depth2 => group == Group::Gbuffers,
                     Source::Color(n) => {
                         (group != Group::Translucent || n < 4) && in_place & 1 << n != 0
                     }
->>>>>>> c666da0c
                     _ => false,
                 };
                 let mut sample_type = match src {
@@ -2378,16 +2277,8 @@ fn build_pass(
 ) -> Option<Pass> {
     let features = device.features();
     // The frame's uniforms, then the pack's custom ones.
-<<<<<<< HEAD
-    let index = |name: &str| {
-        pack_uniforms::index_in(name, geometry.is_some()).or_else(|| {
-            let k = custom.iter().position(|c| c == name)?;
-            Some(pack_uniforms::NAMES.len() + k)
-        })
-=======
     let index = |name: &str, ty: &str| {
         pack_uniforms::index_in(name, geometry.is_some()).or_else(|| custom_index(custom, name, ty))
->>>>>>> c666da0c
     };
     let mask = |flips: &[(u32, bool)]| flips.iter().filter(|f| f.1).fold(0u16, |m, f| m | 1 << f.0);
     let mut p = p;
@@ -2419,12 +2310,8 @@ fn build_pass(
         features, interface, &p.name, p.group, &p.buffers, geometry, formats, shadow, notes, pack,
     )?;
     let final_pass = p.group == Group::Final;
-<<<<<<< HEAD
-    let max_attachments = device.limits().max_color_attachments.clamp(1, 8) as usize;
-=======
     // Outputs into an integer buffer, and its integer kind (`packed::bitcast_outputs`).
     let mut int_outputs = Vec::new();
->>>>>>> c666da0c
     let mut targets = Vec::new();
     let mut writes = Vec::new();
     // Outputs into a buffer of a small packed format, and the bits it keeps.
@@ -2532,13 +2419,8 @@ fn build_pass(
         .iter()
         .filter(|f| !f.1)
         .fold(0u16, |m, f| m | 1 << f.0);
-<<<<<<< HEAD
-    // Gbuffers programs write in place (6.1.6); a forced flip on a written buffer is one flip,
-    // not two (XOR).
-=======
     // Gbuffers programs write in place (6.1.6). A forced flip of a buffer the program writes
     // cancels the write's own flip, as in Iris 1.11.7 (probed with packs of our own).
->>>>>>> c666da0c
     let flip = if final_pass || geometry.is_some() {
         0
     } else {
@@ -2619,9 +2501,6 @@ fn build_pass(
         }
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some(&p.name),
-<<<<<<< HEAD
-            bind_group_layouts: &bg_layouts,
-=======
             bind_group_layouts: &[
                 Some(&layout),
                 geometry.and_then(|g| g.table),
@@ -2630,28 +2509,11 @@ fn build_pass(
                 (!interface.buffers.is_empty()).then_some(&pack.buffers.layout),
                 pack.indices.filter(|_| reads_indices),
             ],
->>>>>>> c666da0c
             ..Default::default()
         });
         let module = |mut m: naga::Module, is_frag: bool| {
             share_samplers(&mut m, &slots);
-<<<<<<< HEAD
-            if is_frag {
-                trim_fragment_outputs(&mut m, &targets);
-            } else if !pack.gpu.vertex_writable_storage {
-                strip_vertex_storage(&mut m);
-            }
-            if let Some(slot) = buffers_group {
-                let offset = if slot == 0 { 160 } else { 0 };
-                remap_bind_group_offset(&mut m, 4, slot, offset);
-            }
-            if let Some(slot) = indices_group {
-                let offset = if slot == 3 { 2 } else { 0 };
-                remap_bind_group_offset(&mut m, 5, slot, offset);
-            }
-=======
             storage_formats_of(&mut m, &entries);
->>>>>>> c666da0c
             device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some(&p.name),
                 source: wgpu::ShaderSource::Naga(std::borrow::Cow::Owned(m)),
@@ -2705,17 +2567,10 @@ fn build_pass(
                 depth_write_enabled: Some(g.depth_write),
                 depth_compare: Some(wgpu::CompareFunction::LessEqual),
                 stencil: Default::default(),
-<<<<<<< HEAD
-                bias: if is_shadow {
-                    wgpu::DepthBiasState {
-                        constant: 2,
-                        slope_scale: 2.0,
-=======
                 bias: if p.name == "gbuffers_damagedblock" {
                     wgpu::DepthBiasState {
                         constant: -10,
                         slope_scale: -1.0,
->>>>>>> c666da0c
                         clamp: 0.0,
                     }
                 } else {
@@ -2859,17 +2714,8 @@ fn build_pass(
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         }),
-<<<<<<< HEAD
-        block: {
-            let mut b = vec![0u8; interface.uniform_size as usize];
-            let n = interface.initial_values.len().min(b.len());
-            b[..n].copy_from_slice(&interface.initial_values[..n]);
-            b
-        },
-=======
         block: interface.initial_values.clone(),
         initial_block: interface.initial_values.clone(),
->>>>>>> c666da0c
         uniforms: interface
             .uniforms
             .iter()
@@ -2896,11 +2742,8 @@ fn build_pass(
         paged: false,
         ids: geometry.is_some_and(|g| g.ids.is_some()),
         groups: HashMap::new(),
-<<<<<<< HEAD
-=======
         portal_groups: HashMap::new(),
         portal_ubo: None,
->>>>>>> c666da0c
         copies: (image_buffers(&images)
             | if p.group == Group::Translucent {
                 written
@@ -2993,13 +2836,7 @@ fn build_compute(
         });
         let mut module = c.module;
         share_samplers(&mut module, &slots);
-<<<<<<< HEAD
-        if let Some(slot) = buffers_group {
-            remap_bind_group(&mut module, 4, slot);
-        }
-=======
         storage_formats_of(&mut module, &entries);
->>>>>>> c666da0c
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(&name),
             source: wgpu::ShaderSource::Naga(std::borrow::Cow::Owned(module)),
@@ -3030,17 +2867,8 @@ fn build_compute(
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         }),
-<<<<<<< HEAD
-        block: {
-            let mut b = vec![0u8; interface.uniform_size as usize];
-            let n = interface.initial_values.len().min(b.len());
-            b[..n].copy_from_slice(&interface.initial_values[..n]);
-            b
-        },
-=======
         block: interface.initial_values.clone(),
         initial_block: interface.initial_values.clone(),
->>>>>>> c666da0c
         uniforms: interface
             .uniforms
             .iter()
@@ -3088,10 +2916,6 @@ fn build_compute(
         image_copies,
         snapshots,
         viewport: None,
-<<<<<<< HEAD
-        depth_linear: [1.0, 1.0, 1.0, 1.0],
-=======
->>>>>>> c666da0c
     })
 }
 
@@ -3131,10 +2955,6 @@ impl Refused {
 }
 
 impl PackPost {
-<<<<<<< HEAD
-    /// Builds the pipelines of `post` for a screen of `screen` format.
-    pub(super) fn new(
-=======
     /// The shared atlas's normal and specular paged maps (`paged_maps.rs`), which the programs
     /// drawing its geometry read as `normals` and `specular`; set before the first frame (a pass's
     /// bind groups are kept once made). A missing one reads as the dummy (flat, no specular).
@@ -3176,7 +2996,6 @@ impl PackPost {
     /// `cancel` set (the pack isn't wanted any more) stops the build between programs: a refusal
     /// whose `is_cancelled` is true.
     pub fn new(
->>>>>>> c666da0c
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         adapter: &wgpu::Adapter,
@@ -3413,9 +3232,6 @@ impl PackPost {
             indices: indices.as_ref(),
             gpu,
             storable,
-<<<<<<< HEAD
-            released: std::cell::Cell::new(("", 0)),
-=======
             shadow_storable: shadow_formats.map_or(0, |formats| {
                 (0..SHADOW_COLORS)
                     .filter(|&i| gpu.storable(adapter, formats[i], features))
@@ -3437,7 +3253,6 @@ impl PackPost {
                 .filter(|&n| !shadow_config.nearest[n])
                 .fold(0, |m, n| m | 1 << n),
             jobs: defer.then(Default::default),
->>>>>>> c666da0c
         };
         // Both pulling paths use the same set 3. Only flat draws use the origin table.
         let block_ids = world
@@ -3555,16 +3370,11 @@ impl PackPost {
             for p in std::iter::once(&pass).chain(&pass.compute) {
                 let (stage, flipped) = pack.released.get();
                 pack.released.set((stage, flipped | p.flip));
-<<<<<<< HEAD
-                if !in_shadow {
-                    used |= p.reads | p.written | p.flip;
-=======
                 if in_shadow {
                     shadow_doubled.set(shadow_doubled.get() | p.flip);
                 } else {
                     used.set(used.get() | p.reads | p.written | p.flip);
                     doubled.set(doubled.get() | p.flip);
->>>>>>> c666da0c
                 }
                 storage |= image_buffers(&p.images);
                 image_copied |= p.image_copies;
@@ -3573,22 +3383,6 @@ impl PackPost {
             }
             Some(pass)
         };
-<<<<<<< HEAD
-        // Terrain reads `mc_Entity` from a table of the sprite layers whenever vertex storage is available.
-        let (block_ids, block_ids_group) = match world
-            .terrain
-            .as_ref()
-            .filter(|g| g.table.is_some() || gpu.vertex_storage)
-        {
-            Some(g) => {
-                let (layout, buffer, single_group) =
-                    block_ids(device, world.block_ids, g.table.is_some());
-                (Some((layout, buffer)), single_group)
-            }
-            None => (None, None),
-        };
-=======
->>>>>>> c666da0c
         let terrain_geometry = world.terrain.as_ref().map(|g| Geometry {
             buffers: g.buffers,
             table: g.table,
@@ -3634,10 +3428,6 @@ impl PackPost {
             .shadow_water
             .zip(shadow_geometry.as_ref())
             .and_then(|(p, g)| build(p, Some(g)));
-<<<<<<< HEAD
-        let (mut hides_sky, mut hides_celestial) =
-            (post.sky.is_some(), post.sky_textured.is_some());
-=======
         let unpatched = shadow_water.is_none().then(|| plain.take()).flatten();
         let unpatched_name = unpatched.as_ref().map(|p| p.name.clone());
         let shadow_water = shadow_water.or_else(|| {
@@ -3647,7 +3437,6 @@ impl PackPost {
         });
         let water_unpatched = unpatched_name.filter(|_| shadow_water.is_some());
         let (hides_sky, hides_celestial) = (post.sky.is_some(), post.sky_textured.is_some());
->>>>>>> c666da0c
         let sky = (post.sky.is_some() || post.sky_textured.is_some()).then(|| {
             let geometry = PackSky::new(device);
             let basic = Geometry {
@@ -3966,18 +3755,8 @@ impl PackPost {
                 }
             }
         }
-<<<<<<< HEAD
-        let has_translucent_pass = water.is_some()
-            || weather.is_some()
-            || entities
-                .as_ref()
-                .is_some_and(|e| e.passes.iter().zip(e.late).any(|(p, late)| p.is_some() && late));
-        let depth1 = has_translucent_pass
-            && passes
-=======
         let reads_depth = |source| {
             passes
->>>>>>> c666da0c
                 .iter()
                 .filter(|p| matches!(p.group, Group::Deferred | Group::Composite | Group::Final))
                 .chain(&water)
@@ -4108,11 +3887,6 @@ impl PackPost {
         // Buffers of a size of their own clear apart from the blit, which writes colortex0.
         let (mut cleared, mut other_clears): (Vec<usize>, Vec<usize>) =
             cleared.into_iter().partition(|&b| sizes[b].is_none());
-<<<<<<< HEAD
-        let max_attachments = device.limits().max_color_attachments.clamp(1, 8) as usize;
-        let room = max_attachments.saturating_sub(1);
-        other_clears.extend(cleared.split_off(room.min(cleared.len())));
-=======
         let limits = device.limits();
         let max_attachments = (limits.max_color_attachments as usize).min(8);
         let mut bytes = attachment_bytes(0, formats[0]);
@@ -4129,7 +3903,6 @@ impl PackPost {
                 false
             }
         });
->>>>>>> c666da0c
         let float = wgpu::TextureSampleType::Float { filterable: true };
         // The world's colour is floats: an integer colortex0 (`RGBA32UI`...) gets only what the
         // pack writes, and is cleared in a pass of its own.
@@ -4194,11 +3967,7 @@ impl PackPost {
         );
         let upscale = helper(
             device,
-<<<<<<< HEAD
-            "vs_uv_direct",
-=======
             "vs_screen",
->>>>>>> c666da0c
             "fs_copy",
             &[
                 texture_entry(0, float),
@@ -4438,14 +4207,10 @@ impl PackPost {
             blit,
             copy,
             upscale,
-<<<<<<< HEAD
-            screen_format: screen,
-=======
             final_target: None,
             given_up: 0,
             unchecked: (0, false),
             screen,
->>>>>>> c666da0c
             uniforms: {
                 let mut u = FrameUniforms::default();
                 u.atlas = world.atlas.map_or([0; 2], |a| a.1);
@@ -4564,12 +4329,8 @@ impl PackPost {
             }
         }
         let fog = self.uniforms.fog();
-<<<<<<< HEAD
-        // Our block members first (`hz_target`, `hz_fog_color`, `hz_fog`, `hz_depth_linear`), then the pack's.
-=======
         // Our block members first (`hz_target`, `hz_fog_color`, `hz_fog`, `hz_depth_linear`),
         // then the pack's.
->>>>>>> c666da0c
         let ours = [
             [
                 out[0] as f32,
@@ -5007,16 +4768,6 @@ impl PackPost {
             return;
         };
         let translucent = list.translucent();
-<<<<<<< HEAD
-        if !pass.group.shadow() {
-            let stale = pass.mipmaps & self.mipped & !self.mips_valid;
-            for b in (0..BUFFERS).filter(|b| stale & 1 << b != 0) {
-                self.mipmap(encoder, b);
-            }
-            self.mips_valid |= stale;
-        }
-=======
->>>>>>> c666da0c
         let group = self.bind(device, queue, encoder, &mut pass, size);
         {
             let mut rp = self.begin(encoder, &pass);
@@ -5054,13 +4805,8 @@ impl PackPost {
                 .as_ref()
                 .zip(pass.indices_group)
                 .filter(|_| pass.geometry > 0)
-<<<<<<< HEAD
-                .map(|(indices, group_slot)| (pass.geometry, group_slot, indices));
-            draw(&mut rp, list, &page, geometry);
-=======
                 .map(|indices| (pass.geometry, indices));
             draw(&mut rp, list, &page, geometry, &mut self.geometry_indices);
->>>>>>> c666da0c
         }
         if !pass.group.shadow() {
             self.mips_valid &= !pass.written;
@@ -5657,26 +5403,6 @@ impl PackPost {
         size: [u32; 2],
         terrain: &mut TerrainDraw<'_>,
     ) {
-<<<<<<< HEAD
-        if let Some(t) = &self.targets
-            && let Some((copy, _)) = &t.depth1
-        {
-            encoder.copy_texture_to_texture(
-                t.depth_texture.as_image_copy(),
-                copy.as_image_copy(),
-                t.depth_texture.size(),
-            );
-        }
-        self.draw_terrain(
-            device,
-            queue,
-            encoder,
-            size,
-            TerrainList::Translucent,
-            terrain,
-        );
-        self.draw_entities(device, queue, encoder, size, true);
-=======
         for step in TRANSLUCENT_STEPS {
             match step {
                 TranslucentStep::PreWaterEntities => {
@@ -5698,7 +5424,6 @@ impl PackPost {
             }
         }
         self.draw_hand_water(device, queue, encoder, size);
->>>>>>> c666da0c
         self.draw_weather(device, queue, encoder, size);
     }
 
@@ -5844,25 +5569,6 @@ impl PackPost {
         }
     }
 
-<<<<<<< HEAD
-    /// What the shadow camera draws of the terrain this frame, when the pack draws it.
-    pub(super) fn shadow_view(&self, frame: &super::Frame) -> Option<ShadowView> {
-        self.shadow_targets.as_ref()?;
-        if self.shadow_terrain.is_none() && self.shadow_water.is_none() {
-            return None;
-        }
-        let shadow = &self.uniforms.shadow;
-        Some(ShadowView {
-            cull: pack_uniforms::shadow_culling(frame, shadow),
-            light: pack_uniforms::shadow_light(frame, shadow),
-            distance: (shadow.render_mul > 0.0).then_some(shadow.distance * shadow.render_mul),
-            unculled: match self.shadow_culling {
-                horizon_shaders::ShadowCulling::On => None,
-                horizon_shaders::ShadowCulling::Off => Some(f32::INFINITY),
-                horizon_shaders::ShadowCulling::Reversed => Some(shadow.voxel_distance),
-            },
-        })
-=======
     /// Whether the buffers `pass` writes have different sizes at the current render size: then
     /// it is skipped, as one whose `size.buffer` sizes never meet is when the pack loads. Only
     /// a pass writing buffers sized relative to the render size and in pixels can.
@@ -5873,7 +5579,6 @@ impl PackPost {
         let mut sizes = pass.writes.iter().map(|&(_, b)| targets.sizes[b]);
         let first = sizes.next();
         !pass.group.shadow() && pass.group != Group::Final && sizes.any(|s| Some(s) != first)
->>>>>>> c666da0c
     }
 
     pub(super) fn with_attribute_ids(mut self, ids: impl FnOnce() -> Vec<i32>) -> Self {
@@ -5938,21 +5643,6 @@ impl PackPost {
         self.passes.iter().map(|p| p.name.as_str()).collect()
     }
 
-<<<<<<< HEAD
-    /// Whether any pass (composite, gbuffers, shadow, or compute) is active.
-    pub fn has_any_pass(&self) -> bool {
-        !self.passes.is_empty()
-            || self.terrain.is_some()
-            || self.water.is_some()
-            || self.sky.is_some()
-            || self.entities.as_ref().is_some_and(Entities::drawn)
-            || self.clouds.is_some()
-            || self.weather.is_some()
-            || self.hand.is_some()
-            || self.shadow_terrain.is_some()
-            || self.shadow_water.is_some()
-            || !self.shadow_comp.is_empty()
-=======
     /// Whether a running pass can read resource-pack companion maps. Resolve this after
     /// pipeline fallback and texture overrides, independently of whether maps exist yet.
     pub fn needs_material_maps(&self) -> bool {
@@ -5994,7 +5684,6 @@ impl PackPost {
                         .iter()
                         .any(|s| matches!(s.source, Source::Normals | Source::Specular))
             })
->>>>>>> c666da0c
     }
 
     /// Drops every pass's cached bind groups, compute stages included: they name views that
@@ -6034,174 +5723,6 @@ impl PackPost {
         }
     }
 
-<<<<<<< HEAD
-    fn resize(&mut self, device: &wgpu::Device, size: [u32; 2]) {
-        if pack_images::resize_images(device, &mut self.images, size) {
-            self.forget_groups();
-        }
-        self.buffers.resize(device, size);
-        if self.targets.as_ref().is_some_and(|t| t.size == size) {
-            return;
-        }
-        let sizes: [[u32; 2]; BUFFERS] =
-            std::array::from_fn(|i| self.sizes[i].map_or(size, |s| s.resolve(size)));
-        let full_chain = |size: [u32; 2]| 32 - size[0].max(size[1]).max(1).leading_zeros();
-        let texture_sized = |label: &str, format, usage, levels, size: [u32; 2]| {
-            device.create_texture(&wgpu::TextureDescriptor {
-                label: Some(label),
-                size: wgpu::Extent3d {
-                    width: size[0],
-                    height: size[1],
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: levels,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format,
-                usage: usage | wgpu::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-            })
-        };
-        let texture = |label: &str, format, usage| texture_sized(label, format, usage, 1, size);
-        let level = |t: &wgpu::Texture, level: u32| {
-            t.create_view(&wgpu::TextureViewDescriptor {
-                base_mip_level: level,
-                mip_level_count: Some(1),
-                ..Default::default()
-            })
-        };
-        let mut mips: [Option<[Mips; 2]>; BUFFERS] = Default::default();
-        let color = std::array::from_fn(|i| {
-            (self.used & 1 << i != 0).then(|| {
-                let label = format!("colortex{i}");
-                let mipped = self.mipped & 1 << i != 0;
-                let levels = if mipped { full_chain(sizes[i]) } else { 1 };
-                let mut attachment = wgpu::TextureUsages::RENDER_ATTACHMENT;
-                if self.storage & 1 << i != 0 {
-                    attachment |= wgpu::TextureUsages::STORAGE_BINDING;
-                    // Atomics on a texture need it made for them (Metal ignores them otherwise).
-                    if device.features().contains(wgpu::Features::TEXTURE_ATOMIC)
-                        && matches!(
-                            self.formats[i],
-                            wgpu::TextureFormat::R32Sint | wgpu::TextureFormat::R32Uint
-                        )
-                    {
-                        attachment |= wgpu::TextureUsages::STORAGE_ATOMIC;
-                    }
-                }
-                if self.copied & 1 << i != 0 {
-                    attachment |= wgpu::TextureUsages::COPY_SRC;
-                }
-                if self.clears[i].is_none() {
-                    attachment |= wgpu::TextureUsages::COPY_SRC | wgpu::TextureUsages::COPY_DST;
-                }
-                let sides = [0, 1]
-                    .map(|_| texture_sized(&label, self.formats[i], attachment, levels, sizes[i]));
-                if mipped && let Some((_, layout)) = self.down.get(&self.formats[i]) {
-                    mips[i] = Some(sides.each_ref().map(|t| {
-                        Mips {
-                            all: t.create_view(&Default::default()),
-                            levels: (1..levels)
-                                .map(|l| {
-                                    let group =
-                                        device.create_bind_group(&wgpu::BindGroupDescriptor {
-                                            label: Some(&label),
-                                            layout,
-                                            entries: &[
-                                                wgpu::BindGroupEntry {
-                                                    binding: 0,
-                                                    resource: wgpu::BindingResource::TextureView(
-                                                        &level(t, l - 1),
-                                                    ),
-                                                },
-                                                wgpu::BindGroupEntry {
-                                                    binding: 2,
-                                                    resource: wgpu::BindingResource::Sampler(
-                                                        &self.linear,
-                                                    ),
-                                                },
-                                            ],
-                                        });
-                                    (level(t, l), group)
-                                })
-                                .collect(),
-                        }
-                    }));
-                }
-                sides.map(|t| level(&t, 0))
-            })
-        });
-        let depth32 = wgpu::TextureFormat::Depth32Float;
-        let depth_texture = texture(
-            "depthtex0",
-            depth32,
-            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-        );
-        let depth1 = self.depth1.then(|| {
-            let t = texture("depthtex1", depth32, wgpu::TextureUsages::COPY_DST);
-            let view = t.create_view(&Default::default());
-            (t, view)
-        });
-        let scratch = std::array::from_fn(|i| {
-            (self.copied & 1 << i != 0).then(|| {
-                // A copy also read as an image before a dispatch.
-                let image = if self.storage & 1 << i != 0 {
-                    wgpu::TextureUsages::STORAGE_BINDING
-                } else {
-                    wgpu::TextureUsages::empty()
-                };
-                texture_sized(
-                    &format!("colortex{i} copy"),
-                    self.formats[i],
-                    wgpu::TextureUsages::COPY_DST | image,
-                    1,
-                    sizes[i],
-                )
-                .create_view(&Default::default())
-            })
-        });
-        let sink = texture(
-            "Shader pack sink",
-            SINK,
-            wgpu::TextureUsages::RENDER_ATTACHMENT,
-        )
-        .create_view(&Default::default());
-        let final_out = texture(
-            "Shader pack final_out",
-            self.screen_format,
-            wgpu::TextureUsages::RENDER_ATTACHMENT,
-        )
-        .create_view(&Default::default());
-        let upscale_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("Shader pack final upscale"),
-            layout: &self.upscale.1,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&final_out),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::Sampler(&self.linear),
-                },
-            ],
-        });
-        self.targets = Some(Targets {
-            size,
-            sink,
-            final_out,
-            upscale_group,
-            cleared: false,
-            sizes,
-            scratch,
-            color,
-            depth: depth_texture.create_view(&Default::default()),
-            depth_texture,
-            depth1,
-            mips,
-        });
-        self.forget_groups();
-=======
     /// The accepted shadow-cache eligibility conditions, shared with frame initialization.
     fn shadow_cache_hit(&self, key: &ShadowCacheKey) -> bool {
         // Entity vertices are interpolated each frame, so their shadows cannot be reused.
@@ -6215,7 +5736,6 @@ impl PackPost {
             && self.images.is_empty()
             && self.shadow_cache.key.as_ref() == Some(key)
             && self.shadow_targets.is_some()
->>>>>>> c666da0c
     }
 
     /// The shadow pass (2.1, passes 2 and 3): the shadow buffers cleared, then the `shadowcomp`
@@ -6487,18 +6007,6 @@ impl PackPost {
         inputs: &PackInputs,
         size: [u32; 2],
         window: [u32; 2],
-<<<<<<< HEAD
-        pages: &[(u32, wgpu::Buffer)],
-        _flat_indices: Option<&wgpu::Buffer>,
-        terrain: &mut TerrainDraw<'_>,
-    ) {
-        self.resize(device, size);
-        if let Some((layout, ids)) = self
-            .block_ids
-            .as_ref()
-            .filter(|_| self.block_ids_group.is_none())
-        {
-=======
         pages: &[TerrainPage],
         terrain: &mut TerrainDraw<'_>,
     ) -> bool {
@@ -6525,7 +6033,6 @@ impl PackPost {
         }
         let final_view = self.final_target.as_ref().map(|t| t.view.clone());
         if let Some((layout, ids, rects)) = &self.block_ids {
->>>>>>> c666da0c
             // A page that grew has a new buffer.
             self.page_groups
                 .retain(|p, (b, s, _)| pages.iter().any(|(q, c, t)| q == p && c == b && s == t));
@@ -6579,39 +6086,6 @@ impl PackPost {
             self.gpu.clear,
             &mut self.zeros,
         );
-<<<<<<< HEAD
-        self.run_shadow(device, queue, encoder, terrain, frame);
-        if let Some(targets) = &mut self.targets
-            && !targets.cleared
-        {
-            targets.cleared = true;
-            for b in 0..BUFFERS {
-                let Some(sides) = &targets.color[b] else {
-                    continue;
-                };
-                let c = self.clears[b].unwrap_or_default();
-                let op = wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color {
-                        r: c[0].into(),
-                        g: c[1].into(),
-                        b: c[2].into(),
-                        a: c[3].into(),
-                    }),
-                    store: wgpu::StoreOp::Store,
-                };
-                for side in sides {
-                    encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                        label: Some("Shader pack initial buffer clear"),
-                        color_attachments: &[attach(side, op)],
-                        ..Default::default()
-                    });
-                }
-            }
-        }
-        let Some(targets) = &self.targets else { return };
-        // Every frame starts on A. Any un-cleared temporal buffer that ended the last frame on B
-        // has B copied back to A so history buffers stay coherent across frames (#9009).
-=======
         let Some(targets) = &self.targets else {
             return false;
         };
@@ -6619,7 +6093,6 @@ impl PackPost {
         // copied back to A, and B keeps what was last written into it: a model that fits Iris 1.11.7's
         // values in probe packs of our own (#9009), not a documented Iris rule. colortex0's A is
         // overwritten by the world below.
->>>>>>> c666da0c
         for b in (1..BUFFERS).filter(|&b| self.main & 1 << b != 0 && self.clears[b].is_none()) {
             if let Some([a, b_side]) = &targets.color[b] {
                 encoder.copy_texture_to_texture(
@@ -6692,15 +6165,6 @@ impl PackPost {
             load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
             store: wgpu::StoreOp::Store,
         };
-<<<<<<< HEAD
-        // Clear both sides (A and B) of cleared buffers so passes that blend or discard onto alt
-        // read the clean clear value instead of stale pixels from prior frames.
-        let alt_clears = (0..BUFFERS)
-            .filter(|&b| self.clears[b].is_some() && view(self.main, b, true).is_some())
-            .map(|b| (b, true));
-        let mut by_size: Vec<([u32; 2], Vec<(usize, bool)>)> = Vec::new();
-        let max_clear_attachments = device.limits().max_color_attachments.clamp(1, 8) as usize;
-=======
         // Attachments share a size and stay within the device's count and byte limits.
         let limits = device.limits();
         let max_attachments = (limits.max_color_attachments as usize).min(8);
@@ -6710,7 +6174,6 @@ impl PackPost {
             .filter(|&b| view(self.main, b, true).is_some())
             .map(|b| (b, true));
         let mut by_size: Vec<([u32; 2], Vec<(usize, bool)>)> = Vec::new();
->>>>>>> c666da0c
         for (b, alt) in self
             .other_clears
             .iter()
@@ -6718,12 +6181,6 @@ impl PackPost {
             .chain(alt_clears)
         {
             let at = targets.sizes[b];
-<<<<<<< HEAD
-            match by_size
-                .iter_mut()
-                .find(|(s, l)| *s == at && l.len() < max_clear_attachments)
-            {
-=======
             match by_size.iter_mut().find(|(s, buffers)| {
                 let bytes = buffers
                     .iter()
@@ -6733,7 +6190,6 @@ impl PackPost {
                     && attachment_bytes(bytes, self.formats[b])
                         <= limits.max_color_attachment_bytes_per_sample
             }) {
->>>>>>> c666da0c
                 Some((_, l)) => l.push((b, alt)),
                 None => by_size.push((at, vec![(b, alt)])),
             }
@@ -6895,15 +6351,8 @@ impl PackPost {
                 store: wgpu::StoreOp::Store,
             };
             // A pass writing buffers of a size of their own draws at that size (they share it).
-<<<<<<< HEAD
-            // `final` also runs at `size` so `gl_FragCoord.xy * texelSize` matches `viewWidth`/`viewHeight`
-            // and `colortex0` 1:1 even when render scale < 100% with Image Sharpening enabled.
-            let out = match pass.writes.first() {
-                _ if final_pass => size,
-=======
             // `final` draws the picture at the world's size; a copy takes it to the window.
             let out = match pass.writes.first() {
->>>>>>> c666da0c
                 Some(&(_, b)) => self.targets.as_ref().map_or(size, |t| t.sizes[b]),
                 None => size,
             };
@@ -6914,17 +6363,6 @@ impl PackPost {
                     .as_ref()
                     .map(|t| &t[usize::from(self.main & 1 << i == 0)])
             };
-<<<<<<< HEAD
-            let mut attachments: Vec<Option<wgpu::RenderPassColorAttachment>> = Vec::new();
-            let needs_upscale = final_pass && size != window;
-            if final_pass {
-                let dst = if needs_upscale {
-                    &targets.final_out
-                } else {
-                    screen
-                };
-                attachments.push(attach(dst, overwrite));
-=======
             let mut attachments: SmallVec<[Option<wgpu::RenderPassColorAttachment>; BUFFERS]> =
                 SmallVec::new();
             // Vertex coverage and fragment discard can leave alternate pixels untouched.
@@ -6939,7 +6377,6 @@ impl PackPost {
             };
             if final_pass {
                 attachments.push(attach(final_view.as_ref().unwrap_or(screen), overwrite));
->>>>>>> c666da0c
                 shown = true;
             } else if pass.sink {
                 attachments.push(attach(&targets.sink, ops));
@@ -6956,11 +6393,7 @@ impl PackPost {
                     if attachments.len() <= l {
                         attachments.resize(l + 1, None);
                     }
-<<<<<<< HEAD
-                    attachments[l] = view(buffer).and_then(|v| attach(v, op));
-=======
                     attachments[l] = view(buffer).and_then(|v| attach(v, ops));
->>>>>>> c666da0c
                 }
             }
             {

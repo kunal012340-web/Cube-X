@@ -80,29 +80,11 @@ pub(super) struct Stars {
 }
 
 impl Stars {
-<<<<<<< OURS
-    pub(super) fn new(device: &wgpu::Device, format: wgpu::TextureFormat, late: bool) -> Self {
-        let triangles = star_triangles();
-        let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Stars vertex buffer"),
-            contents: bytemuck::cast_slice(&triangles),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
-||||||| BASE
-    pub(super) fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
-        let triangles = star_triangles();
-        let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Stars vertex buffer"),
-            contents: bytemuck::cast_slice(&triangles),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
-=======
     /// The stars onto a frame of `format`, holding linear light when `linear`.
     pub(super) fn new(
         device: &wgpu::Device,
         (format, linear): (wgpu::TextureFormat, bool),
     ) -> Self {
->>>>>>> THEIRS
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Stars rotation and brightness"),
             size: std::mem::size_of::<Uniform>() as u64,

@@ -17,17 +17,11 @@ use crate::gamepad::{Button, PadState};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-<<<<<<< HEAD
-#[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum InputMode {
-=======
 /// The input device the player picked in the options, or the one in use.
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum InputMode {
     /// Follow whichever device was used last.
->>>>>>> c666da0c
     #[default]
     Auto,
     Touch,
@@ -51,33 +45,6 @@ impl InputMode {
     }
 }
 
-<<<<<<< HEAD
-#[derive(Default)]
-struct Device {
-    keys: PadState,
-    axes: [f32; 24],
-    pending: PadState,
-}
-impl Device {
-    fn state(&self) -> PadState {
-        let a = &self.axes;
-        let mut s = self.keys;
-        s.left = [a[0], -a[1]];
-        s.right = [a[11], -a[14]];
-        s.triggers = [a[17].max(a[23]), a[18].max(a[22])];
-        for (button, held) in [
-            (Button::DPadLeft, a[15] < -0.5),
-            (Button::DPadRight, a[15] > 0.5),
-            (Button::DPadUp, a[16] < -0.5),
-            (Button::DPadDown, a[16] > 0.5),
-        ] {
-            s.set(button, held || s.held(button));
-        }
-        s
-    }
-}
-
-=======
 // Android `MotionEvent` axes (AXIS_*).
 const AXIS_X: usize = 0;
 const AXIS_Y: usize = 1;
@@ -94,7 +61,6 @@ const AXES: usize = 24;
 /// The Android `KeyEvent` key code (KEYCODE_*) of a controller button. Back
 /// (4) is East, as on Android's own screens; volume and other system keys are
 /// never game input.
->>>>>>> c666da0c
 pub fn button(code: u32) -> Option<Button> {
     Some(match code {
         96 => Button::South,
@@ -117,8 +83,6 @@ pub fn button(code: u32) -> Option<Button> {
     })
 }
 
-<<<<<<< HEAD
-=======
 /// One controller: its key states, its last axis values, and presses too short
 /// to be seen by a poll (released before the next frame).
 #[derive(Default)]
@@ -160,19 +124,12 @@ impl Device {
 }
 
 /// The connected controllers by Android device id, and the one in use.
->>>>>>> c666da0c
 #[derive(Default)]
 pub struct Devices {
     devices: BTreeMap<i32, Device>,
     active: Option<i32>,
 }
 impl Devices {
-<<<<<<< HEAD
-    /// Returns true only for a meaningful changed value; neutral/drifting events
-    /// must not steal Auto mode back from a finger or a mouse.
-    pub fn axis(&mut self, id: i32, axis: u32, value: f64) -> bool {
-        if !matches!(axis, 0 | 1 | 11 | 14 | 15 | 16 | 17 | 18 | 22 | 23) {
-=======
     /// A motion event. Returns true only for a meaningful change, so a resting
     /// or drifting stick never takes over from a finger or a mouse.
     pub fn axis(&mut self, id: i32, axis: u32, value: f64) -> bool {
@@ -191,7 +148,6 @@ impl Devices {
         ]
         .contains(&index)
         {
->>>>>>> c666da0c
             return false;
         }
         let value = if value.is_finite() {
@@ -200,19 +156,11 @@ impl Devices {
             0.0
         };
         let d = self.devices.entry(id).or_default();
-<<<<<<< HEAD
-        let old = std::mem::replace(&mut d.axes[axis as usize], value);
-        if value >= 0.5 && old < 0.5 {
-            let trigger = match axis {
-                17 | 23 => Some(0),
-                18 | 22 => Some(1),
-=======
         let old = std::mem::replace(&mut d.axes[index], value);
         if value >= 0.5 && old < 0.5 {
             let trigger = match index {
                 AXIS_LTRIGGER | AXIS_BRAKE => Some(0),
                 AXIS_RTRIGGER | AXIS_GAS => Some(1),
->>>>>>> c666da0c
                 _ => None,
             };
             if let Some(i) = trigger {
@@ -225,11 +173,8 @@ impl Devices {
         }
         activity
     }
-<<<<<<< HEAD
-=======
     /// A key event. Returns true for a new press of a controller button (key
     /// repeats and releases are not activity).
->>>>>>> c666da0c
     pub fn key(&mut self, id: i32, code: u32, down: bool) -> bool {
         let Some(b) = button(code) else { return false };
         let d = self.devices.entry(id).or_default();
@@ -237,24 +182,16 @@ impl Devices {
         d.keys.set(b, down);
         if activity {
             d.pending.set(b, true);
-<<<<<<< HEAD
-        }
-        if activity {
-=======
             match b {
                 Button::LeftTrigger => d.pending.triggers[0] = 1.0,
                 Button::RightTrigger => d.pending.triggers[1] = 1.0,
                 _ => {}
             }
->>>>>>> c666da0c
             self.active = Some(id);
         }
         activity
     }
-<<<<<<< HEAD
-=======
     /// Forget controllers that are no longer connected.
->>>>>>> c666da0c
     pub fn retain(&mut self, ids: &[i32]) {
         self.devices.retain(|id, _| ids.contains(id));
         if self.active.is_some_and(|id| !ids.contains(&id)) {
@@ -267,8 +204,6 @@ impl Devices {
     pub fn active_id(&self) -> Option<i32> {
         self.active
     }
-<<<<<<< HEAD
-=======
     /// The controller in use, without consuming short presses.
     pub fn state(&self) -> PadState {
         self.active
@@ -278,21 +213,12 @@ impl Devices {
     }
     /// The controller in use, once per frame: a press released since the last
     /// poll still shows as held this once.
->>>>>>> c666da0c
     pub fn poll(&mut self) -> PadState {
         self.active
             .and_then(|id| self.devices.get_mut(&id))
             .map(|d| d.state().merge(&std::mem::take(&mut d.pending)))
             .unwrap_or_default()
     }
-<<<<<<< HEAD
-    #[cfg(test)]
-    pub fn state(&self) -> PadState {
-        self.active
-            .and_then(|id| self.devices.get(&id))
-            .map(Device::state)
-            .unwrap_or_default()
-=======
 }
 
 /// The picked input mode and the device in charge. In `Auto` the last device
@@ -341,7 +267,6 @@ impl Selection {
         }
         self.active = kind;
         true
->>>>>>> c666da0c
     }
 }
 
@@ -360,11 +285,8 @@ mod tests {
         assert!(d.state().held(Button::DPadUp));
         d.key(7, 19, false);
         assert!(!d.state().held(Button::DPadUp));
-<<<<<<< HEAD
-=======
         d.axis(7, 15, 1.0);
         assert!(d.state().held(Button::DPadRight));
->>>>>>> c666da0c
     }
     #[test]
     fn a_short_press_survives_until_one_poll_and_disconnect_clears_it() {
@@ -380,21 +302,11 @@ mod tests {
         assert_eq!(d.poll(), PadState::default());
     }
     #[test]
-<<<<<<< HEAD
-    fn triggers_accept_analog_and_digital_reports_without_double_edges() {
-=======
     fn triggers_accept_analog_and_digital_reports() {
->>>>>>> c666da0c
         let mut d = Devices::default();
         d.key(3, 104, true);
         d.axis(3, 17, 0.0);
         assert!(d.state().held(Button::LeftTrigger));
-<<<<<<< HEAD
-        d.key(3, 104, false);
-        d.axis(3, 23, 0.8);
-        assert_eq!(d.state().triggers[0], 0.8);
-        assert!(!d.key(3, 24, true)); // System volume is never a game action.
-=======
         assert_eq!(d.state().triggers[0], 1.0);
         d.key(3, 104, false);
         assert_eq!(d.state().triggers[0], 0.0);
@@ -415,7 +327,6 @@ mod tests {
             edges.update(&d.poll(), 0.4),
             [(Button::RightTrigger, false)]
         );
->>>>>>> c666da0c
     }
     #[test]
     fn drift_neutral_and_repeats_do_not_select_another_controller() {
@@ -430,8 +341,6 @@ mod tests {
         assert_eq!(d.state(), PadState::default());
         d.axis(1, 0, f64::NAN);
         assert_eq!(d.state(), PadState::default());
-<<<<<<< HEAD
-=======
         assert!(!d.axis(1, 9, 1.0)); // An axis no controller stick uses.
     }
     #[test]
@@ -470,6 +379,5 @@ mod tests {
             ]
         );
         assert!(InputMode::ALL.iter().all(|m| !m.label().is_empty()));
->>>>>>> c666da0c
     }
 }

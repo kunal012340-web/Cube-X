@@ -97,8 +97,6 @@ pub const ACTIONS: &[(&str, &str, &[&str])] = &[
         &["key.keyboard.keypad.3"],
     ),
 ];
-<<<<<<< HEAD
-=======
 
 // Positions in `ACTIONS`, which are also the bits of `Keypad`'s held set.
 const FORWARD: usize = 0;
@@ -122,7 +120,6 @@ const BACK_RIGHT: usize = 17;
 
 /// The saved profile (`horizon-keypad.json`): on or off, and the actions the
 /// player rebound (the others keep their default keys).
->>>>>>> c666da0c
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -130,17 +127,6 @@ pub struct Settings {
     pub bindings: BTreeMap<String, Vec<String>>,
 }
 impl Settings {
-<<<<<<< HEAD
-    pub fn keys(&self, name: &str) -> Vec<String> {
-        self.bindings.get(name).cloned().unwrap_or_else(|| {
-            ACTIONS
-                .iter()
-                .find(|a| a.0 == name)
-                .map_or_else(Vec::new, |a| a.2.iter().map(|s| (*s).into()).collect())
-        })
-    }
-    /// Menu navigation reuses the editable profile, plus standard UI keys.
-=======
     /// The keys of an action: the player's, or the defaults.
     pub fn keys(&self, action: &str) -> Vec<String> {
         self.bindings.get(action).cloned().unwrap_or_else(|| {
@@ -161,7 +147,6 @@ impl Settings {
     /// The controller button a key presses in menus: the arrow keys, Enter,
     /// Space and Escape as on any keyboard, and the profile's own keys for the
     /// matching directions, confirm and back.
->>>>>>> c666da0c
     pub fn menu_button(&self, key: KeyCode) -> Option<Button> {
         match key {
             KeyCode::ArrowUp => return Some(Button::DPadUp),
@@ -216,19 +201,6 @@ impl Settings {
                 .then_some(button)
         })
     }
-<<<<<<< HEAD
-    pub fn set(&mut self, name: &str, value: String) {
-        self.bindings.insert(name.into(), vec![value]);
-    }
-    pub fn load(path: &std::path::Path) -> Self {
-        std::fs::read(path)
-            .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default()
-    }
-    pub fn save(&self, path: &std::path::Path) -> std::io::Result<()> {
-        if !self.enabled && self.bindings.is_empty() && !path.exists() {
-=======
     pub fn load(path: &Path) -> Self {
         std::fs::read(path)
             .ok()
@@ -238,7 +210,6 @@ impl Settings {
     /// Save the profile; an untouched profile writes no file.
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
         if *self == Self::default() && !path.exists() {
->>>>>>> c666da0c
             return Ok(());
         }
         let temp = path.with_extension("json.tmp");
@@ -271,12 +242,9 @@ pub fn resolve_key(physical: PhysicalKey, logical: &Key) -> Option<KeyCode> {
         _ => None,
     }
 }
-<<<<<<< HEAD
-=======
 
 /// The keypad as a controller: the held profile actions, and presses too short
 /// to be seen by a poll.
->>>>>>> c666da0c
 #[derive(Default)]
 pub struct Keypad {
     settings: Settings,
@@ -301,17 +269,11 @@ impl Keypad {
     }
     pub fn clear(&mut self) {
         self.held.clear();
-<<<<<<< HEAD
-        self.bits = 0;
-        self.pending = 0;
-    }
-=======
         self.actions = 0;
         self.pending = 0;
     }
     /// A key event. Returns true when the key belongs to the profile (the
     /// caller then keeps it from the game's keyboard input).
->>>>>>> c666da0c
     pub fn key(&mut self, key: KeyCode, down: bool) -> bool {
         let Some(name) = crate::keybinds::key_name(key) else {
             return false;
@@ -327,13 +289,9 @@ impl Keypad {
         } else {
             self.held.remove(&key);
         }
-<<<<<<< HEAD
-        let mut bits = 0;
-=======
         // Recomputed from the held keys, so two keys bound to one action (or one
         // key in two actions) release only when the last of them goes up.
         let mut actions = 0;
->>>>>>> c666da0c
         for (i, a) in ACTIONS.iter().enumerate() {
             if self
                 .settings
@@ -342,49 +300,6 @@ impl Keypad {
                 .filter_map(|k| crate::keybinds::key_code(k))
                 .any(|k| self.held.contains(&k))
             {
-<<<<<<< HEAD
-                bits |= 1 << i;
-            }
-        }
-        self.pending |= bits & !self.bits;
-        self.bits = bits;
-        true
-    }
-    pub fn state(&self) -> PadState {
-        Self::state_for(self.bits)
-    }
-    pub fn poll(&mut self) -> PadState {
-        Self::state_for(self.bits | std::mem::take(&mut self.pending))
-    }
-    fn state_for(bits: u32) -> PadState {
-        let held = |i: u32| bits & (1 << i) != 0;
-        let axis = |p, n| f32::from(u8::from(p)) - f32::from(u8::from(n));
-        let mut left = [
-            axis(
-                held(3) || held(15) || held(17),
-                held(2) || held(14) || held(16),
-            ),
-            axis(
-                held(0) || held(14) || held(15),
-                held(1) || held(16) || held(17),
-            ),
-        ];
-        let len = left[0].hypot(left[1]).max(1.0);
-        left = left.map(|v| v / len);
-        let mut state = PadState {
-            left,
-            right: [axis(held(7), held(6)), axis(held(4), held(5))],
-            triggers: [f32::from(u8::from(held(9))), f32::from(u8::from(held(8)))],
-            ..Default::default()
-        };
-        for (bit, button) in [
-            (10, Button::South),
-            (11, Button::RightStick),
-            (12, Button::North),
-            (13, Button::RightBumper),
-        ] {
-            state.set(button, held(bit));
-=======
                 actions |= 1 << i;
             }
         }
@@ -434,21 +349,15 @@ impl Keypad {
             (NEXT_SLOT, Button::RightBumper),
         ] {
             state.set(button, held(action));
->>>>>>> c666da0c
         }
         state
     }
 }
-<<<<<<< HEAD
-=======
 
->>>>>>> c666da0c
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
-<<<<<<< HEAD
-=======
     fn action_positions_match_their_ids() {
         for (i, id) in [
             (FORWARD, "forward"),
@@ -475,7 +384,6 @@ mod tests {
         assert_eq!(ACTIONS.len(), 18);
     }
     #[test]
->>>>>>> c666da0c
     fn menu_navigation_uses_profile_rebindings_and_standard_ui_keys() {
         let mut s = Settings::default();
         assert_eq!(s.menu_button(KeyCode::Digit5), Some(Button::South));
@@ -485,11 +393,8 @@ mod tests {
         assert_eq!(s.menu_button(KeyCode::ArrowUp), Some(Button::DPadUp));
         assert_eq!(s.menu_button(KeyCode::Escape), Some(Button::East));
         assert_eq!(s.menu_button(KeyCode::F3), None);
-<<<<<<< HEAD
-=======
         s.reset("key.keypad.forward");
         assert_eq!(s, Settings::default());
->>>>>>> c666da0c
     }
     #[test]
     fn rebinding_and_overlapping_aliases_keep_normalized_eight_way_motion() {
@@ -542,8 +447,6 @@ mod tests {
                 Some(key)
             );
         }
-<<<<<<< HEAD
-=======
         assert_eq!(
             resolve_key(
                 PhysicalKey::Unidentified(NativeKeyCode::Android(24)),
@@ -551,7 +454,6 @@ mod tests {
             ),
             None
         );
->>>>>>> c666da0c
     }
     #[test]
     fn android_dpad_centre_and_numpad_enter_jump() {
@@ -617,8 +519,6 @@ mod tests {
             [(Button::LeftTrigger, false)]
         );
     }
-<<<<<<< HEAD
-=======
     #[test]
     fn a_changed_profile_releases_held_keys_and_an_untouched_one_writes_no_file() {
         let mut keypad = Keypad::default();
@@ -642,5 +542,4 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(Settings::load(&path), Settings::default());
     }
->>>>>>> c666da0c
 }

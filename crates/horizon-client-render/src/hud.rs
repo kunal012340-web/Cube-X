@@ -2000,9 +2000,6 @@ impl HudAtlas {
             images.push(("horizon/recipes/settings".to_owned(), width, height, rgba));
         }
         images.sort_by(|a, b| b.2.cmp(&a.2).then(b.1.cmp(&a.1)));
-<<<<<<< HEAD
-        let (width, placements, glyph_region) = Self::layout(&images, atlas_limit)?;
-=======
         // Only now, once the threaded decoding above is done, wait for the
         // device (as block-texture planning does), so the atlas is laid out
         // for the GPU it will be uploaded to without serializing decoding
@@ -2076,7 +2073,6 @@ impl HudAtlas {
                     );
                     Ok(layout)
                 })?;
->>>>>>> c666da0c
         // A multiple of 1024 rather than a power of two: the default resources
         // need 4096x5120 (8192 rows before), Faithful 32x 4096x12288 (16384).
         let height = (glyph_region + GLYPH_ROWS).next_multiple_of(1024);
@@ -2460,25 +2456,6 @@ pub struct HudBatch {
     /// Screen's first vertex: the preceding HUD is part of its blurred background.
     pub blur_at: u32,
     /// Player object profiles encountered while painting text this frame.
-<<<<<<< HEAD
-    pub inline_profiles: Vec<serde_json::Value>,
-    glyph_scratch: Vec<GlyphEntry>,
-}
-
-type GlyphEntry = (
-    f32,
-    crate::font::Glyph,
-    u32,
-    Option<u32>,
-    bool,
-    bool,
-    bool,
-    bool,
-    bool,
-    f32,
-    Option<crate::text::InlineObject>,
-);
-=======
     pub inline_profiles: Vec<std::sync::Arc<serde_json::Value>>,
     /// The stock HUD's hotbar origin while that layer is drawing and in its post hooks.
     pub stock_hotbar_origin: Option<[f32; 2]>,
@@ -2498,7 +2475,6 @@ pub enum OverlayDepth {
     ThroughWalls,
 }
 
->>>>>>> c666da0c
 /// How a run of HUD vertices blends and tests depth.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Blend {
@@ -2748,13 +2724,9 @@ impl HudBatch {
             text_blocks: Vec::new(),
             blur_at: 0,
             inline_profiles: Vec::new(),
-<<<<<<< HEAD
-            glyph_scratch: Vec::new(),
-=======
             stock_hotbar_origin: None,
             dynamic_commands: Vec::new(),
             dynamic_store: None,
->>>>>>> c666da0c
         }
     }
     /// Clear all geometry and per-frame state for reuse with `window` and `inputs`,
@@ -3490,10 +3462,6 @@ impl HudBatch {
         color: u32,
         shadow: bool,
     ) -> f32 {
-<<<<<<< HEAD
-        if text.is_ascii() && !text.contains('§') {
-            return self.plain_ascii_text(atlas, text, x, y, color, shadow);
-=======
         let mut scratch = HudGlyphScratch::new();
         self.text_with_scratch(atlas, text, x, y, color, shadow, &mut scratch)
     }
@@ -3521,7 +3489,6 @@ impl HudBatch {
             self.emit_prepared_glyphs(atlas, &scratch.0, y, shadow, false, None);
             scratch.0.clear();
             return cursor - x;
->>>>>>> c666da0c
         }
         let t = if text.contains('§') {
             crate::text::Text::legacy(text)
@@ -3799,88 +3766,6 @@ impl HudBatch {
         outline: Option<(u32, [f32; 2])>,
     ) {
         let font = &atlas.font;
-<<<<<<< HEAD
-        let alpha = (color >> 24) as u8;
-        let mut glyphs = std::mem::take(&mut self.glyph_scratch);
-        glyphs.clear();
-        let mut cursor = x;
-        let mut previous = None;
-        for (i, (ch, style)) in text.chars().enumerate() {
-            let object = (ch == '\u{fffc}')
-                .then_some(style.inline_object.as_ref())
-                .flatten();
-            if let Some(crate::text::InlineObject::Player { profile, .. }) = object
-                && self.inline_profiles.len() < 256
-                && !self.inline_profiles.contains(profile)
-            {
-                self.inline_profiles.push(profile.clone());
-            }
-            // Font.PreparedTextBuilder.accept: lines start 1 left of a
-            // sequence's first character. Language.getVisualOrder makes a
-            // sequence of each run of one style, which world text has.
-            let first = i == 0 || world && previous != Some(style);
-            previous = Some(style);
-            // The style's font (`Style.getFont`), the default one unless set.
-            let mut g = if object.is_some() {
-                crate::font::Glyph {
-                    rect: None,
-                    left: 0.0,
-                    top: 0.0,
-                    right: 0.0,
-                    bottom: 8.0,
-                    advance: 8.0,
-                    offset: 0.0,
-                }
-            } else {
-                font.glyph_styled(ch, style)
-            };
-            // Font.StringRenderOutput.accept: obfuscated characters draw a
-            // random glyph of the same width each frame.
-            if object.is_none() && style.obfuscated == Some(true) && ch != ' ' {
-                g = font.random_glyph(style, g.advance);
-            }
-            let c = style.color.map_or(color, |rgb| {
-                rgba((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8, alpha)
-            });
-            let bold = object.is_none() && style.is_bold();
-            let advance = g.advance + if bold { g.offset } else { 0.0 };
-            glyphs.push((
-                cursor,
-                g,
-                c,
-                style.shadow_color,
-                bold,
-                style.is_italic(),
-                style.underlined == Some(true),
-                style.strikethrough == Some(true),
-                first,
-                advance,
-                object.cloned(),
-            ));
-            cursor += advance;
-        }
-        self.patches.extend(font.take_patches());
-        let white = font.white();
-        self.emit_glyphs(atlas, &glyphs, y, alpha, shadow, world, white);
-        self.glyph_scratch = glyphs;
-        cursor - x
-    }
-    #[allow(clippy::too_many_arguments)]
-    fn emit_glyphs(
-        &mut self,
-        atlas: &HudAtlas,
-        glyphs: &[GlyphEntry],
-        y: f32,
-        alpha: u8,
-        shadow: bool,
-        world: bool,
-        white: Rect,
-    ) {
-        let has_shadow = shadow
-            || glyphs
-                .iter()
-                .any(|glyph| glyph.3.is_some_and(|color| color != 0));
-=======
         self.patches.extend(font.take_patches());
         let white = font.white();
         let has_shadow = outline.is_none()
@@ -3888,7 +3773,6 @@ impl HudBatch {
                 || glyphs
                     .iter()
                     .any(|glyph| glyph.custom_shadow.is_some_and(|color| color != 0)));
->>>>>>> c666da0c
         let passes: &[bool] = if has_shadow { &[true, false] } else { &[false] };
         // ARGB.scaleRGB(color, 0.25): the default shadow colour.
         let shade = |c: u32| {
@@ -3901,28 +3785,6 @@ impl HudBatch {
             )
         };
         for &is_shadow in passes {
-<<<<<<< HEAD
-            for (
-                gx,
-                g,
-                c,
-                custom_shadow,
-                bold,
-                italic,
-                underline,
-                strike,
-                first,
-                advance,
-                object,
-            ) in glyphs
-            {
-                if let Some(object) = object {
-                    if !is_shadow {
-                        self.draw_inline_object(atlas, object, *gx, y, alpha);
-                    }
-                    continue;
-                }
-=======
             for prepared in glyphs {
                 let gx = prepared.x;
                 let native_rect = prepared.glyph.rect;
@@ -3931,7 +3793,6 @@ impl HudBatch {
                 let g = page.map_or(prepared.glyph, |p| p.glyph);
                 let c = prepared.color;
                 let custom_shadow = prepared.custom_shadow;
->>>>>>> c666da0c
                 let shadow_color = if let Some(argb) = custom_shadow {
                     let text_alpha = (c >> 24) as u8 as u16;
                     let shadow_alpha = (argb >> 24) as u8 as u16;
@@ -4161,8 +4022,6 @@ impl HudBatch {
         background: u32,
     ) -> usize {
         let x = -atlas.font.width_text(text) / 2.0;
-<<<<<<< HEAD
-=======
         let start = self.vertices.len();
         let advance = self.styled_text(
             atlas,
@@ -4175,19 +4034,11 @@ impl HudBatch {
             None,
             atlas.text_shaders.has_world(),
         );
->>>>>>> c666da0c
         if background >> 24 == 0 {
             self.text_styled(atlas, text, x, y, color, false);
             return 0;
         }
         // PreparedTextBuilder.markBackground: one pixel round the advances,
-<<<<<<< HEAD
-        // from a pixel above the line to 9 below its top. Emit the background
-        // quad first and patch its right edge once `advance` is known to avoid
-        // splitting and reallocating the glyph vertices.
-        let start = self.vertices.len();
-        self.fill(atlas, x - 1.0, y - 1.0, 0.0, 10.0, background);
-=======
         // from a pixel above the line to 9 below its top.
         let glyphs = self.vertices.split_off(start);
         self.fill(atlas, x - 1.0, y - 1.0, advance + 1.0, 10.0, background);
@@ -4196,7 +4047,6 @@ impl HudBatch {
         {
             stamp_text_effect(&mut self.vertices[start..], effect);
         }
->>>>>>> c666da0c
         let behind = self.vertices.len() - start;
         let advance = self.text_styled(atlas, text, x, y, color, false);
         let right = (x - 1.0) + (advance + 1.0);
@@ -4912,39 +4762,6 @@ impl HudRenderer {
                 self.font_page_groups.clear();
                 self.font_page_generation = generation;
             }
-<<<<<<< HEAD
-            let (w, h) = rect.texels((texture.width(), texture.height()));
-            animation.resized_pixels_into(blend.frame, w, h, &mut self.anim_scratch_a);
-            if blend.millis != 0 {
-                animation.resized_pixels_into(blend.next, w, h, &mut self.anim_scratch_b);
-                let millis = blend.millis;
-                let inv = 1000 - millis;
-                for (a, &b) in self
-                    .anim_scratch_a
-                    .iter_mut()
-                    .zip(self.anim_scratch_b.iter())
-                {
-                    *a = ((u32::from(*a) * inv + u32::from(b) * millis + 500) / 1000) as u8;
-                }
-            }
-            uploads.texture(
-                encoder,
-                wgpu::TexelCopyTextureInfo {
-                    texture,
-                    mip_level: 0,
-                    origin: wgpu::Origin3d {
-                        x: (rect.u0 * texture.width() as f32).round() as u32,
-                        y: (rect.v0 * texture.height() as f32).round() as u32,
-                        z: 0,
-                    },
-                    aspect: wgpu::TextureAspect::All,
-                },
-                w,
-                h,
-                &self.anim_scratch_a,
-            );
-            *previous = state;
-=======
             let groups = &mut self.font_page_groups;
             let (color, grayscale) = (&self.pack_text, &self.pack_text_grayscale);
             pages.for_each_view(groups.len(), |kind, view| {
@@ -4958,7 +4775,6 @@ impl HudRenderer {
                         .map(|p| p.texture_group(device, view, sampler)),
                 ));
             });
->>>>>>> c666da0c
         }
     }
     /// Draw `GuiGraphicsExtractor.fill` and its blend variants with the pack's `core/gui`.
@@ -5151,39 +4967,6 @@ impl HudRenderer {
                 load: wgpu::LoadOp::Load,
                 store: wgpu::StoreOp::Store,
             },
-<<<<<<< HEAD
-        })];
-        let single_alpha;
-        let runs_vec;
-        let runs: &[(std::ops::Range<u32>, Blend)] = if batch.blends.is_empty() {
-            single_alpha = [(vertices, Blend::Alpha)];
-            &single_alpha
-        } else {
-            runs_vec = batch.runs_in(vertices);
-            &runs_vec
-        };
-        let mut at = 0;
-        while at < runs.len() {
-            let (end, is_depth, has_visible_depth) =
-                next_hud_pass(runs, at, self.zoom, size);
-            if is_depth && !has_visible_depth {
-                at = end;
-                continue;
-            }
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("HUD"),
-                color_attachments: &attachments,
-                depth_stencil_attachment: is_depth.then_some(
-                    wgpu::RenderPassDepthStencilAttachment {
-                        view: depth,
-                        depth_ops: Some(wgpu::Operations {
-                            load: wgpu::LoadOp::Clear(1.0),
-                            store: wgpu::StoreOp::Discard,
-                        }),
-                        stencil_ops: None,
-                    },
-                ),
-=======
         });
         let attachment_count;
         if let Some(view) = coverage {
@@ -5209,51 +4992,10 @@ impl HudRenderer {
                     }),
                     stencil_ops: None,
                 }),
->>>>>>> c666da0c
                 ..Default::default()
             });
             pass.set_bind_group(0, &self.group, &[]);
             pass.set_vertex_buffer(0, self.buffer.slice(..));
-<<<<<<< HEAD
-            if is_depth {
-                pass.set_pipeline(&self.depth_pipeline);
-                for (range, blend) in &runs[at..end] {
-                    if let Blend::Depth(clip) = *blend
-                        && let Some([x, y, w, h]) = clamp_scissor(clip, self.zoom, size)
-                    {
-                        pass.set_scissor_rect(x, y, w, h);
-                        pass.draw(range.clone(), 0..1);
-                    }
-                }
-            } else {
-                for (range, blend) in &runs[at..end] {
-                    let pipeline = match blend {
-                        Blend::Alpha => &self.pipeline,
-                        Blend::Invert => &self.invert_pipeline,
-                        Blend::Additive => &self.additive_pipeline,
-                        Blend::Depth(_) => &self.depth_pipeline,
-                        Blend::Vignette => &self.vignette_pipeline,
-                        Blend::EndPortal => &self.end_portal_pipeline,
-                    };
-                    match &self.pack_text {
-                        Some(pack_text) if *blend == Blend::Alpha => {
-                            for (part, text) in
-                                pack_text::text_runs(&batch.vertices, range.clone())
-                            {
-                                if text {
-                                    pack_text.draw(&mut pass, part);
-                                    pass.set_bind_group(0, &self.group, &[]);
-                                } else {
-                                    pass.set_pipeline(pipeline);
-                                    pass.draw(part, 0..1);
-                                }
-                            }
-                        }
-                        _ => {
-                            pass.set_pipeline(pipeline);
-                            pass.draw(range.clone(), 0..1);
-                        }
-=======
             let mut scissor = None;
             if let Some(clip) = clip {
                 let [x, y, w, h] = clip.map(|v| (v as f32 * self.zoom) as u32);
@@ -5358,7 +5100,6 @@ impl HudRenderer {
                             pass.set_bind_group(0, &self.group, &[]);
                         }
                         continue;
->>>>>>> c666da0c
                     }
                     Blend::PackBlitNative(id)
                         if self.pack_blit.is_some() && self.pack_blit_groups.contains_key(id) =>
@@ -5400,62 +5141,6 @@ impl HudRenderer {
     }
 }
 
-<<<<<<< HEAD
-fn clamp_scissor(clip: [u32; 4], zoom: f32, size: [u32; 2]) -> Option<[u32; 4]> {
-    let [x, y, w, h] = clip.map(|v| (v as f32 * zoom) as u32);
-    let (x, y) = (x.min(size[0]), y.min(size[1]));
-    let (w, h) = (w.min(size[0] - x), h.min(size[1] - y));
-    (w > 0 && h > 0).then_some([x, y, w, h])
-}
-
-fn rects_overlap(a: [u32; 4], b: [u32; 4]) -> bool {
-    a[0] < b[0].saturating_add(b[2])
-        && b[0] < a[0].saturating_add(a[2])
-        && a[1] < b[1].saturating_add(b[3])
-        && b[1] < a[1].saturating_add(a[3])
-}
-
-/// Partition `runs[at..]` into the next render pass: consecutive `Blend::Depth`
-/// runs with pairwise-disjoint clamped scissors share one depth-cleared pass,
-/// while overlapping depth previews split so each sees a clean depth buffer.
-fn next_hud_pass(
-    runs: &[(std::ops::Range<u32>, Blend)],
-    at: usize,
-    zoom: f32,
-    size: [u32; 2],
-) -> (usize, bool, bool) {
-    if !matches!(runs[at].1, Blend::Depth(_)) {
-        let end = runs[at..]
-            .iter()
-            .position(|(_, b)| matches!(b, Blend::Depth(_)))
-            .map_or(runs.len(), |n| at + n);
-        return (end, false, false);
-    }
-    let mut end = at;
-    let mut has_visible = false;
-    while end < runs.len() {
-        let Blend::Depth(clip) = runs[end].1 else {
-            break;
-        };
-        if let Some(rect) = clamp_scissor(clip, zoom, size) {
-            let overlaps = runs[at..end].iter().any(|(_, prev)| {
-                let Blend::Depth(prev_clip) = *prev else {
-                    return false;
-                };
-                clamp_scissor(prev_clip, zoom, size)
-                    .is_some_and(|prev_rect| rects_overlap(prev_rect, rect))
-            });
-            if overlaps {
-                break;
-            }
-            has_visible = true;
-        }
-        end += 1;
-    }
-    (end, true, has_visible)
-}
-
-=======
 /// The scissor and length of the next pass in an ordered, non-empty run list.
 fn hud_pass_runs(runs: &[(std::ops::Range<u32>, Blend)]) -> (Option<[u32; 4]>, usize) {
     let first = runs[0].1;
@@ -5477,7 +5162,6 @@ fn hud_pass_runs(runs: &[(std::ops::Range<u32>, Blend)]) -> (Option<[u32; 4]>, u
 #[path = "hud/coverage_tests.rs"]
 mod coverage_tests;
 
->>>>>>> c666da0c
 #[cfg(test)]
 mod tests {
     #[test]
@@ -8942,13 +8626,9 @@ texture=wide",
                 text_blocks: Vec::new(),
                 blur_at: 0,
                 inline_profiles: Vec::new(),
-<<<<<<< HEAD
-                glyph_scratch: Vec::new(),
-=======
                 stock_hotbar_origin: None,
                 dynamic_commands: Vec::new(),
                 dynamic_store: None,
->>>>>>> c666da0c
             };
             for (image_width, image_height) in [(195, 136), (176, 166), (176, 222)] {
                 assert_eq!(
@@ -8963,65 +8643,6 @@ texture=wide",
     }
 
     #[test]
-<<<<<<< HEAD
-    fn plain_ascii_fast_path_matches_text_styled() {
-        let atlas = HudAtlas::boot();
-        for shadow in [false, true] {
-            let mut fast = HudBatch::new([640, 360]);
-            let mut slow = HudBatch::new([640, 360]);
-            let a = fast.text(&atlas, "FPS: 120 (XYZ 10 / 64 / -5)", 12.0, 8.0, 0xFFAA_BBCC, shadow);
-            let t = crate::text::Text::literal("FPS: 120 (XYZ 10 / 64 / -5)");
-            let b = slow.text_styled(&atlas, &t, 12.0, 8.0, 0xFFAA_BBCC, shadow);
-            assert_eq!(a, b);
-            assert_eq!(
-                bytemuck::cast_slice::<_, u8>(&fast.vertices),
-                bytemuck::cast_slice::<_, u8>(&slow.vertices)
-            );
-        }
-    }
-
-    #[test]
-    fn depth_pass_batching_merges_disjoint_previews_and_splits_overlaps() {
-        // 9 disjoint hotbar slots between two alpha runs -> 3 passes total (Alpha, 1 Depth, Alpha).
-        let mut runs: Vec<(std::ops::Range<u32>, Blend)> = vec![(0..6, Blend::Alpha)];
-        for slot in 0..9u32 {
-            let start = 6 + slot * 6;
-            runs.push((start..start + 6, Blend::Depth([slot * 20, 100, 16, 16])));
-        }
-        runs.push((60..66, Blend::Alpha));
-        let mut passes = Vec::new();
-        let mut at = 0;
-        while at < runs.len() {
-            let (end, is_depth, visible) = next_hud_pass(&runs, at, 1.0, [640, 360]);
-            if !is_depth || visible {
-                passes.push((at..end, is_depth));
-            }
-            at = end;
-        }
-        assert_eq!(passes, vec![(0..1, false), (1..10, true), (10..11, false)]);
-
-        // Overlapping depth previews must split into separate passes for fresh depth clears.
-        let overlapping = vec![
-            (0..6, Blend::Depth([10, 10, 20, 20])),
-            (6..12, Blend::Depth([20, 15, 20, 20])),
-            (12..18, Blend::Depth([60, 10, 20, 20])),
-        ];
-        let mut passes = Vec::new();
-        let mut at = 0;
-        while at < overlapping.len() {
-            let (end, is_depth, visible) = next_hud_pass(&overlapping, at, 1.0, [640, 360]);
-            if !is_depth || visible {
-                passes.push((at..end, is_depth));
-            }
-            at = end;
-        }
-        assert_eq!(passes, vec![(0..1, true), (1..3, true)]);
-
-        // Off-screen / zero-area depth clips must not open a render pass.
-        let clipped = vec![(0..6, Blend::Depth([700, 10, 16, 16]))];
-        let (end, is_depth, visible) = next_hud_pass(&clipped, 0, 1.0, [640, 360]);
-        assert_eq!((end, is_depth, visible), (1, true, false));
-=======
     fn reset_matches_fresh_batch_and_retains_buffer_capacity() {
         let root = two_glyph_font("reset-reuse");
         let atlas = HudAtlas::build(&ResourceSource::directory(root.clone())).unwrap();
@@ -9401,6 +9022,5 @@ texture=wide",
         obj_scratch.clear();
         assert!(obj_scratch.is_empty());
         assert!(obj_scratch.capacity() >= 1);
->>>>>>> c666da0c
     }
 }

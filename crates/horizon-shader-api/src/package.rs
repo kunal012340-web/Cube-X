@@ -122,35 +122,6 @@ fn parse_manifest(reader: impl Read) -> Result<Manifest, String> {
 impl Pack {
     /// Reads only the manifest, without loading or validating shader source.
     pub fn read_manifest(path: &Path) -> Result<Manifest, String> {
-<<<<<<< HEAD
-        if path.is_file()
-            && let Some(stem) = path.file_stem().and_then(|s| s.to_str())
-            && let Some(builtin) = builtin_shader_pack(stem)
-        {
-            return Ok(builtin.manifest);
-        }
-        let file = std::fs::File::open(if path.is_dir() {
-            path.join(MANIFEST)
-        } else {
-            path.to_path_buf()
-        })
-        .map_err(|e| e.to_string())?;
-        let mut text = String::new();
-        if path.is_dir() {
-            file.take(MAX_OTHER + 1).read_to_string(&mut text)
-        } else {
-            let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
-            zip.by_name(MANIFEST)
-                .map_err(|e| e.to_string())?
-                .take(MAX_OTHER + 1)
-                .read_to_string(&mut text)
-        }
-        .map_err(|e| e.to_string())?;
-        if text.len() as u64 > MAX_OTHER {
-            return Err("shader manifest is too large".into());
-        }
-        Manifest::parse(&text)
-=======
         if path.is_dir() {
             let file = std::fs::File::open(path.join(MANIFEST)).map_err(|e| e.to_string())?;
             parse_manifest(file)
@@ -210,28 +181,15 @@ impl Pack {
         zip: &mut zip::ZipArchive<R>,
     ) -> Result<Manifest, String> {
         parse_manifest(zip.by_name(MANIFEST).map_err(|e| e.to_string())?)
->>>>>>> c666da0c
     }
 
     /// Reads `path`: a `.hshader` file, or a folder (its hidden files and
     /// folders, such as `.git`, are skipped).
     pub fn read(path: &Path) -> Result<Pack, String> {
-<<<<<<< HEAD
-        if path.is_file()
-            && let Some(stem) = path.file_stem().and_then(|s| s.to_str())
-            && let Some(builtin) = builtin_shader_pack(stem)
-        {
-            return Ok(builtin);
-        }
-        let mut files = BTreeMap::new();
-        if path.is_dir() {
-            read_dir(path, "", &mut files)?;
-=======
         let files = if path.is_dir() {
             let mut files = BTreeMap::new();
             read_dir(path, "", &mut files, &mut 0)?;
             files
->>>>>>> c666da0c
         } else {
             read_zip(path)?
         };

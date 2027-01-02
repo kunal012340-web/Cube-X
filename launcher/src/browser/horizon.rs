@@ -5,14 +5,9 @@
 //! manifest), and files the index says were taken down are refused and turned off. The index itself is the one
 //! Horizon's signed registry list pins ([`list`]).
 use super::{
-<<<<<<< HEAD
-    details::{Details, GitHub, Link},
-    download, installed, java, FileRef, Kind, Project, Query, Source, SourceId, Version, GAME,
-=======
     details::{Dependency, DependencyKind, Details, GitHub, Link},
     download, installed, java, FileRef, Kind, Project, Query, SearchPage, Source, SourceId,
     Version, GAME,
->>>>>>> c666da0c
 };
 use crate::i18n::{tr, trf};
 use horizon_platform::mod_package::index::{self, Index, Trust};
@@ -120,32 +115,6 @@ pub fn is_native_mod(id: &str) -> bool {
         .unwrap_or(false)
 }
 
-<<<<<<< HEAD
-/// The GitHub stars of the registry's project `id`, by the index already read (never the
-/// network): None when it has none, when its source isn't a GitHub repository, or when no index
-/// was read.
-pub fn github_stars(id: &str) -> Option<u64> {
-    let index = known_index()?;
-    let p = index.project(id)?;
-    (p.stars > 0 && github_repo(&p.source).is_some()).then_some(p.stars)
-}
-
-/// The index: the one fetched in the last ten minutes, else fetched again (and kept in the game
-/// folder), else the copy kept last time.
-pub fn index() -> Result<Arc<Index>, String> {
-    if let Some((at, index)) = LOADED.lock().unwrap().as_ref() {
-        if at.elapsed() < FRESH {
-            return Ok(index.clone());
-        }
-    }
-    let cache = crate::backend::game_home().join(CACHE);
-    let index = match fetch_index() {
-        Ok((index, text)) => {
-            if let Some(dir) = cache.parent() {
-                let _ = fs::create_dir_all(dir);
-            }
-            let _ = fs::write(&cache, text);
-=======
 /// How many of the registry's projects this Horizon left out because none of their versions
 /// passes the index's rules (mods published for the earlier mod system), by the index already
 /// read (never the network): None when no index was read.
@@ -159,7 +128,6 @@ pub fn projects_left_out() -> Option<usize> {
         .filter(|l| l.version.is_none() && index.project(&l.id).is_none())
         .map(|l| l.id.as_str())
         .chain(
->>>>>>> c666da0c
             index
                 .projects
                 .iter()
@@ -398,11 +366,7 @@ fn tags_of(index: &Index, kind: Kind) -> Vec<String> {
     for p in index
         .projects
         .iter()
-<<<<<<< HEAD
-        .filter(|p| kind_of(&p.kind) == Some(kind))
-=======
         .filter(|p| p.companion_of.is_none() && kind_of(&p.kind) == Some(kind))
->>>>>>> c666da0c
     {
         let mut own: Vec<&str> = p
             .tags
@@ -519,26 +483,6 @@ pub fn trust_and_capabilities(
         lines.push(
             tr("Native code: it is built into the game and runs with full access to your computer. Its source was reviewed before it was listed").to_string(),
         );
-<<<<<<< HEAD
-        if let Some(v) = p.versions.iter().find(|v| v.game == GAME) {
-            let pin = crate::native_fit::pin_of(v);
-            lines.push(
-                instance
-                    .and_then(|i| crate::native_fit::line(i, &p.id, v.hooks, pin, &v.broken_on))
-                    .unwrap_or_else(|| {
-                        format!(
-                            "Built by the launcher on Horizon {}",
-                            &pin[..pin.len().min(7)]
-                        )
-                    }),
-            );
-            if let Some(older) = instance.and_then(|i| older_fit(p, v, i)) {
-                lines.push(crate::i18n::trf(
-                    "An older version, {version}, builds on the Horizon you play: installing picks it",
-                    &[("version", &older)],
-                ));
-            }
-=======
         if let Some(pin) = installable(&index, p).and_then(native_pin) {
             lines.push(
                 instance
@@ -550,7 +494,6 @@ pub fn trust_and_capabilities(
                         )
                     }),
             );
->>>>>>> c666da0c
         }
     }
     if let Some(v) = p.versions.first().filter(|_| p.kind == index::Kind::Mod) {
@@ -864,24 +807,6 @@ pub const SORTS: [super::details::Sort; 3] = [
 /// The projects of the query's kind whose words match and that have every category and tag the
 /// filters ask for, for this game unless `everything`: the
 /// most downloaded first, or the newest (first published) or most recently updated (latest
-<<<<<<< HEAD
-/// version) when the query asks, ties by downloads.
-fn search(index: &Index, query: &Query) -> Vec<Project> {
-    search_where(index, query, |_| true)
-}
-
-/// [`search`], keeping only the projects `keep` takes.
-fn search_where(
-    index: &Index,
-    query: &Query,
-    keep: impl Fn(&index::Project) -> bool,
-) -> Vec<Project> {
-    use super::details::Sort;
-    let mut found: Vec<&index::Project> = index
-        .projects
-        .iter()
-        .filter(|p| kind_of(&p.kind) == Some(query.kind) && matches(p, &query.text))
-=======
 /// version) when the query asks, ties by downloads; those no version of which installs here are
 /// left out, or last with `everything`.
 fn search_page(index: &Index, query: &Query) -> SearchPage {
@@ -903,7 +828,6 @@ fn search_page(index: &Index, query: &Query) -> SearchPage {
                         .iter()
                         .any(|c| matches(c, &query.text)))
         })
->>>>>>> c666da0c
         .filter(|p| {
             query
                 .filters
@@ -912,15 +836,6 @@ fn search_page(index: &Index, query: &Query) -> SearchPage {
                 .all(|c| p.categories.contains(c))
                 && query.filters.tags.iter().all(|t| p.tags.contains(t))
         })
-<<<<<<< HEAD
-        .filter(|p| query.everything || p.versions.iter().any(|v| v.game == GAME))
-        // A WebAssembly mod stays in the index for the modpacks that need it, not in the browser.
-        .filter(|p| !p.versions.iter().filter(|v| v.game == GAME).all(needs_port))
-        .filter(|p| keep(p))
-        .collect();
-    let day = |p: &index::Project, newest: bool| {
-        let days = p.versions.iter().map(|v| v.published.as_str());
-=======
         // A group stays listed while any member supports the game: a primary
         // with no version for it may still have a companion that does.
         .filter(|p| {
@@ -936,29 +851,10 @@ fn search_page(index: &Index, query: &Query) -> SearchPage {
             .group_of(p)
             .into_iter()
             .flat_map(|m| m.versions.iter().map(|v| v.published.as_str()));
->>>>>>> c666da0c
         if newest { days.min() } else { days.max() }
             .unwrap_or("")
             .to_string()
     };
-<<<<<<< HEAD
-    match query.filters.sort {
-        Some(Sort::Newest) => found.sort_by_cached_key(|p| {
-            (
-                std::cmp::Reverse(day(p, true)),
-                std::cmp::Reverse(p.downloads),
-            )
-        }),
-        Some(Sort::Updated) => found.sort_by_cached_key(|p| {
-            (
-                std::cmp::Reverse(day(p, false)),
-                std::cmp::Reverse(p.downloads),
-            )
-        }),
-        _ => found.sort_by_key(|p| std::cmp::Reverse(p.downloads)),
-    }
-    found
-=======
     let downloads = |p: &index::Project| index.group_of(p).iter().map(|m| m.downloads).sum::<u64>();
     match query.filters.sort {
         Some(Sort::Newest) => {
@@ -1020,7 +916,6 @@ fn finish_search(index: &Index, query: &Query, found: Vec<&index::Project>) -> S
     found.sort_by_key(|(_, blocked)| *blocked);
     let total = found.len();
     let projects: Vec<Project> = found
->>>>>>> c666da0c
         .into_iter()
         .filter_map(project_of)
         .skip(query.offset)
@@ -1056,23 +951,6 @@ fn gallery_of(p: &index::Project) -> Vec<super::details::Image> {
         .collect()
 }
 
-<<<<<<< HEAD
-/// A project's screenshots as its page's gallery, in the index's order: those the registry
-/// mirrored (`screenshots/<id>/`, served beside its icons), never another host's.
-fn gallery_of(p: &index::Project) -> Vec<super::details::Image> {
-    p.screenshots
-        .iter()
-        .filter(|url| super::images::refuse(url).is_none())
-        .map(|url| super::details::Image {
-            url: url.clone(),
-            title: String::new(),
-            description: String::new(),
-            featured: false,
-        })
-        .collect()
-}
-
-=======
 /// A registry project's page body: its description, what it may do, a
 /// modpack's mods, and its companion group: a companion package says which
 /// primary project it belongs to, and a primary lists its components (each
@@ -1220,7 +1098,6 @@ pub fn primary_title(id: &str) -> Option<String> {
     (primary.id != p.id && kind_of(&primary.kind).is_some()).then(|| primary.name.clone())
 }
 
->>>>>>> c666da0c
 /// The registry as a browser source.
 pub struct Registry;
 
@@ -1332,21 +1209,14 @@ impl Source for Registry {
                 .last()
                 .map(|v| v.published.clone())
                 .unwrap_or_default(),
-<<<<<<< HEAD
-            updated: newest.map(|v| v.published.clone()).unwrap_or_default(),
-=======
             updated: newest_any.map(|v| v.published.clone()).unwrap_or_default(),
->>>>>>> c666da0c
             categories: p.categories.clone(),
             gallery: gallery_of(p),
             github: github_repo(&p.source).map(|url| GitHub {
                 url,
                 stars: p.stars,
             }),
-<<<<<<< HEAD
-=======
             dependencies: details_dependencies(&index, p),
->>>>>>> c666da0c
             ..Details::default()
         })
     }
@@ -2353,31 +2223,6 @@ fn install_version(
     home: &Path,
     progress: &dyn Fn(&str, f32),
 ) -> Result<installed::Entry, String> {
-<<<<<<< HEAD
-    let entry = install_version_guarded(index, local, p, v, home, &|_| Ok(()), progress)?;
-    // The player asked for this install: the mod starts on. An automatic update installs
-    // through the guarded function alone, so it leaves the player's on/off choice as it was
-    // (#10071).
-    if entry.kind == Kind::Mod {
-        java::set_enabled(home, &p.id, true)?;
-    }
-    Ok(entry)
-}
-
-/// [`install_version`], with `guard` asked about the downloaded file once it passed the index's
-/// checks and before it replaces anything: its error leaves everything as it was.
-fn install_version_guarded(
-    index: &Index,
-    local: bool,
-    p: &index::Project,
-    v: &index::Version,
-    home: &Path,
-    guard: &dyn Fn(&Path) -> Result<(), String>,
-    progress: &dyn Fn(&str, f32),
-) -> Result<installed::Entry, String> {
-    let _lock = crate::browser::lock_home(home);
-    let project = project_of(p).ok_or_else(|| format!("{} can't be installed here.", p.name))?;
-=======
     install_version_guarded(index, files, p, v, home, |_| Ok(Some(true)), progress)
 }
 
@@ -2645,7 +2490,6 @@ fn install_version_with_jars_and_dep(
     let _lock = crate::browser::lock_home(home).map_err(|e| e.to_string())?;
     let project =
         project_of(index, p).ok_or_else(|| format!("{} can't be installed here.", p.name))?;
->>>>>>> c666da0c
     if let Some(r) = index.revoked(&p.id, &v.file.sha256) {
         return Err(format!("{} was taken down: {}", p.name, r.reason));
     }
@@ -2658,20 +2502,7 @@ fn install_version_with_jars_and_dep(
     }
     let native = p.kind == index::Kind::NativeMod;
     let relative = match native {
-<<<<<<< HEAD
-        true => format!(
-            "{}/{}.{}",
-            native_mods_dir(),
-            p.id,
-            if v.file.name.ends_with(".hmod") {
-                "hmod"
-            } else {
-                "hnmod"
-            }
-        ),
-=======
         true => format!("{}/{}.hmod", crate::native_mods::INSTALLED, p.id),
->>>>>>> c666da0c
         false => relative(project.kind, &p.id, &v.file.name)?,
     };
     let mut list = installed::Installed::load(home)?;
@@ -2752,23 +2583,6 @@ fn install_version_with_jars_and_dep(
             false => Ok(trust),
         }
     });
-<<<<<<< HEAD
-    let trust = checked
-        .and_then(|t| guard(&path).map(|()| t))
-        .inspect_err(|_| {
-            let _ = fs::remove_file(&path);
-        })?;
-    if let Some(dir) = target.parent() {
-        fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    }
-    fs::rename(&path, &target).map_err(|e| format!("{}: {e}", target.display()))?;
-    if let Some(old) = old
-        .as_ref()
-        .filter(|o| o.file != relative && !stays(native, &o.file))
-        .and_then(|o| o.path(home))
-    {
-        let _ = fs::remove_file(old);
-=======
     let trust = checked?;
     let settings = if let (Kind::Mod, Some(on)) = (project.kind, guard(&path)?) {
         Some(java::settings(home, &[&p.id], on.then_some(&p.id))?)
@@ -2777,7 +2591,6 @@ fn install_version_with_jars_and_dep(
     };
     if project.kind == Kind::Mod {
         ensure_mod_jars(home, &p.name, &path, &mut prepare_jars, progress)?;
->>>>>>> c666da0c
     }
     let old_jars = old
         .as_ref()
@@ -2836,29 +2649,11 @@ fn install_version_with_jars_and_dep(
     Ok(entry)
 }
 
-<<<<<<< HEAD
-/// Whether an update to a native version keeps the old file `old`: a mod that turned native
-/// keeps its `.hmod` until the player builds the game with the new version. The game runs it
-/// meanwhile and skips it once the native one is built in; removing the mod removes both.
-fn stays(native: bool, old: &str) -> bool {
-    native && old.starts_with(&format!("{}/", java::MODS_DIR)) && old.ends_with(".hmod")
-}
-
-=======
->>>>>>> c666da0c
 /// The mod id of an installed mod (`horizon-mods/<id>`, `horizon-mods/<id>.hmod` or
 /// `horizon-native-mods/<id>.hmod`).
 pub fn mod_id(entry: &installed::Entry) -> Option<&str> {
-<<<<<<< HEAD
-    if let Some(rest) = entry.file.strip_prefix(native_mods_dir()) {
-        let name = rest.strip_prefix('/')?;
-        return name
-            .strip_suffix(".hnmod")
-            .or_else(|| name.strip_suffix(".hmod"));
-=======
     if let Some(rest) = entry.file.strip_prefix(crate::native_mods::INSTALLED) {
         return rest.strip_prefix('/')?.strip_suffix(".hmod");
->>>>>>> c666da0c
     }
     let rest = entry.file.strip_prefix(java::MODS_DIR)?.strip_prefix('/')?;
     Some(rest.strip_suffix(".hmod").unwrap_or(rest))
@@ -2867,9 +2662,6 @@ pub fn mod_id(entry: &installed::Entry) -> Option<&str> {
 /// Turns the registry's files that were taken down off in the game folder `home`, and says
 /// which. Their files stay, so the player sees them and can remove them.
 pub fn turn_off_revoked(index: &Index, home: &Path) -> Vec<String> {
-<<<<<<< HEAD
-    let _lock = crate::browser::lock_home(home);
-=======
     let _lock = match crate::browser::lock_home(home) {
         Ok(guard) => guard,
         Err(e) => {
@@ -2877,7 +2669,6 @@ pub fn turn_off_revoked(index: &Index, home: &Path) -> Vec<String> {
             return Vec::new();
         }
     };
->>>>>>> c666da0c
     let mut out = Vec::new();
     for e in installed::Installed::for_display(home).entries {
         let hash = e.checksum.strip_prefix("SHA-256:").unwrap_or_default();

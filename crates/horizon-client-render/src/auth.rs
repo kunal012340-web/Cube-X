@@ -425,14 +425,6 @@ fn with_one_retry(
 /// account is joining the server whose hash is `server_hash`. Horizon tries
 /// twice when the service doesn't answer; vanilla asks the player to.
 pub fn join_server(session: &AuthSession, server_hash: &str) -> Result<(), JoinError> {
-<<<<<<< HEAD
-    let url = if session.ely {
-        "https://authserver.ely.by/session/join".into()
-    } else {
-        let doc = discovery()?;
-        endpoint(&doc, "session", "join").ok_or(JoinError::Unavailable)?
-    };
-=======
     with_one_retry(
         || join_server_once(session, server_hash),
         Duration::from_millis(500),
@@ -442,7 +434,6 @@ pub fn join_server(session: &AuthSession, server_hash: &str) -> Result<(), JoinE
 fn join_server_once(session: &AuthSession, server_hash: &str) -> Result<(), JoinError> {
     let doc = discovery()?;
     let url = endpoint(&doc, "session", "join").ok_or(JoinError::Unavailable)?;
->>>>>>> c666da0c
     match agent()
         .post(&url)
         .set("Content-Type", "application/json; charset=utf-8")

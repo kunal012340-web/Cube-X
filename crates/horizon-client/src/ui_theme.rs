@@ -41,18 +41,11 @@ pub(crate) fn set_preference(dir: &Path, key: &str, value: Option<&str>) {
 
 /// The overlays' palette (`menu_style`) in the HUD's colour encoding, plus the
 /// translucent plates the overlays draw over the game.
-<<<<<<< HEAD
-pub mod color {
-    use horizon_theme::DARK as P;
-    pub const fn hex(c: u32, a: u8) -> u32 {
-        (a as u32) << 24 | (c & 0xff) << 16 | (c >> 8 & 0xff) << 8 | (c >> 16 & 0xff)
-=======
 pub(crate) mod color {
     use horizon_client_render::menu_style::{self, OverlayColours};
     pub use menu_style::hud_colour as hex;
     fn p() -> &'static OverlayColours {
         &menu_style::get().overlay
->>>>>>> c666da0c
     }
     /// The page, under every veil.
     pub fn bg() -> u32 {
@@ -77,12 +70,6 @@ pub(crate) mod color {
         hex(p().ink, 255)
     }
     /// Values and secondary text (`ink_soft`).
-<<<<<<< HEAD
-    pub const MUTED: u32 = hex(P.ink_soft, 255);
-    pub const ACCENT: u32 = hex(P.accent, 255);
-    pub const ON_ACCENT: u32 = hex(P.on_accent, 255);
-    pub fn with_alpha(c: u32, a: f32) -> u32 {
-=======
     pub fn muted() -> u32 {
         hex(p().ink_soft, 255)
     }
@@ -93,25 +80,11 @@ pub(crate) mod color {
         hex(p().on_accent, 255)
     }
     pub(crate) fn with_alpha(c: u32, a: f32) -> u32 {
->>>>>>> c666da0c
         let base = (c >> 24) as f32;
         (c & 0x00ff_ffff) | ((base * a.clamp(0.0, 1.0)).round() as u32) << 24
     }
 }
 
-<<<<<<< HEAD
-pub type Color = u32;
-
-/// The launcher's type scale and shapes (`horizon_theme`), in dp.
-pub(crate) const SMALL: f32 = horizon_theme::CAPTION.px;
-pub(crate) const BODY: f32 = horizon_theme::LABEL.px;
-/// The boot screen's wordmark (`DISPLAY`) and console lines (`MICRO`).
-pub(crate) const DISPLAY: f32 = horizon_theme::DISPLAY.px;
-pub(crate) const MICRO: f32 = horizon_theme::MICRO.px;
-/// Fields; plates (hover rows, selection); pills (buttons, segments).
-pub(crate) const RADIUS: f32 = horizon_theme::RADIUS;
-pub(crate) const RADIUS_PLATE: f32 = horizon_theme::RADIUS_PLATE;
-=======
 /// The type scale and shapes (`menu_style`), in dp.
 pub(crate) fn sizes() -> &'static horizon_client_render::menu_style::Sizes {
     &horizon_client_render::menu_style::get().sizes
@@ -136,7 +109,6 @@ pub(crate) fn radius() -> f32 {
 pub(crate) fn radius_plate() -> f32 {
     sizes().radius_plate
 }
->>>>>>> c666da0c
 
 /// How long the opening animation plays.
 pub const INTRO_SECONDS: f32 = 4.5;
@@ -945,9 +917,6 @@ impl Cache {
         if let Some(c) = self.entries.get(&key) {
             return *c;
         }
-<<<<<<< HEAD
-        let scale = self.fonts.scale(face, f32::from(size));
-=======
         let Some(fonts) = &self.fonts else {
             return Cached {
                 rect: None,
@@ -956,7 +925,6 @@ impl Cache {
             };
         };
         let scale = fonts.scale(face, f32::from(size) / 4.0);
->>>>>>> c666da0c
         let glyph = id.with_scale_and_position(scale, ab_glyph::point(0.0, 0.0));
         let made = match fonts.face(face).outline_glyph(glyph) {
             Some(outline) => {
@@ -2633,25 +2601,6 @@ impl<'a> Ui<'a> {
         fit
     }
     /// The advance of `text` in dp.
-<<<<<<< HEAD
-    pub fn measure(&self, face: Face, size: f32, text: &str) -> f32 {
-        let px = self.snap_font_px(size);
-        with_cache(self.atlas, |c| {
-            let font = c.fonts.face(face);
-            let scaled = font.as_scaled(c.fonts.scale(face, px));
-            let mut w = 0.0;
-            let mut prev = None;
-            for ch in text.chars() {
-                let id = font.glyph_id(ch);
-                if let Some(p) = prev {
-                    w += scaled.kern(p, id);
-                }
-                w += scaled.h_advance(id);
-                prev = Some(id);
-            }
-            w / self.density
-        })
-=======
     pub(crate) fn measure(&self, face: Face, size: f32, text: &str) -> f32 {
         let px = (size * self.density * 4.0).round() / 4.0;
         Self::layout(
@@ -2664,7 +2613,6 @@ impl<'a> Ui<'a> {
             text,
             |_, _, _, _, _| {},
         ) / self.density
->>>>>>> c666da0c
     }
     /// Draw a line of text in a `line`-tall box whose top is `y` (the
     /// launcher's line heights: about 1.45 × size for the interface);
@@ -2679,97 +2627,6 @@ impl<'a> Ui<'a> {
         color: u32,
         text: &str,
     ) -> f32 {
-<<<<<<< HEAD
-        let (dy, alpha) = self.stagger_transform(x, y, 60.0, line);
-        let y = y + dy;
-        let color = if alpha < 0.999 {
-            color::with_alpha(color, ((color >> 24) as f32 / 255.0 * alpha).clamp(0.0, 1.0))
-        } else {
-            color
-        };
-        let px = self.snap_font_px(size);
-        let real = color >> 24 != 0;
-        let (x0, y0) = (self.px_x(x), self.px_y(y));
-        let box_px = (line * self.density).round();
-        let atlas = self.atlas;
-        let density = self.density;
-        if text.is_empty() {
-            return 0.0;
-        }
-        let mut quads = with_cache(atlas, |c| std::mem::take(&mut c.glyph_scratch));
-        quads.clear();
-        let width = with_cache(atlas, |c| {
-            let scale = c.fonts.scale(face, px);
-            let (ascent, descent) = {
-                let f = c.fonts.face(face).as_scaled(scale);
-                (f.ascent(), f.descent())
-            };
-            let baseline = (y0 + ((box_px - (ascent - descent)) / 2.0 + ascent)).round();
-            let mut pen = x0;
-            let mut prev = None;
-            for ch in text.chars() {
-                let (id, advance, kern) = {
-                    let font = c.fonts.face(face);
-                    let id = font.glyph_id(ch);
-                    let f = font.as_scaled(scale);
-                    (id, f.h_advance(id), prev.map_or(0.0, |p| f.kern(p, id)))
-                };
-                pen += kern;
-                if real && !ch.is_whitespace() {
-                    let g = c.glyph(atlas, face, id, px);
-                    if let Some(rect) = g.rect {
-                        quads.push(((pen + g.left).round(), (baseline + g.top).round(), rect));
-                    }
-                }
-                pen += advance;
-                prev = Some(id);
-            }
-            (pen - x0) / density
-        });
-        // Authentic Minecraft crisp pixel drop-shadow for light/bright text so labels
-        // pop cleanly over both dark panels and translucent world/panorama backdrops.
-        let a_u8 = (color >> 24) & 0xff;
-        if a_u8 >= 96 {
-            let r = (color & 0xff) as f32 / 255.0;
-            let g = ((color >> 8) & 0xff) as f32 / 255.0;
-            let b = ((color >> 16) & 0xff) as f32 / 255.0;
-            let luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-            if luma > 0.42 {
-                let shadow_px = (self.density * 0.85).round().max(1.0);
-                let shadow_a = ((a_u8 as f32) * 0.58).round().clamp(0.0, 255.0) as u32;
-                let shadow_color = shadow_a << 24;
-                for &(gx, gy, rect) in &quads {
-                    self.emit_clipped_uv(
-                        gx + shadow_px,
-                        gy + shadow_px,
-                        gx + shadow_px + rect.w as f32,
-                        gy + shadow_px + rect.h as f32,
-                        rect.u0,
-                        rect.v0,
-                        rect.u1,
-                        rect.v1,
-                        shadow_color,
-                    );
-                }
-            }
-        }
-        for &(gx, gy, rect) in &quads {
-            self.emit_clipped_uv(
-                gx,
-                gy,
-                gx + rect.w as f32,
-                gy + rect.h as f32,
-                rect.u0,
-                rect.v0,
-                rect.u1,
-                rect.v1,
-                color,
-            );
-        }
-        quads.clear();
-        with_cache(atlas, |c| c.glyph_scratch = quads);
-        width
-=======
         let px = (size * self.density * 4.0).round() / 4.0;
         let (x0, y0) = (self.px_x(x), self.px_y(y));
         let draw_line = if color >> 24 != 0 { Some(line) } else { None };
@@ -2788,7 +2645,6 @@ impl<'a> Ui<'a> {
             },
         );
         width / self.density
->>>>>>> c666da0c
     }
     /// Text in a `1.45 × size` line box whose top is `y`.
     pub fn text(&mut self, face: Face, size: f32, x: f32, y: f32, color: u32, text: &str) -> f32 {
@@ -5049,32 +4905,6 @@ mod tests {
         reset_atlas();
     }
 
-<<<<<<< HEAD
-    #[test]
-    fn theme_config_parses_hex_safely_and_resolves_presets_and_gradients() {
-        assert_eq!(parse_hex_color("#9A7BFF"), Some(0x9A7BFF));
-        assert_eq!(parse_hex_color("38bdf8"), Some(0x38BDF8));
-        assert_eq!(parse_hex_color("#F0A"), Some(0xFF00AA));
-        assert_eq!(parse_hex_color("not-a-color"), None);
-
-        let mut cfg = LauncherThemeConfig::default();
-        cfg.custom_bg_hex = "invalid".into();
-        cfg.gradient_mid_pos = 99.0;
-        cfg.sanitize();
-        assert_eq!(cfg.custom_bg_hex, "#13111C");
-        assert_eq!(cfg.gradient_mid_pos, 0.85);
-
-        cfg.apply_preset(ThemePreset::DaylightFrost);
-        let light = cfg.resolve();
-        assert!(light.is_light);
-        assert_ne!(light.bg_solid, light.text_primary);
-
-        cfg.background_mode = BackgroundMode::Gradient;
-        cfg.gradient_direction = GradientDirection::DiagonalDown;
-        let grad = cfg.resolve();
-        assert!(grad.is_gradient);
-        assert_ne!(grad.bg_solid >> 24, 0, "solid fallback is always opaque");
-=======
     /// The quads' top-left corners and UVs `text_line` draws for `text`.
     fn drawn(atlas: &HudAtlas, text: &str) -> (f32, Vec<([f32; 2], [f32; 2])>) {
         let mut batch = HudBatch::new(
@@ -5325,6 +5155,5 @@ mod tests {
             "{w}"
         );
         reset_atlas();
->>>>>>> c666da0c
     }
 }

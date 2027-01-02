@@ -374,12 +374,9 @@ impl TouchControls {
             _ => None,
         }
     }
-<<<<<<< HEAD
-=======
 
     /// A touch while the inventory is open: true when the sneak, attack or use
     /// button (or a custom button) took it. The rest belong to the inventory.
->>>>>>> c666da0c
     pub fn inventory_update(
         &mut self,
         id: u64,
@@ -387,42 +384,16 @@ impl TouchControls {
         started: bool,
         ended: bool,
     ) -> bool {
-<<<<<<< HEAD
-        let has_swipeable = !started
-            && !ended
-            && self
-                .custom_at(point)
-                .is_some_and(|i| self.custom_placement(i).swipeable);
-        if self.custom_fingers.contains_key(&id)
-            || self.custom_swipe_btn.contains_key(&id)
-            || (started && self.custom_at(point).is_some())
-            || has_swipeable
-        {
-            return self.custom_update(id, point, started, ended);
-        }
-        if ended {
-            self.custom_last_pos.remove(&id);
-=======
         // A finger already on a custom button, or a new one landing on an
         // assigned custom button, presses its key here too.
         if self.custom_update(id, point, started, ended) {
             return true;
->>>>>>> c666da0c
         }
         if started
             && self.custom_at(point).is_none()
             && let Some(token) = self.control_at(point).and_then(Self::inventory_token)
         {
-<<<<<<< HEAD
-            let pressed = !self.is_token_held_anywhere(token);
-            self.custom_fingers.insert(id, vec![token.into()]);
-            self.fingers.insert(id, (Role::Ignore, point));
-            if pressed {
-                self.custom_events.push((token.into(), true));
-            }
-=======
             self.hold(id, point, token.into());
->>>>>>> c666da0c
             return true;
         }
         false

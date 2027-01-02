@@ -183,17 +183,6 @@ impl<R: ureq::Resolver> ureq::Resolver for Recording<R> {
 
 /// A request to `url`: the launcher's user agent, a 20 s timeout, and the player's proxy when one
 /// is set (`proxy`), since a sign-in has to get out the way downloads do.
-<<<<<<< HEAD
-pub(crate) fn request_to(method: &str, url: &str) -> ureq::Request {
-    crate::proxy::agent(
-        ureq::AgentBuilder::new()
-            .timeout(Duration::from_secs(20))
-            .user_agent(&format!("horizon-launcher/{}", crate::backend::VERSION)),
-        url,
-    )
-    .build()
-    .request(method, url)
-=======
 fn request_to(method: &str, url: &str) -> Request {
     request_through(Interleaved(System), crate::proxy::for_url(url), method, url)
 }
@@ -217,63 +206,10 @@ fn request_through(
         proxied,
         resolved,
     }
->>>>>>> c666da0c
 }
 
 /// One request's result: the status and the JSON body (empty when there is none). Transport
 /// errors name the service, never the URL's query or the request.
-<<<<<<< HEAD
-fn transient_network(kind: ureq::ErrorKind) -> bool {
-    matches!(
-        kind,
-        ureq::ErrorKind::Dns
-            | ureq::ErrorKind::ConnectionFailed
-            | ureq::ErrorKind::Io
-            | ureq::ErrorKind::ProxyConnect
-    )
-}
-fn contact_error(service: &str, kind: ureq::ErrorKind) -> String {
-    // Only a category is shown. Raw errors can contain URLs or request details.
-    format!("Could not reach {service} ({kind:?}). Check your internet connection.")
-}
-fn send_response(
-    request: ureq::Request,
-    body: Option<&Body<'_>>,
-) -> Result<ureq::Response, ureq::ErrorKind> {
-    // The legacy launcher endpoint has an immediate login_with_xbox fallback.
-    let retry_http = !request.url().ends_with("/launcher/login");
-    for attempt in 0..3u64 {
-        let request = request.clone();
-        let result = match body {
-            None => request.call(),
-            Some(Body::Form(fields)) => request.send_form(fields),
-            Some(Body::Json(value)) => request.set("Accept", "application/json").send_json(value),
-        };
-        match result {
-            Ok(r) => return Ok(r),
-            Err(ureq::Error::Status(status, r)) => {
-                let delay = r
-                    .header("Retry-After")
-                    .and_then(|h| h.parse::<u64>().ok())
-                    .unwrap_or(1 << attempt);
-                if retry_http
-                    && attempt < 2
-                    && (status == 429 || (500..600).contains(&status))
-                    && delay <= 30
-                {
-                    std::thread::sleep(Duration::from_secs(delay.max(1)));
-                    continue;
-                }
-                return Ok(r);
-            }
-            Err(ureq::Error::Transport(e)) => {
-                if attempt < 2 && transient_network(e.kind()) {
-                    std::thread::sleep(Duration::from_secs(1 << attempt));
-                    continue;
-                }
-                return Err(e.kind());
-            }
-=======
 fn send(request: Request, body: Option<Body>, service: &str) -> Result<(u16, Value), String> {
     send_logging_to(&mut log(), request, body, service)
 }
@@ -333,7 +269,6 @@ fn send_logging_to(
             }
             let _ = writeln!(log, "Horizon: {logged}");
             return Err(shown);
->>>>>>> c666da0c
         }
     }
     unreachable!("bounded attempts always return")
@@ -590,16 +525,12 @@ pub enum Poll {
     Pending,
     /// The server asked to poll less often: wait 5 s more.
     SlowDown,
-<<<<<<< HEAD
-    Retry(u64),
-=======
     /// No answer: the player may still be in the browser, so the wait goes on, less often
     /// (RFC 8628 §3.5). The text is the card if the code runs out.
     Unreachable(String),
     /// The service was busy (429, 5xx, with or without an OAuth `error`): wait longer, as for
     /// `Unreachable`, but an expiry after it still says the code expired.
     Busy,
->>>>>>> c666da0c
     Done(MsTokens),
 }
 
@@ -674,35 +605,6 @@ fn oauth_error(v: &Value) -> String {
 
 /// One poll of the token endpoint while the player signs in.
 pub fn poll(ep: &Endpoints, client_id: &str, code: &DeviceCode) -> Result<Poll, String> {
-<<<<<<< HEAD
-    let body = Body::Form(vec![
-        ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
-        ("client_id", client_id),
-        ("device_code", &code.device_code),
-    ]);
-    let response = match send_response(
-        request_to("POST", &microsoft_endpoint(ep, client_id, true)).set("Cookie", &code.cookies),
-        Some(&body),
-    ) {
-        Ok(response) => response,
-        Err(kind) if transient_network(kind) => return Ok(Poll::Retry(0)),
-        Err(kind) => return Err(contact_error("Microsoft", kind)),
-    };
-    let status = response.status();
-    if status == 429 || (500..600).contains(&status) {
-        return Ok(Poll::Retry(
-            response
-                .header("Retry-After")
-                .and_then(|h| h.parse().ok())
-                .unwrap_or(0),
-        ));
-    }
-    let v: Value = match response.into_json() {
-        Ok(value) => value,
-        Err(_) => {
-            return Err("Microsoft returned an unreadable sign-in response. Try again.".into());
-        }
-=======
     let sent = send(
         request_to("POST", &format!("{}/token", ep.microsoft)),
         Some(Body::Form(vec![
@@ -715,7 +617,6 @@ pub fn poll(ep: &Endpoints, client_id: &str, code: &DeviceCode) -> Result<Poll, 
     let (status, v) = match sent {
         Ok(answer) => answer,
         Err(unreachable) => return Ok(Poll::Unreachable(unreachable)),
->>>>>>> c666da0c
     };
     match v.get("error").and_then(Value::as_str) {
         Some("authorization_pending") => return Ok(Poll::Pending),
@@ -775,16 +676,6 @@ pub fn wait_for_sign_in(
             return Err(failed.unwrap_or_else(|| "The sign-in code expired. Start again.".into()));
         }
         match poll(ep, client_id, code)? {
-<<<<<<< HEAD
-            Poll::Pending => {}
-            Poll::SlowDown => interval = interval.saturating_add(5),
-            Poll::Retry(after) => {
-                interval = interval
-                    .saturating_mul(2)
-                    .min(60)
-                    .max(after)
-                    .min(code.expires_at.saturating_sub(now()).max(1))
-=======
             Poll::Pending => {
                 failed = None;
                 interval = base;
@@ -801,7 +692,6 @@ pub fn wait_for_sign_in(
             Poll::Busy => {
                 failed = None;
                 interval = (interval * 2).min(60);
->>>>>>> c666da0c
             }
             Poll::Done(tokens) => return Ok(tokens),
         }
@@ -1144,16 +1034,7 @@ pub fn finish_sign_in_with_progress(
 }
 
 impl Secrets {
-<<<<<<< HEAD
-    pub(crate) fn provider(&self) -> Provider {
-        self.provider
-    }
-    pub(crate) fn game_token(&self) -> &str {
-        &self.minecraft_token
-    }
-=======
     /// A sign-in that just passed the ownership check.
->>>>>>> c666da0c
     fn new(refresh_token: String, mc: Minecraft) -> Self {
         Self {
             provider: Provider::Microsoft,
@@ -1283,32 +1164,8 @@ fn check_with(
     }
     let mut refreshed = false;
     if force || secrets.minecraft_expires_at <= now() + RENEW_BEFORE {
-<<<<<<< HEAD
-        progress(session::Phase::Microsoft);
-        let renewed = client_id
-            .ok_or_else(|| NOT_CONFIGURED.to_string())
-            .and_then(|id| refresh_ms(ep, id, &secrets.refresh_token));
-        let ms = match renewed {
-            Ok(ms) => ms,
-            Err(e) => {
-                secrets.sign_in_required = e == SIGN_IN_AGAIN;
-                return Check::NoAnswer(e, secrets);
-            }
-        };
-        // Microsoft can rotate its refresh credential even if a later service fails.
-        secrets.refresh_token = ms.refresh;
-        match minecraft_login(ep, &ms.access, ms.legacy, progress) {
-            Ok(mc) => {
-                secrets = Secrets {
-                    owns: secrets.owns,
-                    ..Secrets::new(secrets.refresh_token, mc)
-                }
-            }
-            Err(e) => return Check::NoAnswer(e, secrets),
-=======
         if let Err(e) = renew_secrets(ep, client_id, &mut secrets, progress) {
             return Check::NoAnswer(e, secrets);
->>>>>>> c666da0c
         }
         refreshed = true;
     }
@@ -2673,56 +2530,10 @@ impl Accounts {
             })
     }
 
-<<<<<<< HEAD
-    /// Who plays now.
-    pub fn player(&self) -> Player {
-        match (self.selected(), &self.offline_selected) {
-            (Some(a), _) => Player::Microsoft(a.key()),
-            (None, Some(name)) => Player::Offline(name.clone()),
-            (None, None) => Player::GameName,
-        }
-    }
-
-    /// Plays as `who`: an account, an offline name (kept, only beside an account that owns the
-    /// game), or the game's own name.
-    pub fn play_as(&mut self, store: &dyn SecretStore, who: Player) -> Result<(), String> {
-        self.play_as_with(store, who, false)
-    }
-
-    /// [`Self::play_as`], where `offline_without_owner` (the window's hidden developer option,
-    /// `backend::Settings::dev_offline`) lets an offline name play without an account that owns
-    /// the game.
-    pub fn play_as_with(
-        &mut self,
-        store: &dyn SecretStore,
-        who: Player,
-        offline_without_owner: bool,
-    ) -> Result<(), String> {
-        match who {
-            Player::Microsoft(uuid) => {
-                if !self.accounts.iter().any(|a| a.key() == uuid) {
-                    return Err("That account isn't signed in.".into());
-                }
-                self.selected = Some(uuid);
-            }
-            Player::Offline(name) => {
-                if !offline_without_owner && !self.has_owner(store) {
-                    return Err(OFFLINE_NEEDS_OWNER.into());
-                }
-                let name = self.add_offline(&name)?;
-                self.selected = None;
-                self.offline_selected = Some(name);
-            }
-            Player::GameName => {
-                self.selected = None;
-                self.offline_selected = None;
-            }
-=======
     /// Plays as the signed-in account `uuid`.
     pub fn play_as(&mut self, uuid: &str) -> Result<(), String> {
         if !self.accounts.iter().any(|a| a.uuid == uuid) {
             return Err("That account isn't signed in.".into());
->>>>>>> c666da0c
         }
         self.selected = Some(uuid.to_string());
         Ok(())
@@ -2881,11 +2692,6 @@ fn launch_inner(
         if owned {
             break;
         }
-<<<<<<< HEAD
-        let plays = Some(&account.key()) == selected.as_ref();
-        let operation = session::lock(store);
-        let Some(secrets) = secrets_in(store, &account.key()) else {
-=======
         let plays = Some(&account.uuid) == selected.as_ref();
         let mut operation = session::lock_within(store, Some(Duration::ZERO));
         let busy = |op: &Result<_, String>| matches!(op, Err(e) if e == session::BUSY);
@@ -2924,7 +2730,6 @@ fn launch_inner(
             }
         };
         let Some(secrets) = read else {
->>>>>>> c666da0c
             if plays {
                 pass.offline = Some(format!(
                     "{} is no longer signed in on this computer. Sign in again.",
@@ -2973,20 +2778,6 @@ fn launch_inner(
             pass.offline = said;
         }
         let after = serde_json::to_string(&secrets).ok();
-<<<<<<< HEAD
-        if after != before
-            && let Some(text) = after
-        {
-            // The game still starts; the player hears why the next launch may ask again.
-            if let Err(e) = store.set(&account.key(), &text) {
-                let said = format!(
-                    "{}'s renewed sign-in couldn't be saved in the keychain ({e}): you may \
-                         have to sign in again next time.",
-                    account.name
-                );
-                if let Ok(mut last) = UNSAVED.lock() {
-                    *last = Some(said.clone());
-=======
         if after != before && !beside {
             if let Some(text) = after {
                 // The game still starts; the player hears why the next launch may ask again.
@@ -2994,7 +2785,6 @@ fn launch_inner(
                     let said = unsaved_notice(&account.name, &e.to_string());
                     note_unsaved(said.clone());
                     pass.unsaved = Some(said);
->>>>>>> c666da0c
                 }
                 pass.unsaved = Some(said);
             }

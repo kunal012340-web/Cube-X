@@ -517,20 +517,7 @@ impl Source for Modrinth {
 
     fn search_page(&self, query: &Query) -> Result<SearchPage, String> {
         let found = get(&search_url(query))?;
-<<<<<<< HEAD
-        Ok(found["hits"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(parse_hit)
-            .map(|p| match query.kind {
-                Kind::DataPack => p.into_datapack(),
-                _ => p,
-            })
-            .collect())
-=======
         parse_search_page(&found, query)
->>>>>>> c666da0c
     }
 
     fn project(&self, id: &str) -> Result<Project, String> {

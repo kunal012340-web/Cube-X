@@ -12,10 +12,7 @@
 use std::collections::BTreeSet;
 use std::fmt::Write;
 
-<<<<<<< HEAD
-=======
 use super::array_constructors::matching;
->>>>>>> c666da0c
 use super::scan::{QUALIFIERS, STORAGE, significant};
 use super::{Error, GbuffersInputs, Program, Target};
 use crate::Preprocessed;
@@ -239,8 +236,6 @@ fn combine(
             message,
         }]
     };
-<<<<<<< HEAD
-=======
     // Combining extends each stage's origins line by line: a stage whose code and origins
     // already disagree would shift every later line's authored place. Refuse it where it
     // stands instead of padding or truncating the origins to fit.
@@ -253,7 +248,6 @@ fn combine(
             }]);
         }
     }
->>>>>>> c666da0c
     // Interface blocks first become plain varyings (`interface_blocks`), the vertex stage's
     // `out` block and the geometry stage's `in` array alike: what follows reads declarations
     // of one type each. The geometry stage's input blocks read as `hz_in_<block>_<member>`,
@@ -261,9 +255,6 @@ fn combine(
     let gs_code = super::interface_blocks::flatten_as(&geometry.code, "in_");
     let vs_code = super::interface_blocks::flatten(&vertex.code);
     let gs_tokens = lex(gs_code.as_deref().unwrap_or(&geometry.code));
-<<<<<<< HEAD
-    let vs_tokens = lex(vs_code.as_deref().unwrap_or(&vertex.code));
-=======
     // Keep field declarations and references indexed against the same tokens we rename.
     let stage = super::Stage::scan_code(
         vertex,
@@ -272,7 +263,6 @@ fn combine(
     );
     let attributes = inputs.inputs.vertex_attributes(&stage);
     let vs_tokens = &stage.tokens;
->>>>>>> c666da0c
     let gs = statements(&gs_tokens);
     let vs = statements(vs_tokens);
 
@@ -420,17 +410,12 @@ fn combine(
          int hz_n; int hz_strip; int hz_tri; int hz_want_tri; int hz_want_corner; bool hz_found; bool hz_primary;\n\
          vec4 hz_ring_Position[3]; vec4 hz_res_Position; vec4 hz_vs_Position; int hz_vs_vertex;\n",
     );
-<<<<<<< HEAD
-    if chunk_fade.is_some() {
-        head.push_str("float hz_vs_mc_chunkFade;\n");
-=======
     // The combined stage has no vertex attributes left for `translate` to inspect.
     for matrix in attributes.previous_matrices {
         writeln!(head, "uniform mat4 {matrix};").unwrap();
     }
     for (name, ty, _) in &attributes.implicit {
         writeln!(head, "{ty} hz_vs_{name};").unwrap();
->>>>>>> c666da0c
     }
     for (name, ty) in &vs_outs {
         let (base, array) = split_type(ty);
@@ -480,13 +465,8 @@ fn combine(
     main.push_str("        hz_vs_vertex = int(hz_vertex_index);\n");
     main.push_str(&inputs.pull);
     main.push_str(&body);
-<<<<<<< HEAD
-    if let Some((_, value)) = chunk_fade {
-        writeln!(main, "        hz_vs_mc_chunkFade = {value};").unwrap();
-=======
     for (name, ty, value) in &attributes.implicit {
         writeln!(main, "        hz_vs_{name} = {ty}({value});").unwrap();
->>>>>>> c666da0c
     }
     for (name, ty) in &vs_attributes {
         let value = inputs.inputs.attribute_value(name);
@@ -806,24 +786,8 @@ mod tests {
     use crate::pack::tests::zip;
     use crate::{Macros, Pack, preprocess};
 
-<<<<<<< HEAD
-    /// `vsh`, `gsh` and `fsh` (a pack's shadow program) folded and translated.
-    fn fold(vsh: &str, gsh: &str, fsh: &str) -> Result<(Program, u32), Vec<Error>> {
-        let pack = Pack::from_zip_bytes(
-            "P.zip",
-            zip(&[
-                ("shaders/shadow.vsh", vsh),
-                ("shaders/shadow.gsh", gsh),
-                ("shaders/shadow.fsh", fsh),
-            ]),
-        )
-        .unwrap();
-        let pp = |file: &str| preprocess(&pack, file, &Macros::standard());
-        let inputs = GeometryInputs {
-=======
     fn inputs() -> GeometryInputs {
         GeometryInputs {
->>>>>>> c666da0c
             inputs: GbuffersInputs {
                 declarations: "layout(set = 3, binding = 1) readonly buffer HzVertices { uint hz_vertices[]; };\n\
                                layout(location = 0) in vec3 hz_v_pos;"
@@ -835,15 +799,6 @@ mod tests {
                    hz_vertices[hz_vertex_index * 3u + 1u], hz_vertices[hz_vertex_index * 3u + 2u]));\n"
                 .into(),
             index: "uint(@)".into(),
-<<<<<<< HEAD
-        };
-        translate_geometry(
-            &pp("shadow.vsh"),
-            &pp("shadow.gsh"),
-            &pp("shadow.fsh"),
-            &inputs,
-        )
-=======
         }
     }
 
@@ -1030,7 +985,6 @@ mod tests {
             "{errors:?}"
         );
         assert!(!errors.iter().any(|e| e.line == 0), "{errors:?}");
->>>>>>> c666da0c
     }
 
     #[test]
@@ -1092,8 +1046,6 @@ mod tests {
         fold(vsh, gsh, fsh).unwrap_or_else(|e| panic!("{e:?}"));
     }
 
-<<<<<<< HEAD
-=======
     /// A stage that may emit six vertices, as two strips of three (one of them only sometimes),
     /// emits two triangles at most, not the four of one strip of six: two instances.
     #[test]
@@ -1162,7 +1114,6 @@ mod tests {
         }
     }
 
->>>>>>> c666da0c
     #[test]
     fn writes_run_once_and_keep_their_else() {
         let code =
