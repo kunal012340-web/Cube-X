@@ -1,27 +1,6 @@
 [workspace]
-<<<<<<< HEAD
-exclude = ["launcher", "crates/horizon-telemetry-server", "crates/horizon-mod-registry", "third_party/wgpu-hal", "third_party/winit", "third_party/naga"]
+exclude = ["crates/horizon-telemetry-server", "launcher", "crates/horizon-mod-registry", "third_party/wgpu-hal", "third_party/winit", "third_party/naga", "third_party/libmimalloc-sys", "tools/fixtures/paper-trace-mod"]
 members = [
-    "crates/horizon-android",
-=======
-exclude = ["crates/horizon-telemetry-server", "launcher", "crates/horizon-mod-registry", "third_party/wgpu-hal", "third_party/naga", "third_party/libmimalloc-sys", "tools/fixtures/paper-trace-mod"]
-members = [
-    "crates/horizon-guest-stack",
-    "crates/horizon-mod-vocab",
-    "crates/horizon-game-discovery",
-    "crates/horizon-cosmetics",
-    "crates/horizon-telemetry",
-    "crates/horizon-hooks",
-    "crates/horizon-mod-host",
-    "crates/horizon-game",
-    "crates/horizon-official",
-    "extras/mods/inventory",
-    "crates/horizon-heartbeat",
-    "crates/horizon-name-tag",
-    "crates/horizon-pregen",
-    "crates/horizon-pvp-hud",
-
->>>>>>> c666da0c
     "crates/horizon-core",
     "crates/horizon-simd",
     "crates/horizon-platform",
@@ -75,12 +54,6 @@ members = [
     "crates/horizon-perf-share",
     "crates/horizon-friends",
     "crates/horizon-relay",
-<<<<<<< HEAD
-    "crates/horizon-mod-sdk",
-    "crates/horizon-mods",
-    "crates/horizon-mods/tests/guest",
-    "crates/horizon-mods/tests/ui_guest",
-=======
     "crates/horizon-mod-package",
     "crates/horizon-mod-wasm",
     "crates/horizon-mod-api-gen",
@@ -93,7 +66,10 @@ members = [
     "crates/horizon-mod-surface",
     "crates/horizon-mod-api-gen/dispatch-tests",
     "crates/horizon-mod-wasm/wire-loopback",
->>>>>>> c666da0c
+    "crates/horizon-mod-sdk",
+    "crates/horizon-mods",
+    "crates/horizon-mods/tests/guest",
+    "crates/horizon-mods/tests/ui_guest",
     "crates/cargo-horizon-mod",
     "crates/horizon-port-pack",
     "crates/horizon-port-pack-cli",
@@ -102,7 +78,7 @@ members = [
     "crates/horizon-polytone",
     "crates/horizon-shader-api",
     "crates/horizon-release-sign",
-<<<<<<< HEAD
+    "crates/horizon-mod-deps",
     "crates/horizon-mod-sdk/examples/coords-hud",
     "crates/horizon-mod-sdk/examples/predator-missile",
     "crates/horizon-mod-sdk/examples/welcome",
@@ -112,9 +88,6 @@ members = [
     "mods/official/far-view",
     "mods/official/minimap",
     "mods/official/zoom",
-=======
-    "crates/horizon-mod-deps",
->>>>>>> c666da0c
     "xtask",
     "mods/official/recipes",
 ]

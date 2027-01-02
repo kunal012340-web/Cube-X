@@ -49,11 +49,8 @@ pub mod environment;
 pub mod extras;
 pub(crate) mod extras_ui;
 pub mod fast_hash;
-<<<<<<< HEAD
-pub mod file_lock;
-=======
 pub mod fluid_render;
->>>>>>> c666da0c
+pub mod file_lock;
 pub mod fog;
 pub mod font;
 pub mod fusion;
@@ -71,8 +68,6 @@ pub mod java_text;
 mod jei_sprites;
 pub mod jigsaw_block;
 pub mod keypad;
-<<<<<<< HEAD
-=======
 pub mod terrain_model;
 pub mod terrain_tiers;
 pub use horizon_polytone::creative_tabs as polytone_creative_tabs;
@@ -81,7 +76,6 @@ pub mod dimension_transition;
 pub mod fluid_models;
 #[cfg(test)]
 mod lang_key_tests;
->>>>>>> c666da0c
 pub mod level_loading;
 pub mod light;
 pub mod lod;
@@ -92,14 +86,10 @@ pub mod menu_style;
 pub mod mesher;
 pub mod minimap;
 pub mod mipmap;
-<<<<<<< HEAD
-pub mod mod_browser;
-=======
 pub mod mod_animations;
 pub mod mod_block_state_models;
 pub mod mod_browser;
 pub mod mod_chunk_tickets;
->>>>>>> c666da0c
 pub mod mod_list;
 pub mod mod_model_loaders;
 pub mod mod_pipelines;
@@ -220,9 +210,6 @@ pub use horizon_items::item_data;
 pub use horizon_items::items;
 pub use horizon_items::random_sequences;
 
-<<<<<<< HEAD
-pub mod world_primitives;
-=======
 pub mod render_geometry;
 pub mod render_slots;
 
@@ -230,4 +217,4 @@ pub mod render_views;
 
 #[cfg(test)]
 mod test_log;
->>>>>>> c666da0c
+pub mod world_primitives;
