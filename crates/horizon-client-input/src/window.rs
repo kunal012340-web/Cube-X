@@ -29,6 +29,24 @@ pub fn gui_scaled_size(framebuffer: [i32; 2], gui_scale: i32) -> [i32; 2] {
     [scaled(framebuffer[0]), scaled(framebuffer[1])]
 }
 
+/// The GUI dimensions shared by screen layout and resize notifications.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GuiSize {
+    pub scale: u32,
+    pub size: [u32; 2],
+}
+
+impl GuiSize {
+    pub fn new(framebuffer: [u32; 2], max_scale: u32, enforce_unicode: bool) -> Self {
+        let framebuffer = framebuffer.map(|v| v as i32);
+        let scale = calculate_scale(framebuffer, max_scale as i32, enforce_unicode);
+        Self {
+            scale: scale as u32,
+            size: gui_scaled_size(framebuffer, scale).map(|v| v as u32),
+        }
+    }
+}
+
 /// `MouseHandler.getScaledXPos`/`getScaledYPos`.
 pub fn scaled_pos(pos: f64, gui_scaled: i32, screen: i32) -> f64 {
     pos * f64::from(gui_scaled) / f64::from(screen)
@@ -113,11 +131,17 @@ pub enum PresentMode {
     Immediate,
 }
 
-/// `GpuSurface.PresentMode.getSupportedVsyncMode`: vsync means Fifo only,
-/// otherwise the first of Immediate, Mailbox, Fifo that is supported.
+/// `GpuSurface.PresentMode.getSupportedVsyncMode`: vsync means Fifo first,
+/// then the other tear-free mode (Mailbox) and only then Immediate, for a
+/// surface that offers no Fifo; otherwise the first of Immediate, Mailbox,
+/// Fifo that is supported.
 pub fn vsync_present_mode(supported: &[PresentMode], vsync: bool) -> Option<PresentMode> {
     let preferred: &[PresentMode] = if vsync {
-        &[PresentMode::Fifo]
+        &[
+            PresentMode::Fifo,
+            PresentMode::Mailbox,
+            PresentMode::Immediate,
+        ]
     } else {
         &[
             PresentMode::Immediate,
@@ -151,14 +175,19 @@ pub fn android_chosen_present_mode(
 }
 
 /// The present mode for the VSync option and Horizon's present-mode setting
-/// (`None` for Auto). VSync on always means Fifo, in a window and in
-/// fullscreen alike, as in vanilla; the setting chooses only while VSync is
-/// off, when the surface supports it, and otherwise vanilla's choice applies.
+/// (`None` for Auto). VSync on means Fifo first, in a window and in
+/// fullscreen alike, as in vanilla, falling back to Mailbox and then
+/// Immediate on a surface that offers no Fifo rather than configuring a
+/// mode it does not offer. With VSync off, explicit Mailbox falls back to
+/// tear-free Fifo rather than Immediate where Fifo is offered, and to
+/// vanilla's choice where a surface offers neither tear-free mode; other
+/// modes fall back to vanilla's choice when unavailable.
 pub fn chosen_present_mode(
     supported: &[PresentMode],
     vsync: bool,
     setting: Option<PresentMode>,
 ) -> Option<PresentMode> {
+<<<<<<< HEAD
     // A Mailbox present can block for seconds in Android's GLES/Vulkan
     // drivers (seen on Mali) and ANR the activity during loading. The
     // Android surface avoids Mailbox and presents via Immediate when VSync is off,
@@ -169,6 +198,16 @@ pub fn chosen_present_mode(
     setting
         .filter(|m| !vsync && supported.contains(m))
         .or_else(|| vsync_present_mode(supported, vsync))
+=======
+    match setting {
+        Some(PresentMode::Mailbox) if !vsync => [PresentMode::Mailbox, PresentMode::Fifo]
+            .into_iter()
+            .find(|mode| supported.contains(mode))
+            .or_else(|| vsync_present_mode(supported, vsync)),
+        Some(mode) if !vsync && supported.contains(&mode) => Some(mode),
+        _ => vsync_present_mode(supported, vsync),
+    }
+>>>>>>> c666da0c
 }
 
 /// `FramerateLimiter.limitDisplayFPS` with an injectable clock so the sleep
@@ -211,10 +250,35 @@ impl LimiterClock for SystemClock {
         i64::try_from(self.origin.elapsed().as_nanos()).unwrap_or(i64::MAX)
     }
     fn park(&mut self, nanos: i64) {
-        std::thread::sleep(std::time::Duration::from_nanos(nanos.max(0) as u64));
+        let end = self.nanos().saturating_add(nanos);
+        park_in_steps(
+            end,
+            || self.nanos(),
+            |step| {
+                horizon_threads::sleep_high_res(std::time::Duration::from_nanos(step as u64));
+            },
+        );
     }
     fn spin(&mut self) {
         std::hint::spin_loop();
+    }
+}
+
+/// The longest single sleep of [`SystemClock::park`].
+const PARK_STEP_NS: i64 = 1_000_000;
+
+/// Sleeps until `now()` reaches `end`, at most [`PARK_STEP_NS`] at a time. macOS lets
+/// a sleep run late by a share of its length (timer coalescing: 1.8-3.5 ms on a 14 ms
+/// sleep, 0.25 ms on 1 ms), more than the limiter's overshoot margin can learn (capped
+/// at 2 ms): a 60 FPS cap gave frames of 17-20 ms. Short steps keep the lateness to
+/// the last step's.
+fn park_in_steps(end: i64, mut now: impl FnMut() -> i64, mut sleep: impl FnMut(i64)) {
+    loop {
+        let left = end - now();
+        if left <= 0 {
+            return;
+        }
+        sleep(left.min(PARK_STEP_NS));
     }
 }
 
@@ -231,7 +295,7 @@ impl LimiterClock for SleepingClock {
         self.0.park(nanos);
     }
     fn spin(&mut self) {
-        std::thread::sleep(std::time::Duration::from_micros(50));
+        horizon_threads::sleep_high_res(std::time::Duration::from_micros(50));
     }
 }
 
@@ -244,6 +308,18 @@ pub fn end_frame(
 ) {
     if framerate_limit < 260 {
         limiter.limit_display_fps(framerate_limit, clock);
+    }
+}
+
+/// [`end_frame`] on a fixed grid of frame slots ([`FramerateLimiter::limit_on_grid`]):
+/// Horizon's Efficient pacing.
+pub fn end_frame_on_grid(
+    limiter: &mut FramerateLimiter,
+    framerate_limit: i32,
+    clock: &mut impl LimiterClock,
+) {
+    if framerate_limit < 260 {
+        limiter.limit_on_grid(framerate_limit, clock);
     }
 }
 
@@ -277,6 +353,37 @@ impl FramerateLimiter {
             self.average_overshoot_ns = 0;
             self.last_framerate_limit = framerate_limit;
         }
+        self.wait_until(target_time_ns, clock);
+        self.last_frame_time = clock.nanos();
+    }
+    /// Horizon's Efficient pacing: [`Self::limit_display_fps`]'s wait, but each frame's
+    /// slot starts where the last one's ended (its deadline), not when the thread woke
+    /// up. Vanilla's way adds every late wake-up to the frame (on the Mac, 50 us sleeps
+    /// running 0.2 ms late made a 144 FPS cap 139); on a fixed grid the cap holds on
+    /// average. A frame that ends past its slot, or wakes up more than half a frame
+    /// late, starts the grid again from now: no frame is rushed out to catch up.
+    pub fn limit_on_grid(&mut self, framerate_limit: i32, clock: &mut impl LimiterClock) {
+        let period = 1_000_000_000 / i64::from(framerate_limit);
+        if framerate_limit != self.last_framerate_limit {
+            self.average_overshoot_ns = 0;
+            self.last_framerate_limit = framerate_limit;
+        }
+        let deadline = self.last_frame_time + period;
+        if clock.nanos() >= deadline {
+            self.last_frame_time = clock.nanos();
+            return;
+        }
+        self.wait_until(deadline, clock);
+        let woke = clock.nanos();
+        self.last_frame_time = if woke - deadline > period / 2 {
+            woke
+        } else {
+            deadline
+        };
+    }
+    /// `limitDisplayFPS`'s wait: sleep to within the learned overshoot and half a
+    /// millisecond of `target_time_ns`, then spin.
+    fn wait_until(&mut self, target_time_ns: i64, clock: &mut impl LimiterClock) {
         loop {
             let remaining = target_time_ns - clock.nanos();
             if remaining <= 0 {
@@ -300,7 +407,6 @@ impl FramerateLimiter {
                 clock.spin();
             }
         }
-        self.last_frame_time = clock.nanos();
     }
     pub fn last_frame_time(&self) -> i64 {
         self.last_frame_time
@@ -357,16 +463,14 @@ impl FullscreenState {
         let mode_change = !in_video_screen && self.take_mode_change();
         match request {
             Some(false) => window.set_fullscreen(None),
-            Some(true) => window.set_fullscreen(Some(fullscreen_request(
+            Some(true) => enter_fullscreen(
                 window,
-                exclusive,
-                preferred.as_ref(),
-            ))),
-            None if reapply || mode_change => window.set_fullscreen(Some(fullscreen_request(
+                fullscreen_request(window, exclusive, preferred.as_ref()),
+            ),
+            None if reapply || mode_change => enter_fullscreen(
                 window,
-                exclusive,
-                preferred.as_ref(),
-            ))),
+                fullscreen_request(window, exclusive, preferred.as_ref()),
+            ),
             None => {}
         }
     }
@@ -545,6 +649,34 @@ fn monitor_current_mode(
         .max_by_key(|m| (m.refresh_rate_millihertz(), m.bit_depth()))
 }
 
+/// `window.set_fullscreen(Some(fullscreen))`. On Windows a maximized window leaves its maximized
+/// state first: winit keeps a maximized window's client area inside the work area, so a
+/// borderless fullscreen kept the taskbar over its bottom and pushed its top off screen (#9984).
+pub fn enter_fullscreen(window: &winit::window::Window, fullscreen: winit::window::Fullscreen) {
+    #[cfg(target_os = "windows")]
+    if window.is_maximized() {
+        window.set_maximized(false);
+    }
+    window.set_fullscreen(Some(fullscreen));
+}
+
+/// Borderless fullscreen on the window's own monitor (the primary one when it has none).
+pub fn borderless_fullscreen(window: &winit::window::Window) -> winit::window::Fullscreen {
+    winit::window::Fullscreen::Borderless(
+        window
+            .current_monitor()
+            .or_else(|| window.primary_monitor()),
+    )
+}
+
+/// A window created fullscreen that the system also marked maximized enters it again
+/// unmaximized ([`enter_fullscreen`]); only Windows does that.
+pub fn settle_created_fullscreen(window: &winit::window::Window, fullscreen: bool) {
+    if cfg!(target_os = "windows") && fullscreen && window.is_maximized() {
+        enter_fullscreen(window, borderless_fullscreen(window));
+    }
+}
+
 /// `Window.applyFullscreen`: the fullscreen the window asks for. Exclusive fullscreen takes
 /// `Monitor.getPreferredVideoMode` (the preferred mode if the monitor has it, else the desktop
 /// mode); a monitor with no usable mode falls back to borderless, as vanilla does.
@@ -554,13 +686,13 @@ pub fn fullscreen_request(
     preferred: Option<&VideoMode>,
 ) -> winit::window::Fullscreen {
     use winit::window::Fullscreen;
-    if !exclusive {
-        return Fullscreen::Borderless(None);
-    }
-    let Some(monitor) = window
+    let monitor = window
         .current_monitor()
-        .or_else(|| window.primary_monitor())
-    else {
+        .or_else(|| window.primary_monitor());
+    if !exclusive {
+        return Fullscreen::Borderless(monitor);
+    }
+    let Some(monitor) = monitor else {
         return Fullscreen::Borderless(None);
     };
     let wanted = preferred.and_then(|p| {
@@ -570,15 +702,37 @@ pub fn fullscreen_request(
     });
     match wanted.or_else(|| monitor_current_mode(&monitor)) {
         Some(mode) => Fullscreen::Exclusive(mode),
-        None => Fullscreen::Borderless(None),
+        None => Fullscreen::Borderless(Some(monitor)),
     }
 }
 
-/// Horizon's icon for the window's title bar and the task bar (X11 and Windows; Wayland takes
-/// it from the `horizon.desktop` entry, macOS from the app bundle). `None` if it can't be read.
+/// The PNG the windows show as their icon, given once at startup by the layer that brands the
+/// game (the engine has none of its own).
+static ICON_PNG: std::sync::OnceLock<&'static [u8]> = std::sync::OnceLock::new();
+
+/// Give the windows their icon, a PNG: call it before the first window opens. A second call
+/// keeps the first icon.
+pub fn set_icon_png(png: &'static [u8]) {
+    let _ = ICON_PNG.set(png);
+}
+
+/// The icon given to [`set_icon_png`], if any.
+pub fn icon_png() -> Option<&'static [u8]> {
+    ICON_PNG.get().copied()
+}
+
+/// The icon for the window's title bar and the task bar (X11 and Windows; Wayland takes it from
+/// the `.desktop` entry, macOS from the app bundle). `None` with no icon given, or one that
+/// can't be read.
 pub fn icon() -> Option<winit::window::Icon> {
-    let mut decoder = png::Decoder::new(std::io::Cursor::new(horizon_theme::ICON_PNG));
-    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    decode_icon(icon_png()?)
+}
+
+/// A window icon from an RGBA, RGB or palette PNG (expanded to RGBA), None when it does not decode.
+pub fn decode_icon(png: &[u8]) -> Option<winit::window::Icon> {
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(png));
+    decoder.ignore_checksums(true);
+    decoder.set_transformations(png::Transformations::ALPHA | png::Transformations::STRIP_16);
     let mut reader = decoder.read_info().ok()?;
     let mut bytes = vec![0; reader.output_buffer_size()?];
     let info = reader.next_frame(&mut bytes).ok()?;
@@ -589,9 +743,101 @@ pub fn icon() -> Option<winit::window::Icon> {
     winit::window::Icon::from_rgba(bytes, info.width, info.height).ok()
 }
 
+/// Apply the icon given to [`set_icon_png`] and the vanilla minimum inner size (320x240) to a window.
+/// Windows has a separate taskbar icon slot from the small window icon; requiring a given icon to
+/// decode there prevents a generic taskbar icon from appearing.
+pub fn with_icon(attributes: winit::window::WindowAttributes) -> winit::window::WindowAttributes {
+    #[cfg(not(target_os = "windows"))]
+    let icon = icon();
+    #[cfg(target_os = "windows")]
+    let icon =
+        icon_png().map(|png| decode_icon(png).expect("the window icon must decode on Windows"));
+
+    // Vanilla 26.3 Window.createWindow: SDL_SetWindowMinimumSize(windowHandle, 320, 240).
+    let attributes =
+        attributes.with_min_inner_size(winit::dpi::LogicalSize::new(320.0f64, 240.0f64));
+    let attributes = attributes.with_window_icon(icon.clone());
+    #[cfg(target_os = "windows")]
+    let attributes =
+        winit::platform::windows::WindowAttributesExtWindows::with_taskbar_icon(attributes, icon);
+    attributes
+}
+
+/// The screen a window is on: its size in physical pixels, its refresh rate where the OS gives
+/// it, and its scale. For `horizon-ctl status` and the performance statistics' `system.display`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Display {
+    pub width: u32,
+    pub height: u32,
+    pub refresh_hz: Option<u32>,
+    pub scale: f64,
+}
+
+/// The screen `window` is on, else the primary one, else the only one: right after the window
+/// is made, Wayland doesn't say yet which screen it is on.
+pub fn monitor(window: &winit::window::Window) -> Option<winit::monitor::MonitorHandle> {
+    let only = || {
+        let mut all = window.available_monitors();
+        all.next().filter(|_| all.next().is_none())
+    };
+    window
+        .current_monitor()
+        .or_else(|| window.primary_monitor())
+        .or_else(only)
+}
+
+/// [`monitor`]'s size, refresh rate and scale.
+pub fn display(window: &winit::window::Window) -> Option<Display> {
+    monitor(window).map(|m| Display {
+        width: m.size().width,
+        height: m.size().height,
+        refresh_hz: m.refresh_rate_millihertz().map(|r| r.div_ceil(1000)),
+        scale: m.scale_factor(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shared_gui_size_applies_unicode_and_rounds_up() {
+        assert_eq!(
+            GuiSize::new([960, 720], 3, false),
+            GuiSize {
+                scale: 3,
+                size: [320, 240]
+            }
+        );
+        assert_eq!(
+            GuiSize::new([960, 720], 3, true),
+            GuiSize {
+                scale: 4,
+                size: [240, 180]
+            }
+        );
+        assert_eq!(
+            GuiSize::new([1921, 1081], 0, false),
+            GuiSize {
+                scale: 4,
+                size: [481, 271]
+            }
+        );
+        assert_eq!(
+            GuiSize::new([853, 479], 0, true),
+            GuiSize {
+                scale: 2,
+                size: [427, 240]
+            }
+        );
+        assert_eq!(
+            GuiSize::new([3840, 2160], 0, true),
+            GuiSize {
+                scale: 10,
+                size: [384, 216]
+            }
+        );
+    }
 
     #[test]
     fn video_mode_round_trips_the_options_json() {
@@ -625,7 +871,8 @@ mod tests {
     }
     #[test]
     fn the_window_icon_decodes() {
-        assert!(icon().is_some());
+        assert!(decode_icon(horizon_theme::ICON_PNG).is_some());
+        assert!(decode_icon(b"not a png").is_none());
     }
 
     #[test]
@@ -706,6 +953,140 @@ mod tests {
         assert_eq!(calculate_scale([1920, 1080], 3, true), 4);
         assert_eq!(gui_scaled_size([1921, 1081], 4), [481, 271]);
     }
+    /// A clock whose sleeps run late by a quarter of their length, as macOS's do,
+    /// sleeping as [`SystemClock::park`] does.
+    struct Coalescing {
+        now: std::cell::Cell<i64>,
+    }
+    impl LimiterClock for Coalescing {
+        fn nanos(&mut self) -> i64 {
+            self.now.get()
+        }
+        fn park(&mut self, nanos: i64) {
+            let now = &self.now;
+            park_in_steps(
+                now.get() + nanos,
+                || now.get(),
+                |step| {
+                    now.set(now.get() + step + step / 4);
+                },
+            );
+        }
+        fn spin(&mut self) {
+            self.now.set(self.now.get() + 1000);
+        }
+    }
+    #[test]
+    fn a_frame_cap_holds_when_sleeps_run_late() {
+        let mut clock = Coalescing {
+            now: std::cell::Cell::new(0),
+        };
+        let mut limiter = FramerateLimiter::new(0);
+        let mut last = 0;
+        for frame in 0..120 {
+            // The frame's own work.
+            clock.now.set(clock.now.get() + 2_000_000);
+            limiter.limit_display_fps(60, &mut clock);
+            let period = clock.now.get() - last;
+            last = clock.now.get();
+            assert!(
+                (16_666_666..16_666_666 + 100_000).contains(&period),
+                "frame {frame}: {period} ns"
+            );
+        }
+    }
+    /// A clock whose sleeps and spins each run up to `late` ns late (a different
+    /// share each time), as a loaded machine's do.
+    struct Late {
+        now: i64,
+        late: i64,
+        seed: u64,
+    }
+    impl Late {
+        fn new(late: i64) -> Self {
+            Self {
+                now: 0,
+                late,
+                seed: 0x9e37_79b9_7f4a_7c15,
+            }
+        }
+        fn lateness(&mut self) -> i64 {
+            self.seed ^= self.seed << 13;
+            self.seed ^= self.seed >> 7;
+            self.seed ^= self.seed << 17;
+            (self.seed % 1000) as i64 * self.late / 1000
+        }
+    }
+    impl LimiterClock for Late {
+        fn nanos(&mut self) -> i64 {
+            self.now
+        }
+        fn park(&mut self, nanos: i64) {
+            self.now += nanos + self.lateness();
+        }
+        fn spin(&mut self) {
+            self.now += 50_000 + self.lateness();
+        }
+    }
+    /// Frame periods of 144 FPS frames whose work takes `work(frame)` ns.
+    fn grid_periods(late: i64, work: impl Fn(usize) -> i64) -> Vec<i64> {
+        let mut clock = Late::new(late);
+        let mut limiter = FramerateLimiter::new(0);
+        let mut ends = Vec::new();
+        for frame in 0..300 {
+            clock.now += work(frame);
+            limiter.limit_on_grid(144, &mut clock);
+            ends.push(clock.now);
+        }
+        ends.windows(2).map(|w| w[1] - w[0]).collect()
+    }
+    #[test]
+    fn the_grid_holds_the_cap_when_wake_ups_run_late() {
+        let period = 1_000_000_000 / 144;
+        for late in [0, 50_000, 200_000, 1_000_000] {
+            let periods = grid_periods(late, |_| 2_000_000);
+            let mean = periods[10..].iter().sum::<i64>() / (periods.len() - 10) as i64;
+            assert!(
+                (mean - period).abs() < 10_000,
+                "{late} ns late: mean period {mean} ns"
+            );
+            // Each slot waits at least half a frame: the grid never rushes one out.
+            assert!(
+                periods.iter().all(|&p| p > period / 2),
+                "{late} ns late: {periods:?}"
+            );
+        }
+        // Vanilla's way adds the lateness to the frames: the cap isn't held.
+        let mut clock = Late::new(400_000);
+        let mut limiter = FramerateLimiter::new(0);
+        for _ in 0..300 {
+            clock.now += 2_000_000;
+            limiter.limit_display_fps(144, &mut clock);
+        }
+        assert!(
+            clock.now / 300 > period + 50_000,
+            "vanilla: {} ns",
+            clock.now / 300
+        );
+    }
+    #[test]
+    fn a_long_frame_starts_the_grid_again_without_a_burst() {
+        let period = 1_000_000_000 / 144;
+        // Frame 100 works 30 ms: four slots go by.
+        let periods = grid_periods(
+            50_000,
+            |frame| if frame == 100 { 30_000_000 } else { 2_000_000 },
+        );
+        assert!(periods[99] >= 30_000_000);
+        for (i, &p) in periods.iter().enumerate().skip(100) {
+            // On the grid a slot is a late wake-up (50 us at most) short or long.
+            assert!(
+                (period - 100_000..period + 100_000).contains(&p),
+                "frame {}: {p} ns",
+                i + 1
+            );
+        }
+    }
     #[test]
     fn limiter_paces_frames_at_the_target() {
         let mut limiter = FramerateLimiter::new(0);
@@ -738,6 +1119,19 @@ mod tests {
             vsync_present_mode(&[PresentMode::Fifo, PresentMode::Immediate], false),
             Some(PresentMode::Immediate)
         );
+        // A surface with no Fifo (some Linux GL/Wayland caps) keeps VSync
+        // tear-free with Mailbox rather than reporting no mode, which the
+        // caller used to turn into a forced, unsupported Fifo (#21436).
+        assert_eq!(
+            vsync_present_mode(&[PresentMode::Mailbox, PresentMode::Immediate], true),
+            Some(PresentMode::Mailbox)
+        );
+        assert_eq!(
+            vsync_present_mode(&[PresentMode::Immediate], true),
+            Some(PresentMode::Immediate)
+        );
+        assert_eq!(vsync_present_mode(&[], true), None);
+        assert_eq!(vsync_present_mode(&[], false), None);
     }
     #[test]
     fn vsync_on_waits_for_the_display_whatever_the_present_mode() {
@@ -752,11 +1146,23 @@ mod tests {
             Some(Mailbox)
         );
         assert_eq!(chosen_present_mode(&all, false, Some(Fifo)), Some(Fifo));
-        // Metal has no Mailbox: vanilla's choice instead.
+        // A surface without Mailbox can still honor the explicit tear-free choice.
+        let without_mailbox = [Fifo, Immediate];
         assert_eq!(
-            chosen_present_mode(&[Fifo, Immediate], false, Some(Mailbox)),
+            chosen_present_mode(&without_mailbox, false, Some(Mailbox)),
+            Some(Fifo)
+        );
+        assert_eq!(
+            chosen_present_mode(&without_mailbox, false, None),
             Some(Immediate)
         );
+        // Neither tear-free mode offered: vanilla's choice, not no mode.
+        assert_eq!(
+            chosen_present_mode(&[Immediate], false, Some(Mailbox)),
+            Some(Immediate)
+        );
+        // VSync on a surface with no Fifo keeps to Mailbox.
+        assert_eq!(chosen_present_mode(&[Mailbox], true, None), Some(Mailbox));
     }
 
     #[test]
@@ -815,5 +1221,95 @@ mod tests {
         assert_eq!(list.refresh(None, &mut modes), Some(vec![]));
         assert_eq!(list.refresh(Some(2), &mut modes), Some(vec![mode(2)]));
         assert_eq!(listings, 3);
+    }
+
+    #[test]
+    fn with_icon_enforces_vanilla_minimum_inner_size() {
+        let attrs = with_icon(winit::window::Window::default_attributes());
+        assert_eq!(
+            attrs.min_inner_size,
+            Some(winit::dpi::Size::Logical(winit::dpi::LogicalSize::new(
+                320.0f64, 240.0f64
+            )))
+        );
+    }
+}
+
+#[cfg(test)]
+mod icon_tests {
+    /// A 1×1 PNG of `color_type` (6 RGBA, 3 palette with an opaque `PLTE`), written by hand (no
+    /// encoder in this crate's tests).
+    fn one_pixel_png(color_type: u8) -> Vec<u8> {
+        fn chunk(out: &mut Vec<u8>, kind: &[u8], data: &[u8]) {
+            out.extend((data.len() as u32).to_be_bytes());
+            let start = out.len();
+            out.extend(kind);
+            out.extend(data);
+            out.extend(crc32(&out[start..]).to_be_bytes());
+        }
+        fn crc32(bytes: &[u8]) -> u32 {
+            let mut c = !0u32;
+            for &b in bytes {
+                c ^= u32::from(b);
+                for _ in 0..8 {
+                    c = if c & 1 != 0 {
+                        0xEDB8_8320 ^ (c >> 1)
+                    } else {
+                        c >> 1
+                    };
+                }
+            }
+            !c
+        }
+        // zlib stored block of one row: filter 0 and the pixel
+        let raw: &[u8] = if color_type == 3 {
+            &[0, 0]
+        } else {
+            &[0, 0x12, 0x34, 0x56, 0xFF]
+        };
+        let len = raw.len() as u8;
+        let mut z = vec![0x78, 0x01, 0x01, len, 0, !len, 0xFF];
+        z.extend(raw);
+        let (mut a, mut b) = (1u32, 0u32);
+        for &x in raw {
+            a = (a + u32::from(x)) % 65521;
+            b = (b + a) % 65521;
+        }
+        z.extend(((b << 16) | a).to_be_bytes());
+        let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
+        chunk(
+            &mut out,
+            b"IHDR",
+            &[0, 0, 0, 1, 0, 0, 0, 1, 8, color_type, 0, 0, 0],
+        );
+        if color_type == 3 {
+            chunk(&mut out, b"PLTE", &[0x12, 0x34, 0x56]);
+        }
+        chunk(&mut out, b"IDAT", &z);
+        chunk(&mut out, b"IEND", &[]);
+        out
+    }
+
+    #[test]
+    fn an_icon_decodes_from_a_png_and_not_from_anything_else() {
+        assert!(super::decode_icon(&one_pixel_png(6)).is_some());
+        assert!(super::decode_icon(&one_pixel_png(3)).is_some());
+        assert!(super::decode_icon(b"not a png").is_none());
+    }
+
+    #[test]
+    fn system_and_sleeping_clocks_park_and_spin_cleanly() {
+        use super::LimiterClock;
+        let mut sys = super::SystemClock::default();
+        let t0 = sys.nanos();
+        sys.park(1_000_000);
+        assert!(sys.nanos() >= t0);
+        sys.spin();
+
+        let mut sleeping = super::SleepingClock(super::SystemClock::default());
+        let t1 = sleeping.nanos();
+        sleeping.park(1_000_000);
+        sleeping.spin();
+        assert!(sleeping.nanos() >= t1);
     }
 }

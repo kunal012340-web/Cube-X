@@ -30,6 +30,10 @@ const DONE: u8 = 2;
 /// Resolved and on its way back.
 const PENDING: u8 = 3;
 const MAPPED: u8 = 4;
+<<<<<<< HEAD
+=======
+/// Readback failed; stop timing rather than reuse an invalid buffer.
+>>>>>>> c666da0c
 const FAILED: u8 = 5;
 
 struct Slot {
@@ -62,7 +66,7 @@ struct Markers {
 
 /// The start's one thread; the end's triangle over the whole target (the
 /// pass's scissor keeps one pixel), shading nothing it writes.
-pub(super) const MARKER: &str =
+pub(in crate::gfx) const MARKER: &str =
     "@vertex fn cover(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
     return vec4<f32>(f32(i & 1u) * 4.0 - 1.0, f32(i >> 1u) * 4.0 - 1.0, 0.0, 1.0);
 }
@@ -77,6 +81,12 @@ impl GpuTimer {
     }
     pub fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Option<Self> {
         if !device.features().contains(wgpu::Features::TIMESTAMP_QUERY) {
+            return None;
+        }
+        let inside_encoders = device
+            .features()
+            .contains(wgpu::Features::TIMESTAMP_QUERY_INSIDE_ENCODERS);
+        if !inside_encoders && device.limits().max_compute_invocations_per_workgroup == 0 {
             return None;
         }
         let queries = device.create_query_set(&wgpu::QuerySetDescriptor {
@@ -134,6 +144,7 @@ impl GpuTimer {
         })
     }
     pub fn begin(&mut self, encoder: &mut wgpu::CommandEncoder) {
+<<<<<<< HEAD
         if self.failed
             || self
                 .slots
@@ -143,6 +154,14 @@ impl GpuTimer {
             self.failed = true;
             self.current = None;
             self.resolved.clear();
+=======
+        if self
+            .slots
+            .iter()
+            .any(|slot| slot.state.load(Ordering::Acquire) == FAILED)
+        {
+            self.current = None;
+>>>>>>> c666da0c
             return;
         }
         if self.markers.is_some() {
@@ -247,17 +266,29 @@ impl GpuTimer {
     }
     /// GPU milliseconds of frames whose timestamps have arrived, oldest first.
     pub fn collect(&mut self, device: &wgpu::Device, out: &mut Vec<f32>) {
+<<<<<<< HEAD
         let _ = device.poll(wgpu::PollType::Poll);
         self.collect_ready(out);
     }
     /// Read completed mappings after the renderer has already polled the device.
     pub(super) fn collect_ready(&mut self, out: &mut Vec<f32>) {
+=======
+        if device.poll(wgpu::PollType::Poll).is_err() {
+            return;
+        }
+>>>>>>> c666da0c
         for i in 0..SLOTS {
             let slot = &self.slots[(self.next + i) % SLOTS];
             if slot.state.load(Ordering::Acquire) != MAPPED {
                 continue;
             }
-            if let Ok(data) = slot.buffer.slice(..).get_mapped_range() {
+            {
+                let Ok(data) = slot.buffer.slice(..).get_mapped_range() else {
+                    // Device loss can destroy a buffer after its mapping succeeded.
+                    // Unmapping it would turn the failed readback into a panic.
+                    slot.state.store(FAILED, Ordering::Release);
+                    continue;
+                };
                 // Read unaligned: the mapping isn't guaranteed to be 8-byte aligned.
                 let stamps: [u64; 2] = bytemuck::pod_read_unaligned(&data[..16]);
                 // A start marker that ran late (rare on Metal) leaves the frame untimed.
@@ -280,7 +311,7 @@ impl GpuTimer {
 }
 
 /// The end marker's pipeline for a `format` target, every write masked.
-pub(super) fn end_pipeline(
+pub(in crate::gfx) fn end_pipeline(
     device: &wgpu::Device,
     module: &wgpu::ShaderModule,
     format: wgpu::TextureFormat,
@@ -313,6 +344,7 @@ pub(super) fn end_pipeline(
 }
 
 #[cfg(test)]
+<<<<<<< HEAD
 mod readback_lifetime_tests {
     use super::*;
     #[test]
@@ -346,5 +378,77 @@ mod readback_lifetime_tests {
         assert!(timer.current.is_none());
         queue.submit([encoder.finish()]);
         timer.submitted(&queue);
+=======
+mod tests {
+    use super::*;
+
+    fn mapped_timer() -> Option<(wgpu::Device, wgpu::Queue, GpuTimer)> {
+        // `test_gpu::adapter` opens Windows instances with PRIMARY backends only,
+        // avoiding WGL hangs while creating test instances (#5238).
+        let adapter = crate::gfx::test_gpu::adapter()?;
+        if !adapter.features().contains(wgpu::Features::TIMESTAMP_QUERY) {
+            crate::gfx::test_gpu::skip_or_fail("adapter lacks TIMESTAMP_QUERY");
+            return None;
+        }
+        let (device, queue) = crate::gfx::test_gpu::request_device(
+            &adapter,
+            &wgpu::DeviceDescriptor {
+                required_features: GpuTimer::features(&adapter),
+                ..Default::default()
+            },
+        )?;
+        let mut timer = GpuTimer::new(&device, &queue).unwrap();
+        queue.write_buffer(
+            &timer.slots[0].buffer,
+            0,
+            bytemuck::cast_slice(&[10_u64, 20]),
+        );
+        queue.submit([]);
+        timer.resolved.push(0);
+        timer.submitted(&queue);
+        device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+        assert_eq!(timer.slots[0].state.load(Ordering::Acquire), MAPPED);
+        Some((device, queue, timer))
+    }
+
+    #[test]
+    fn successful_readback_releases_slot() {
+        let _gpu = crate::gfx::test_gpu::lock();
+        let Some((device, _queue, mut timer)) = mapped_timer() else {
+            eprintln!("Skipping GPU timer test: no timestamp-capable adapter");
+            return;
+        };
+        let mut samples = Vec::new();
+        timer.collect(&device, &mut samples);
+        assert_eq!(
+            samples,
+            vec![(10.0 * f64::from(timer.period_ns) / 1e6) as f32]
+        );
+        assert_eq!(timer.slots[0].state.load(Ordering::Acquire), FREE);
+    }
+
+    #[test]
+    fn destroyed_readback_stops_timing_without_unmapping() {
+        let _gpu = crate::gfx::test_gpu::lock();
+        let Some((device, queue, mut timer)) = mapped_timer() else {
+            eprintln!("Skipping GPU timer test: no timestamp-capable adapter");
+            return;
+        };
+        // Reproduce a buffer destroyed after its successful map callback (#6320).
+        timer.slots[0].buffer.destroy();
+        let mut samples = Vec::new();
+        timer.collect(&device, &mut samples);
+        assert!(samples.is_empty());
+        assert_eq!(timer.slots[0].state.load(Ordering::Acquire), FAILED);
+        // Later frames must not resolve or copy into the failed readback buffer.
+        let mut encoder = device.create_command_encoder(&Default::default());
+        timer.begin(&mut encoder);
+        assert!(timer.current.is_none());
+        assert!(timer.resolved.is_empty());
+        queue.submit([encoder.finish()]);
+        timer.submitted(&queue);
+        timer.collect(&device, &mut samples);
+        assert!(samples.is_empty());
+>>>>>>> c666da0c
     }
 }

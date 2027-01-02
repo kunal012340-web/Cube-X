@@ -24,7 +24,8 @@
 // for Horizon, for an SDR back buffer, inverted finite depth, the whole screen as the
 // interpolation rect and no distortion field. What differs from AMD's (interpolation.rs
 // lists why):
-// - the motion vectors come from the depth and the camera (`prepare`), already unjittered;
+// - the motion vectors are the camera's, from the depth (`prepare`), already unjittered,
+//   or an entity's own where `object_motion` has one;
 // - the vector fields and reconstructed depths are storage buffers of atomics;
 // - both inpainting pyramids are a pass per level, and textures of their own;
 // - the interpolation writes one texture and the inpainting another (rgba16float can't
@@ -47,11 +48,20 @@ struct Params {
     // A mip level's size, for the pyramid passes.
     level_size: vec2<i32>,
     _pad: vec2<u32>,
+    // The camera motion through a world warp (gfx/world_warp.rs `WarpedMotion`), when either
+    // frame is bent: `reproject` is a flat world's.
+    unproject: mat4x4<f32>,
+    previous: mat4x4<f32>,
+    offset: vec4<f32>,
+    warp: array<vec4<f32>, 2>,
+    previous_warp: array<vec4<f32>, 2>,
 };
 
 @group(0) @binding(0) var<uniform> params: Params;
 @group(0) @binding(1) var linear_clamp: sampler;
-@group(0) @binding(2) var input_depth: texture_depth_2d;
+// A depth view bound as unfilterable float: naga's GLSL backend cannot
+// `textureLoad` a depth texture, and the texel is the same value.
+@group(0) @binding(2) var input_depth: texture_2d<f32>;
 @group(0) @binding(3) var current_color: texture_2d<f32>;
 @group(0) @binding(4) var previous_color: texture_2d<f32>;
 @group(0) @binding(5) var dilated_depth_out: texture_storage_2d<r32float, write>;
@@ -85,6 +95,8 @@ struct Params {
 @group(0) @binding(31) var interpolated_out: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(32) var interpolated: texture_2d<f32>;
 @group(0) @binding(33) var output: texture_storage_2d<rgba16float, write>;
+// What moved on its own (motion.wgsl): xy its motion vector where z is 1.
+@group(0) @binding(34) var object_motion: texture_2d<f32>;
 
 const EPSILON: f32 = 1e-03;
 const RECONSTRUCTED_DEPTH_WEIGHT_THRESHOLD: f32 = EPSILON;
@@ -315,13 +327,23 @@ fn has_scene_changed() -> bool {
     return (scene_change[1] & 0xfu) != 0u;
 }
 
+// Where last frame drew the point this frame draws at `ndc` and `depth` (`WarpedMotion::
+// reproject`): unbent from this frame, moved to the previous camera, bent as it drew it.
+fn warped_reproject(ndc: vec2<f32>, depth: f32) -> vec4<f32> {
+    let q = params.unproject * vec4(ndc, depth, 1.0);
+    let flat = horizon_unwarp(q.xyz / q.w, params.warp) + params.offset.xyz;
+    return params.previous * vec4(horizon_warp(flat, params.previous_warp), 1.0);
+}
 // ffx_frameinterpolation_reconstruct_dilated_velocity_and_previous_depth.h, with the
 // motion vectors computed from the depth and the camera.
 fn camera_motion_vector(p: vec2<i32>, depth: f32) -> vec2<f32> {
     let size = vec2<f32>(params.render_size);
     let uv = (vec2<f32>(p) + 0.5) / size - params.jitter / size;
     let ndc = vec2(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
-    let previous = params.reproject * vec4(ndc, depth, 1.0);
+    var previous = params.reproject * vec4(ndc, depth, 1.0);
+    if params.warp[0].x != 0.0 || params.previous_warp[0].x != 0.0 {
+        previous = warped_reproject(ndc, depth);
+    }
     let previous_uv = vec2(0.5, -0.5) * previous.xy / previous.w + 0.5;
     return previous_uv - uv;
 }
@@ -330,7 +352,7 @@ fn load_input_depth(p: vec2<i32>) -> f32 {
     if !is_on_screen(p, params.render_size) {
         return 0.0;
     }
-    return textureLoad(input_depth, p, 0);
+    return textureLoad(input_depth, p, 0).r;
 }
 
 @compute @workgroup_size(8, 8)
@@ -355,7 +377,11 @@ fn prepare_pass(@builtin(global_invocation_id) gid: vec3<u32>) {
             }
         }
     }
-    let mv = camera_motion_vector(nearest_coord, load_input_depth(nearest_coord));
+    let object = textureLoad(object_motion, nearest_coord, 0);
+    var mv = camera_motion_vector(nearest_coord, load_input_depth(nearest_coord));
+    if object.z > 0.5 {
+        mv = object.xy;
+    }
     textureStore(dilated_depth_out, p, vec4(nearest, 0.0, 0.0, 0.0));
     textureStore(dilated_mv_out, p, vec4(mv, 0.0, 0.0));
     // ReconstructPrevDepth

@@ -13,6 +13,7 @@ use std::time::Duration;
 pub const FONT: &str = "Bricolage Grotesque";
 pub const GOOGLE_SANS_FONT: &str = "Google Sans";
 pub const MONO: &str = "Geist Mono";
+pub mod glass;
 pub mod night;
 
 /// Authentic Minecraft pixel typeface: Monocraft v4.2.1, bundled under the SIL Open Font License
@@ -45,11 +46,88 @@ pub mod fonts {
     pub const BRICOLAGE_BOLD: &[u8] = include_bytes!("../fonts/BricolageGrotesque-Bold.ttf");
     pub const BRICOLAGE_DISPLAY_BOLD: &[u8] =
         include_bytes!("../fonts/BricolageGrotesqueDisplay-Bold.ttf");
+<<<<<<< HEAD
     /// Google Sans geometric UI faces for Jetpack Compose Material You Android UI.
     pub const GOOGLE_SANS_REGULAR: &[u8] = include_bytes!("../fonts/GoogleSans-Regular.ttf");
     pub const GOOGLE_SANS_MEDIUM: &[u8] = include_bytes!("../fonts/GoogleSans-Medium.ttf");
     pub const GOOGLE_SANS_SEMIBOLD: &[u8] = include_bytes!("../fonts/GoogleSans-SemiBold.ttf");
     pub const GOOGLE_SANS_BOLD: &[u8] = include_bytes!("../fonts/GoogleSans-Bold.ttf");
+=======
+    /// The glass look's headings ([`crate::glass`]): SemiBold at optical sizes 56 and 28.
+    pub const BRICOLAGE_DISPLAY_SEMIBOLD: &[u8] =
+        include_bytes!("../fonts/BricolageGrotesqueDisplay-SemiBold.ttf");
+    pub const BRICOLAGE_HEADING_SEMIBOLD: &[u8] =
+        include_bytes!("../fonts/BricolageGrotesqueHeading-SemiBold.ttf");
+}
+
+/// The glass look's icons: Hugeicons' free set (MIT, `icons/glass/LICENSE-hugeicons.txt`), the
+/// ones the mockup uses, 24 unit outlines stroked 1.6 in `currentColor`, by Hugeicons' name
+/// (`"folder-01"`, `"more-vertical"`…). `github` is GitHub's mark, drawn for Horizon (filled,
+/// its cat cut out by a mask), beside the links to GitHub Sponsors. `sparkles` (Home's What's
+/// new) is drawn for Horizon in the same 1.6 stroke.
+pub mod glass_icons {
+    macro_rules! icons {
+        ($($name:literal),* $(,)?) => {
+            /// Every icon, `(name, svg)`.
+            pub const ALL: &[(&str, &[u8])] = &[
+                $(($name, include_bytes!(concat!("../icons/glass/", $name, ".svg")))),*
+            ];
+        };
+    }
+    icons!(
+        "ai-chat-02",
+        "arrow-down-01",
+        "arrow-right-01",
+        "book",
+        "map",
+        "cancel-01",
+        "clock",
+        "color-picker",
+        "computer",
+        "computer-terminal-01",
+        "copy-01",
+        "dashboard-square-01",
+        "delete-02",
+        "discord",
+        "download-04",
+        "earth",
+        "favourite",
+        "flash",
+        "folder-01",
+        "game-controller-01",
+        "github",
+        "globe-02",
+        "hammer",
+        "image-01",
+        "information-circle",
+        "link-01",
+        "minus-sign",
+        "more-horizontal",
+        "more-vertical",
+        "package-01",
+        "pencil-edit-02",
+        "play",
+        "plus-sign",
+        "puzzle",
+        "refresh",
+        "search-01",
+        "sliders-horizontal",
+        "sparkles",
+        "stop",
+        "tick-02",
+        "upload-04",
+        "user",
+        "user-add-01",
+        "user-multiple-02",
+        "view",
+        "view-off-slash",
+    );
+
+    /// The icon called `name`, if there is one.
+    pub fn get(name: &str) -> Option<&'static [u8]> {
+        ALL.iter().find(|(n, _)| *n == name).map(|(_, svg)| *svg)
+    }
+>>>>>>> c666da0c
 }
 
 /// The launcher's pixel icons: Pixelarticons (MIT, `icons/pixel/LICENSE-pixelarticons.txt`), 24
@@ -83,6 +161,7 @@ pub mod icons {
         "home",
         "image",
         "info-box",
+        "map",
         "message",
         "monitor",
         "notes",
@@ -269,11 +348,6 @@ pub const MOTION: [Motion; 3] = [QUICK, MOVE, ENTER];
 /// The delay between list rows arriving, and how far content rises as it arrives.
 pub const STAGGER: Duration = Duration::from_millis(40);
 pub const RISE: f32 = 8.;
-
-/// The launcher's opening: the wordmark holds, then the interface arrives.
-pub const OPENING_HOLD: Duration = Duration::from_millis(1400);
-pub const OPENING_MAX: Duration = Duration::from_millis(2500);
-pub const OPENING_REVEAL: Duration = Duration::from_millis(800);
 
 /// A CSS `cubic-bezier(x1, y1, x2, y2)` at `t`: solves x for the curve parameter, returns y.
 pub fn bezier([x1, y1, x2, y2]: [f32; 4], t: f32) -> f32 {
@@ -575,6 +649,8 @@ pub fn css() -> String {
         );
         // The launcher's night look, for pages that wear it.
         s.push_str(&if p.dark { night::NIGHT } else { night::DAWN }.css());
+        // The launcher's glass look, the same in both appearances.
+        s.push_str(&glass::Glass::default_look().css());
     };
     s.push_str(
         "/* Generated from crates/horizon-theme by `cargo run -p xtask -- tokens`; do not edit.\n   \

@@ -8,6 +8,13 @@ publish = false
 description = "Generated mod API dispatch contract tests"
 
 [dependencies]
+<<<<<<< HEAD
+=======
+horizon-core = { path = "../../horizon-core" }
+horizon-mod-api-macros = { path = "../../horizon-mod-api-macros" }
+horizon-mod-runtime = { path = "../../horizon-mod-runtime" }
+log = "0.4"
+>>>>>>> c666da0c
 serde_json = "1"
 
 [build-dependencies]

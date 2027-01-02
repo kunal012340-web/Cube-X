@@ -5,22 +5,32 @@
 //! pack would then lose a whole section of its settings over one unknown name.
 
 use crate::Macros;
-use crate::macros::{is_ident, is_ident_start};
+use crate::macros::{Budget, MAX_LINE_TOKENS, is_ident, is_ident_start};
 
 /// The value of a condition; `Err` says what is wrong with it.
 pub fn eval_condition(expr: &str, macros: &Macros) -> Result<i64, String> {
-    let tokens = tokens(&resolve_defined(expr, macros)?, macros)?;
-    let real = tokens
-        .iter()
-        .any(|t| matches!(t, Token::Num(n) if n.fract() != 0.0))
-        || expr.contains('.');
+    eval_condition_within(expr, macros, &Budget::new(MAX_LINE_TOKENS))
+}
+
+/// [`eval_condition`] whose macro expansion is charged to `budget`; `Err` when it runs out.
+pub(crate) fn eval_condition_within(
+    expr: &str,
+    macros: &Macros,
+    budget: &Budget,
+) -> Result<i64, String> {
+    let tokens = tokens(&resolve_defined(expr, macros)?, macros, budget)?;
     let mut parser = Parser {
         tokens: &tokens,
         at: 0,
+<<<<<<< HEAD
         real,
         quiet: false,
+=======
+        quiet: false,
+        nesting: 0,
+>>>>>>> c666da0c
     };
-    let value = parser.binary(0)?;
+    let (value, _real) = parser.binary(0)?;
     match parser.tokens.get(parser.at) {
         // A fraction is true, as any value but zero.
         None if value != 0.0 && value.abs() < 1.0 => Ok(value.signum() as i64),
@@ -78,12 +88,13 @@ impl Conditionals {
         word: &str,
         rest: &str,
         macros: &Macros,
+        budget: &Budget,
     ) -> Result<bool, String> {
         let on = self.active();
         match word {
             "if" | "ifdef" | "ifndef" => {
                 let value = if on {
-                    test(word, rest, macros)
+                    test(word, rest, macros, budget)
                 } else {
                     Ok(false)
                 };
@@ -108,7 +119,7 @@ impl Conditionals {
                 let take = b.outer && !b.taken;
                 let value = match word {
                     "else" => Ok(take),
-                    _ if take => test("if", rest, macros),
+                    _ if take => test("if", rest, macros, budget),
                     _ => Ok(false),
                 };
                 b.on = *value.as_ref().unwrap_or(&false);
@@ -125,12 +136,12 @@ impl Conditionals {
     }
 }
 
-fn test(word: &str, rest: &str, macros: &Macros) -> Result<bool, String> {
+fn test(word: &str, rest: &str, macros: &Macros, budget: &Budget) -> Result<bool, String> {
     let name = rest.split_whitespace().next().unwrap_or("");
     match word {
         "ifdef" => Ok(macros.is_defined(name)),
         "ifndef" => Ok(!macros.is_defined(name)),
-        _ => eval_condition(rest, macros)
+        _ => eval_condition_within(rest, macros, budget)
             .map(|v| v != 0)
             .map_err(|e| format!("`#{word} {rest}`: {e}; read as false")),
     }
@@ -183,14 +194,14 @@ fn find_word(text: &str, word: &str) -> Option<usize> {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Token {
-    Num(f64),
+    Num { value: f64, real: bool },
     Op(&'static str),
 }
 
 impl Token {
     fn text(&self) -> String {
         match self {
-            Token::Num(n) => n.to_string(),
+            Token::Num { value, .. } => value.to_string(),
             Token::Op(op) => (*op).to_owned(),
         }
     }
@@ -201,34 +212,53 @@ const OPS: [&str; 22] = [
     "<", ">", "&", "^", "|",
 ];
 
-fn tokens(expr: &str, macros: &Macros) -> Result<Vec<Token>, String> {
-    let expanded = macros.expand(expr);
+fn tokens(expr: &str, macros: &Macros, budget: &Budget) -> Result<Vec<Token>, String> {
+    let expanded = macros.expand_within(expr, budget);
+    if budget.over() {
+        return Err("macro expansion is too large".into());
+    }
     let mut out = Vec::new();
     let mut rest = expanded.trim_start();
     while let Some(c) = rest.chars().next() {
         let fraction = c == '.' && rest[1..].starts_with(|c: char| c.is_ascii_digit());
         if c.is_ascii_digit() || fraction {
+            let hex = rest.starts_with("0x") || rest.starts_with("0X");
             let len = rest
-                .find(|c: char| !c.is_ascii_alphanumeric())
-                .unwrap_or(rest.len());
-            if fraction || rest[len..].starts_with('.') {
-                let len = rest
-                    .find(|c: char| !(c.is_ascii_alphanumeric() || c == '.'))
-                    .unwrap_or(rest.len());
-                let text = rest[..len].trim_end_matches(['f', 'F']);
+                .char_indices()
+                .find(|&(i, c)| {
+                    !(c.is_ascii_alphanumeric()
+                        || c == '.'
+                        || !hex
+                            && matches!(c, '+' | '-')
+                            && i > 0
+                            && matches!(rest.as_bytes()[i - 1], b'e' | b'E'))
+                })
+                .map_or(rest.len(), |(i, _)| i);
+            let text = &rest[..len];
+            if !hex && (text.contains('.') || text.contains(['e', 'E'])) {
+                let text = text.trim_end_matches(['f', 'F']);
                 let n = text
                     .parse::<f64>()
                     .map_err(|_| format!("`{text}` is not a number"))?;
-                out.push(Token::Num(n));
+                out.push(Token::Num {
+                    value: n,
+                    real: true,
+                });
                 rest = &rest[len..];
             } else {
-                out.push(Token::Num(int_literal(&rest[..len])? as f64));
+                out.push(Token::Num {
+                    value: int_literal(&rest[..len])? as f64,
+                    real: false,
+                });
                 rest = &rest[len..];
             }
         } else if is_ident_start(c) {
             // Not a macro: 0, as the C preprocessor counts it.
             let len = rest.find(|c: char| !is_ident(c)).unwrap_or(rest.len());
-            out.push(Token::Num(0.0));
+            out.push(Token::Num {
+                value: 0.0,
+                real: false,
+            });
             rest = &rest[len..];
         } else {
             let op = OPS
@@ -259,11 +289,21 @@ fn int_literal(text: &str) -> Result<i64, String> {
 struct Parser<'a> {
     tokens: &'a [Token],
     at: usize,
+<<<<<<< HEAD
     /// A float literal appears: `/` and `%` divide as floats.
     real: bool,
     /// Inside a side that `&&` / `||` skips: a division by zero is not an error.
     quiet: bool,
+=======
+    /// Inside a side that `&&` / `||` skips: a division by zero is not an error.
+    quiet: bool,
+    nesting: usize,
+>>>>>>> c666da0c
 }
+
+/// Deepest nesting of brackets and unary operators, so that a pack can't overflow the stack
+/// while its `#if` evaluates.
+const NESTING: usize = 64;
 
 /// Binary operators from the loosest to the tightest (GLSL §5.1 / §3.3).
 const LEVELS: [&[&str]; 10] = [
@@ -286,7 +326,7 @@ impl Parser<'_> {
         t
     }
 
-    fn binary(&mut self, level: usize) -> Result<f64, String> {
+    fn binary(&mut self, level: usize) -> Result<(f64, bool), String> {
         if level == LEVELS.len() {
             return self.unary();
         }
@@ -298,19 +338,38 @@ impl Parser<'_> {
             self.at += 1;
             // C does not evaluate the side `&&` / `||` skips, so a guarded division by zero
             // there is no error.
+<<<<<<< HEAD
             let skipped = (op == "||" && left != 0.0) || (op == "&&" && left == 0.0);
+=======
+            let skipped = (op == "||" && left.0 != 0.0) || (op == "&&" && left.0 == 0.0);
+>>>>>>> c666da0c
             let outer = self.quiet;
             self.quiet |= skipped;
             let right = self.binary(level + 1);
             self.quiet = outer;
+<<<<<<< HEAD
             left = apply(op, left, right?, self.real, skipped || outer)?;
+=======
+            left = apply(op, left, right?, skipped || outer)?;
+>>>>>>> c666da0c
         }
         Ok(left)
     }
 
-    fn unary(&mut self) -> Result<f64, String> {
+    fn unary(&mut self) -> Result<(f64, bool), String> {
+        // Every nesting (brackets, repeated operators) passes through here.
+        self.nesting += 1;
+        if self.nesting > NESTING {
+            return Err("the condition is nested too deeply".into());
+        }
+        let v = self.unary_inner();
+        self.nesting -= 1;
+        v
+    }
+
+    fn unary_inner(&mut self) -> Result<(f64, bool), String> {
         match self.next() {
-            Some(Token::Num(n)) => Ok(n),
+            Some(Token::Num { value, real }) => Ok((value, real)),
             Some(Token::Op("(")) => {
                 let value = self.binary(0)?;
                 match self.next() {
@@ -318,20 +377,37 @@ impl Parser<'_> {
                     _ => Err("missing `)`".into()),
                 }
             }
-            Some(Token::Op("-")) => Ok(-self.unary()?),
+            Some(Token::Op("-")) => {
+                let (v, r) = self.unary()?;
+                Ok((-v, r))
+            }
             Some(Token::Op("+")) => self.unary(),
-            Some(Token::Op("!")) => Ok(f64::from(u8::from(self.unary()? == 0.0))),
-            Some(Token::Op("~")) => Ok(!(self.unary()? as i64) as f64),
+            Some(Token::Op("!")) => {
+                let (v, _) = self.unary()?;
+                Ok((f64::from(u8::from(v == 0.0)), false))
+            }
+            Some(Token::Op("~")) => {
+                let (v, _) = self.unary()?;
+                Ok((!(v as i64) as f64, false))
+            }
             Some(t) => Err(format!("unexpected `{}`", t.text())),
             None => Err("the condition ends too early".into()),
         }
     }
 }
 
+<<<<<<< HEAD
 fn apply(op: &str, a: f64, b: f64, real: bool, quiet: bool) -> Result<f64, String> {
+=======
+fn apply(op: &str, a: (f64, bool), b: (f64, bool), quiet: bool) -> Result<(f64, bool), String> {
+>>>>>>> c666da0c
     let truth = |v: bool| f64::from(u8::from(v));
-    let (i, j) = (a as i64, b as i64);
+    let (ia, ib) = (a.0 as i64, b.0 as i64);
+    let (va, vb) = (a.0, b.0);
+    let (ra, rb) = (a.1, b.1);
+    let result_real = ra || rb;
     Ok(match op {
+<<<<<<< HEAD
         "||" => truth(a != 0.0 || b != 0.0),
         "&&" => truth(a != 0.0 && b != 0.0),
         "|" => (i | j) as f64,
@@ -354,6 +430,30 @@ fn apply(op: &str, a: f64, b: f64, real: bool, quiet: bool) -> Result<f64, Strin
         "%" if real => a % b,
         "/" => i.wrapping_div(j) as f64,
         _ => i.wrapping_rem(j) as f64,
+=======
+        "||" => (truth(va != 0.0 || vb != 0.0), false),
+        "&&" => (truth(va != 0.0 && vb != 0.0), false),
+        "|" => ((ia | ib) as f64, false),
+        "^" => ((ia ^ ib) as f64, false),
+        "&" => ((ia & ib) as f64, false),
+        "==" => (truth(va == vb), false),
+        "!=" => (truth(va != vb), false),
+        "<" => (truth(va < vb), false),
+        ">" => (truth(va > vb), false),
+        "<=" => (truth(va <= vb), false),
+        ">=" => (truth(va >= vb), false),
+        "<<" => (ia.wrapping_shl(ib as u32) as f64, false),
+        ">>" => (ia.wrapping_shr(ib as u32) as f64, false),
+        "+" => (va + vb, result_real),
+        "-" => (va - vb, result_real),
+        "*" => (va * vb, result_real),
+        "/" | "%" if b.0 == 0.0 && quiet => (0.0, result_real),
+        "/" | "%" if b.0 == 0.0 => return Err("division by zero".into()),
+        "/" if result_real => (va / vb, true),
+        "%" if result_real => (va % vb, true),
+        "/" => (ia.wrapping_div(ib) as f64, false),
+        _ => (ia.wrapping_rem(ib) as f64, false),
+>>>>>>> c666da0c
     })
 }
 
@@ -406,6 +506,56 @@ mod tests {
         assert_eq!(eval("SHADOW_RES == 2048.0"), Ok(1));
     }
 
+    /// Local numeric promotion: a float literal promotes only its own operation,
+    /// not unrelated integer divisions (issue #16911).
+    #[test]
+    fn local_promotion_does_not_leak() {
+        // 7/2 stays integer division (3) even when a float appears elsewhere
+        assert_eq!(eval("7 / 2 == 3.0"), Ok(1));
+        // (7/2 == 3) is true (3==3), (0.5<1) is true, so && yields true
+        assert_eq!(eval("(7 / 2 == 3) && (0.5 < 1)"), Ok(1));
+        // Control: float division works when the dividend is a float
+        assert_eq!(eval("7.0 / 2 == 3.5"), Ok(1));
+    }
+
+    #[test]
+    fn scientific_literals_and_macro_values_count() {
+        for expr in [
+            "1e-3 > 0",
+            "1.0e-3 == 0.001",
+            "1.0e+3 == 1000",
+            ".25E2 == 25",
+            "1E3 / 4e2 == 2.5",
+            "1e0 / 2 > 0",
+            "1e-3+1e-3 == 2e-3",
+            "1e+3-1 == 999",
+            "0x1E-1 == 29",
+            "0xEE+010 == 246",
+        ] {
+            assert_eq!(eval(expr), Ok(1), "{expr}");
+        }
+        let mut macros = Macros::standard();
+        macros.define("TINY", "1e-3");
+        macros.define("WHOLE_REAL", "1e0");
+        assert_eq!(eval_condition("TINY > 0", &macros), Ok(1));
+        assert_eq!(eval_condition("WHOLE_REAL / 2 > 0", &macros), Ok(1));
+        for expr in ["1e", "1e+", "1e--3"] {
+            assert!(eval(expr).is_err(), "{expr}");
+        }
+    }
+
+    #[test]
+    fn short_circuit_skips_guarded_division() {
+        let mut m = Macros::standard();
+        m.define("AMOUNT", "0");
+        assert_eq!(eval_condition("AMOUNT != 0 && 100 / AMOUNT > 5", &m), Ok(0));
+        assert_eq!(eval_condition("AMOUNT == 0 || 100 / AMOUNT > 5", &m), Ok(1));
+        assert_eq!(eval_condition("AMOUNT && (1 % AMOUNT)", &m), Ok(0));
+        // The unskipped side still errors.
+        assert!(eval_condition("AMOUNT == 0 && 100 / AMOUNT > 5", &m).is_err());
+        assert!(eval_condition("AMOUNT != 0 || 100 / AMOUNT > 5", &m).is_err());
+    }
+
     #[test]
     fn short_circuit_skips_guarded_division() {
         let mut m = Macros::standard();
@@ -427,5 +577,25 @@ mod tests {
         assert!(eval("").is_err());
         assert!(eval("defined").is_err());
         assert!(eval("1 @ 2").is_err());
+    }
+
+    #[test]
+    fn deeply_nested_conditions_are_errors_not_a_stack_overflow() {
+        for body in [
+            format!("{}1{}", "(".repeat(100_000), ")".repeat(100_000)),
+            format!("{}1", "-".repeat(100_000)),
+            format!("{}1", "!".repeat(100_000)),
+            format!("{}1", "~".repeat(100_000)),
+        ] {
+            assert!(eval(&body).is_err(), "{}", &body[..8]);
+        }
+    }
+
+    #[test]
+    fn nesting_within_the_limit_still_evaluates() {
+        assert_eq!(
+            eval(&format!("{}1{}", "(".repeat(30), ")".repeat(30))),
+            Ok(1)
+        );
     }
 }

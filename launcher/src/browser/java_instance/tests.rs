@@ -2,6 +2,7 @@ use super::*;
 use crate::browser::{download, modrinth, FileRef, SourceId};
 use sha2::Digest;
 use std::collections::HashMap;
+use std::fs;
 use std::path::PathBuf;
 
 /// A source in memory: projects, their versions (newest first), and the bytes each URL serves.
@@ -63,6 +64,8 @@ impl Fake {
             kind,
             game_versions: Vec::new(),
             loaders: Vec::new(),
+            built_for: None,
+            blocked: None,
         });
         let body = format!("{id} {number}").into_bytes();
         let url = format!("https://cdn.modrinth.com/data/{id}/versions/{number}/{id}-{number}.jar");
@@ -92,6 +95,8 @@ impl Fake {
                 loaders: strings(loaders),
                 files: vec![file],
                 required: strings(needs),
+                optional: Vec::new(),
+                dependencies: Vec::new(),
                 blocked: None,
             },
         );
@@ -227,10 +232,14 @@ fn installs_jars_with_dependencies_then_updates_and_removes() {
     assert_eq!(done.len(), 3);
     assert_eq!(fs::read(home.join("mods/map-1.jar")).unwrap(), b"map 1");
     assert!(home.join("mods/fabric-api-1.jar").is_file());
-    assert_eq!(Installed::load(&home).entries.len(), 3);
+    assert_eq!(Installed::load(&home).unwrap().entries.len(), 3);
 
     fake.release("map", Kind::Mod, "2", &["1.21.1"], &["fabric"], &["lib"]);
-    let entry = Installed::load(&home).lookup("map").cloned().unwrap();
+    let entry = Installed::load(&home)
+        .unwrap()
+        .lookup("map")
+        .cloned()
+        .unwrap();
     assert_eq!(update_for(&fake, &t, &entry).unwrap().unwrap().number, "2");
     // Turned off, the mod is kept as `.jar.disabled`, which the loaders skip.
     set_on(&home, &entry, false).unwrap();
@@ -247,7 +256,11 @@ fn installs_jars_with_dependencies_then_updates_and_removes() {
     assert!(
         home.join("mods/map-2.jar.disabled").is_file() && !home.join("mods/map-2.jar").exists()
     );
-    let entry = Installed::load(&home).lookup("map").cloned().unwrap();
+    let entry = Installed::load(&home)
+        .unwrap()
+        .lookup("map")
+        .cloned()
+        .unwrap();
     assert!(!is_on(&home, &entry));
     assert!(update_for(&fake, &t, &entry).unwrap().is_none());
     install(&fake, &t, &map, &home, NONE).unwrap();
@@ -260,7 +273,7 @@ fn installs_jars_with_dependencies_then_updates_and_removes() {
     assert!(
         !home.join("mods/map-2.jar").exists() && !home.join("mods/map-2.jar.disabled").exists()
     );
-    assert!(Installed::load(&home).lookup("map").is_none());
+    assert!(Installed::load(&home).unwrap().lookup("map").is_none());
     assert!(home.join("mods/lib-1.jar").is_file());
     let _ = fs::remove_dir_all(&home);
 }
@@ -300,10 +313,12 @@ fn the_page_search_keeps_the_players_filters_but_not_their_version() {
     let t = target("1.21.1", Some("fabric"));
     let picked = details::Filters {
         categories: vec!["optimization".into()],
+        tags: Vec::new(),
         loader: Some("neoforge".into()),
         game_version: Some("26.3".into()),
         environment: Some(details::Environment::Client),
         sort: Some(details::Sort::Downloads),
+        works_on: false,
     };
     let q = t.search("fps", Kind::Mod, &picked);
     assert_eq!(q.text, "fps");
@@ -319,4 +334,72 @@ fn the_page_search_keeps_the_players_filters_but_not_their_version() {
     assert!(!t.takes(Kind::Modpack) && !t.takes(Kind::Shader) && !t.takes(Kind::DataPack));
     assert_eq!(t.describe(Kind::Mod), "Minecraft 1.21.1 with fabric");
     assert_eq!(t.describe(Kind::ResourcePack), "Minecraft 1.21.1");
+}
+
+#[test]
+fn a_planted_list_never_reaches_outside_the_instance() {
+    let root = home("planted");
+    let home = root.join("instance");
+    let secret = root.join("outside/id_ed25519");
+    fs::create_dir_all(secret.parent().unwrap()).unwrap();
+    fs::write(&secret, b"key").unwrap();
+    fs::create_dir_all(home.join("mods")).unwrap();
+    fs::write(home.join("mods/x.jar"), b"jar").unwrap();
+    let entry = |project: &str, file: &str| {
+        serde_json::json!({
+            "source": "modrinth", "project": project, "slug": project, "title": project,
+            "kind": "mod", "version": "1", "number": "1", "file": file,
+            "checksum": "SHA-512:00", "page": ""
+        })
+    };
+    let absolute = secret.to_string_lossy().into_owned();
+    let manifest = serde_json::json!({ "entries": [
+        entry("absolute", &absolute),
+        entry("up", "../outside/id_ed25519"),
+        entry("through-mods", "mods/../../outside/id_ed25519"),
+        entry("whole-folder", "horizon-mods"),
+        entry("x", "mods/x.jar"),
+    ]});
+    fs::write(home.join("mod-browser.json"), manifest.to_string()).unwrap();
+
+    let kept: Vec<_> = Installed::load(&home)
+        .unwrap()
+        .entries
+        .into_iter()
+        .map(|e| e.file)
+        .collect();
+    assert_eq!(kept, ["mods/x.jar"]);
+    for name in ["absolute", "up", "through-mods"] {
+        assert!(remove(&home, name).is_err(), "{name}");
+    }
+    // An entry handed in directly (not loaded) is refused where its file is touched, too.
+    let mut planted = Installed::load(&home).unwrap().entries[0].clone();
+    planted.file = absolute;
+    assert!(set_on(&home, &planted, false).is_err());
+    assert!(secret.is_file() && !root.join("outside/id_ed25519.disabled").exists());
+
+    remove(&home, "x").unwrap();
+    assert!(!home.join("mods/x.jar").exists());
+    assert_eq!(fs::read(&secret).unwrap(), b"key");
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn an_unmanaged_disabled_jar_blocks_an_update_without_losing_either_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path();
+    let target = target("1.21.1", Some("fabric"));
+    let mut fake = Fake::default();
+    fake.release("map", Kind::Mod, "1", &["1.21.1"], &["fabric"], &[]);
+    let map = fake.project("map").unwrap();
+    let entries = install(&fake, &target, &map, home, NONE).unwrap();
+    set_on(home, &entries[0], false).unwrap();
+    let mine = home.join("mods/map-2.jar.disabled");
+    fs::write(&mine, b"mine").unwrap();
+    fake.release("map", Kind::Mod, "2", &["1.21.1"], &["fabric"], &[]);
+    assert!(install(&fake, &target, &map, home, NONE).is_err());
+    assert_eq!(fs::read(mine).unwrap(), b"mine");
+    assert!(home.join("mods/map-1.jar.disabled").is_file());
+    assert!(!home.join("mods/map-2.jar").exists());
+    assert_eq!(Installed::load(home).unwrap().entries, entries);
 }

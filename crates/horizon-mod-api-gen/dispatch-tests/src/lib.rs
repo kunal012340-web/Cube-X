@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 /// The game's `mod_api` types a hook names with a `crate::mod_api::` path.
 #[cfg(test)]
 mod mod_api {
@@ -651,4 +652,17 @@ mod tests {
         dispatch_use_item_on(&mut host, &mods, &ItemStack, [0; 3], [0; 3], &mut claimed);
         assert!(calls.lock().unwrap().is_empty());
     }
+=======
+#[cfg(test)]
+include!(concat!(env!("OUT_DIR"), "/dispatch_fixtures_crate_root.rs"));
+
+#[cfg(test)]
+mod tests {
+    #[allow(dead_code)]
+    mod stubs {
+        include!(concat!(env!("OUT_DIR"), "/dispatch_fixtures_stubs.rs"));
+    }
+    use generated as mod_api;
+    include!(concat!(env!("OUT_DIR"), "/dispatch_fixtures_root.rs"));
+>>>>>>> c666da0c
 }

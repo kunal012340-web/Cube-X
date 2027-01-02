@@ -138,6 +138,73 @@ fn bulk_choice_evaluates_in_range_before_a_failing_selector() {
 }
 
 #[test]
+fn bulk_choice_takes_each_value_from_its_branch_bit_for_bit() {
+    /// One value per Y, whatever its bits.
+    #[derive(Debug)]
+    struct Column(Vec<f32>);
+    impl DensitySampler for Column {
+        fn sample_value(&self, _: &mut SamplerContext, p: [i32; 3]) -> Result<f32, SampleError> {
+            Ok(self.0[p[1] as usize])
+        }
+    }
+    // Zeros, the bounds below and their neighbours, infinities, quiet and signaling NaNs.
+    let edges = [
+        0,
+        0x8000_0000,
+        1,
+        0xbf80_0000,
+        0xbf80_0001,
+        0xbf7f_ffff,
+        0x3fc0_0000,
+        0x3fbf_ffff,
+        0x3fc0_0001,
+        0x7f80_0000,
+        0xff80_0000,
+        0x7fc0_0000,
+        0x7fa0_0001,
+        0xffc0_1234,
+    ]
+    .map(f32::from_bits);
+    // Long enough for a vectorized body and a tail; the three columns cycle at different
+    // rates, so every selector meets every pair of branch values.
+    let length = edges.len() * 15 * 13 + 3;
+    let column = |step: usize| -> Vec<f32> { (0..length).map(|y| edges[y / step % 14]).collect() };
+    let (selector, inside, outside) = (column(1), column(15), column(13));
+    let volume = DensityVolume::new([1, length as i32, 1], [0; 3], [1; 3]).unwrap();
+    let mut context = SamplerContext::default();
+    for (min, max) in [
+        (-1.0, 1.5),
+        (-1000000.0, 1.5),
+        (0.0, 0.0),
+        (f32::NEG_INFINITY, f32::INFINITY),
+        (f32::NAN, 1.5),
+        (-1.0, f32::NAN),
+    ] {
+        let choice = RangeChoiceSampler {
+            input: Arc::new(Column(selector.clone())),
+            min_inclusive: min,
+            max_exclusive: max,
+            when_in_range: Arc::new(Column(inside.clone())),
+            when_out_of_range: Arc::new(Column(outside.clone())),
+        };
+        let mut actual = vec![19.0; length];
+        choice
+            .sample_volume(&mut context, &mut actual, volume)
+            .unwrap();
+        for y in 0..length {
+            let in_range = selector[y] >= min && selector[y] < max;
+            let expected = if in_range { inside[y] } else { outside[y] };
+            assert_eq!(
+                actual[y].to_bits(),
+                expected.to_bits(),
+                "[{min}, {max}) at {y}: selector {:#x}",
+                selector[y].to_bits()
+            );
+        }
+    }
+}
+
+#[test]
 fn interval_branch_errors_keep_selector_output_and_return_scratch() {
     let mut context = SamplerContext::default();
     let volume = DensityVolume::new([1; 3], [0; 3], [1; 3]).unwrap();
@@ -230,7 +297,7 @@ fn shift_b_repeats_each_horizontal_sample_and_preserves_tail() {
     sampler
         .sample_volume(&mut context, &mut buffer, volume)
         .unwrap();
-    for column in buffer[..volume.size()].chunks_exact(3) {
+    for column in buffer[..volume.size()].as_chunks::<3>().0 {
         assert!(column.iter().all(|v| v.to_bits() == column[0].to_bits()));
     }
     assert_eq!(&buffer[volume.size()..], &[19.0, 19.0]);
@@ -1009,4 +1076,730 @@ fn kept_planes_match_fresh_slices_across_vertical_lattices() {
     }
     // Two fresh evaluations and one kept plane.
     assert_eq!(input.1.load(Ordering::Relaxed), 3);
+}
+
+#[test]
+fn lerp_samples_its_branches_only_where_alpha_reads_them() {
+    // Hides `sample_needed`, so the branch is sampled everywhere.
+    #[derive(Debug)]
+    struct Everywhere(Arc<dyn DensitySampler>);
+    impl DensitySampler for Everywhere {
+        fn sample_value(&self, c: &mut SamplerContext, p: [i32; 3]) -> Result<f32, SampleError> {
+            self.0.sample_value(c, p)
+        }
+        fn sample_volume(
+            &self,
+            context: &mut SamplerContext,
+            buffer: &mut [f32],
+            volume: DensityVolume,
+        ) -> Result<(), SampleError> {
+            self.0.sample_volume(context, buffer, volume)
+        }
+    }
+    // The overworld's terrain noise: its alpha is often exactly 0 or 1.
+    let blended = BlendedNoise {
+        xz_scale: 0.25,
+        y_scale: 0.125,
+        xz_factor: 80.0,
+        y_factor: 160.0,
+        smear_scale_multiplier: 8.0,
+    };
+    let lerp = blended.compile(&mut LegacyRandom::new(12345)).unwrap();
+    let everywhere = |value: &DensityValue| match value {
+        DensityValue::Sampler(sampler) => {
+            DensityValue::Sampler(Arc::new(Everywhere(Arc::clone(sampler))))
+        }
+        DensityValue::Constant(value) => DensityValue::Constant(*value),
+    };
+    let reference = LerpSampler {
+        alpha: Arc::clone(&lerp.alpha),
+        first: everywhere(&lerp.first),
+        second: everywhere(&lerp.second),
+    };
+    let mut context = SamplerContext::default();
+    let (mut clamped, mut mixed) = (0, 0);
+    for (sizes, minimum, steps) in [
+        ([5, 49, 5], [0, -64, 0], [4, 8, 4]),
+        ([5, 49, 5], [-2000, -64, 3000], [4, 8, 4]),
+        ([3, 64, 2], [512, -64, -512], [4, 6, 4]),
+        ([2, 65, 2], [96, -64, 96], [4, 6, 4]),
+    ] {
+        let volume = DensityVolume::new(sizes, minimum, steps).unwrap();
+        let (mut actual, mut expected) = (vec![0.0; volume.size()], vec![0.0; volume.size()]);
+        lerp.sample_volume(&mut context, &mut actual, volume)
+            .unwrap();
+        reference
+            .sample_volume(&mut context, &mut expected, volume)
+            .unwrap();
+        assert_eq!(
+            actual.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+            expected.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+            "{sizes:?} {minimum:?}"
+        );
+        lerp.alpha
+            .sample_volume(&mut context, &mut actual, volume)
+            .unwrap();
+        clamped += actual.iter().filter(|&&a| a == 0.0 || a == 1.0).count();
+        mixed += actual.iter().filter(|&&a| a != 0.0 && a != 1.0).count();
+    }
+    // Both kinds of alpha occur, so both branches are skipped somewhere and read somewhere.
+    assert!(clamped > 0 && mixed > 0, "{clamped} {mixed}");
+}
+
+#[test]
+fn choices_read_their_branches_only_where_they_ask_for_them() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    /// A noise that spoils every value `sample_needed` was not asked for, and counts them.
+    #[derive(Debug)]
+    struct Spoiled(NoiseSampler, AtomicUsize);
+    impl DensitySampler for Spoiled {
+        fn sample_value(&self, c: &mut SamplerContext, p: [i32; 3]) -> Result<f32, SampleError> {
+            self.0.sample_value(c, p)
+        }
+        fn sample_volume(
+            &self,
+            context: &mut SamplerContext,
+            buffer: &mut [f32],
+            volume: DensityVolume,
+        ) -> Result<(), SampleError> {
+            self.0.sample_volume(context, buffer, volume)
+        }
+        fn sample_needed(
+            &self,
+            context: &mut SamplerContext,
+            buffer: &mut [f32],
+            volume: DensityVolume,
+            needed: &[u64],
+        ) -> Result<(), SampleError> {
+            self.0.sample_volume(context, buffer, volume)?;
+            let size_y = volume.sizes()[1];
+            for (index, value) in buffer.iter_mut().enumerate() {
+                if (needed[index / size_y] >> (index % size_y)) & 1 == 0 {
+                    *value = f32::NAN;
+                    self.1.fetch_add(1, Ordering::Relaxed);
+                }
+            }
+            Ok(())
+        }
+    }
+    let leaves: [Arc<Spoiled>; 9] = std::array::from_fn(|seed| {
+        let noise = NoiseSampler {
+            noise: Arc::new(PerlinNoise::new(&mut LegacyRandom::new(seed as i64))),
+            xz_scale: 0.07,
+            y_scale: 0.11,
+        };
+        Arc::new(Spoiled(noise, AtomicUsize::new(0)))
+    });
+    let leaf = |index: usize| -> Arc<dyn DensitySampler> { leaves[index].clone() };
+    let unary = |input, operation| -> Arc<dyn DensitySampler> {
+        Arc::new(UnarySampler { input, operation })
+    };
+    // range_choice(0, in: 1 * 2, out: interval_select(2, [3, min(4, 5), lerp(clamp(6 * 4), 7, 8)]))
+    let (range, thresholds) = ([-0.2, 0.3], [-0.15, 0.15]);
+    let clamp = UnaryOp::Clamp { min: 0.0, max: 1.0 };
+    let lerp = LerpSampler {
+        alpha: unary(unary(leaf(6), UnaryOp::Multiply(4.0)), clamp),
+        first: DensityValue::Sampler(leaf(7)),
+        second: DensityValue::Sampler(leaf(8)),
+    };
+    let minimum = BinarySampler {
+        left: leaf(4),
+        right: leaf(5),
+        operation: BinaryOp::Minimum {
+            right_min: f32::NEG_INFINITY,
+        },
+    };
+    let select = IntervalSelectSampler::new(
+        leaf(2),
+        thresholds.to_vec(),
+        vec![leaf(3), Arc::new(minimum), Arc::new(lerp)],
+    )
+    .unwrap();
+    let choice = RangeChoiceSampler {
+        input: leaf(0),
+        min_inclusive: range[0],
+        max_exclusive: range[1],
+        when_in_range: unary(leaf(1), UnaryOp::Multiply(2.0)),
+        when_out_of_range: Arc::new(select),
+    };
+    let mut context = SamplerContext::default();
+    for (sizes, minimum, steps, masks) in [
+        ([5, 49, 5], [0, -64, 0], [4, 8, 4], true),
+        ([3, 64, 2], [512, -64, -512], [4, 6, 4], true),
+        // Too tall for one bit per Y: everything is sampled.
+        ([2, 65, 2], [96, -64, 96], [4, 6, 4], false),
+    ] {
+        let volume = DensityVolume::new(sizes, minimum, steps).unwrap();
+        // Every noise over the whole volume, then the choices spelled out value by value.
+        let all: Vec<Vec<f32>> = (leaves.iter())
+            .map(|leaf| {
+                let mut values = vec![0.0; volume.size()];
+                leaf.0
+                    .sample_volume(&mut context, &mut values, volume)
+                    .unwrap();
+                values
+            })
+            .collect();
+        let expected: Vec<f32> = (0..volume.size())
+            .map(|i| {
+                let value = |leaf: usize| all[leaf][i];
+                if value(0) >= range[0] && value(0) < range[1] {
+                    value(1) * 2.0
+                } else if value(2) < thresholds[0] {
+                    value(3)
+                } else if value(2) < thresholds[1] {
+                    value(4).min(value(5))
+                } else {
+                    let alpha = (value(6) * 4.0).clamp(0.0, 1.0);
+                    if alpha == 0.0 {
+                        value(7)
+                    } else if alpha == 1.0 {
+                        value(8)
+                    } else {
+                        value(7) + alpha * (value(8) - value(7))
+                    }
+                }
+            })
+            .collect();
+        leaves
+            .iter()
+            .for_each(|leaf| leaf.1.store(0, Ordering::Relaxed));
+        let mut actual = vec![19.0; volume.size()];
+        choice
+            .sample_volume(&mut context, &mut actual, volume)
+            .unwrap();
+        assert_eq!(
+            actual.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+            expected.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+            "{sizes:?} {minimum:?}"
+        );
+        // The selector and the in-range branch are read everywhere; every other noise was
+        // spared part of the volume, without changing a value above.
+        let spoiled = leaves.each_ref().map(|leaf| leaf.1.load(Ordering::Relaxed));
+        assert_eq!(spoiled[..2], [0, 0], "{sizes:?}");
+        for (leaf, &count) in spoiled.iter().enumerate().skip(2) {
+            assert_eq!(count > 0, masks, "noise {leaf} of {sizes:?}: {count}");
+        }
+    }
+}
+
+#[test]
+fn interpolation_reuses_captured_lattice_samples_bit_for_bit() {
+    let noise: Arc<dyn DensitySampler> = Arc::new(NoiseSampler {
+        noise: Arc::new(PerlinNoise::new(&mut LegacyRandom::new(7))),
+        xz_scale: 0.37,
+        y_scale: 0.21,
+    });
+    let gradient: Arc<dyn DensitySampler> = Arc::new(GradientSampler::new(
+        Axis::Y,
+        TilingMode::ClampToEdge,
+        -64,
+        64,
+        1.0,
+        -1.0,
+    ));
+    let input: Arc<dyn DensitySampler> = Arc::new(BinarySampler {
+        left: noise,
+        right: gradient,
+        operation: BinaryOp::Add,
+    });
+    assert!(is_pointwise(&input));
+    let sampler = InterpolatedSampler::new(input, 4, 4)
+        .unwrap()
+        .with_identity(9, 1);
+    let blocks = DensityVolume::new([16, 40, 16], [32, -20, -16], [1; 3]).unwrap();
+    let mut expected = vec![0.0; blocks.size()];
+    sampler
+        .sample_volume(&mut SamplerContext::cached(), &mut expected, blocks)
+        .unwrap();
+    // Captures from aligned lattice volumes. Partial: the chunk, its +X
+    // neighbour and a short +Z piece leave gaps per column. Complete but the
+    // top layer: every column misses the same run.
+    let partial: &[([i32; 3], [i32; 3])] = &[
+        ([4, 10, 4], [32, -20, -16]),
+        ([4, 10, 4], [48, -20, -16]),
+        ([4, 3, 4], [32, -12, 0]),
+    ];
+    let top_missing: &[([i32; 3], [i32; 3])] = &[
+        ([4, 10, 4], [32, -20, -16]),
+        ([1, 10, 4], [48, -20, -16]),
+        ([4, 10, 1], [32, -20, 0]),
+        ([1, 10, 1], [48, -20, 0]),
+    ];
+    for pieces in [&partial[..0], &partial[..1], partial, top_missing] {
+        let mut capture = SamplerContext::cached();
+        capture.capture_lattice();
+        for (sizes, minimum) in pieces {
+            let volume = DensityVolume::new(*sizes, *minimum, [4; 3]).unwrap();
+            let mut buffer = vec![0.0; volume.size()];
+            sampler
+                .sample_volume(&mut capture, &mut buffer, volume)
+                .unwrap();
+        }
+        let lattice = capture.take_lattice_capture();
+        assert_eq!(lattice.len(), pieces.len());
+        let mut context = SamplerContext::cached();
+        context.set_lattice(lattice);
+        let mut output = vec![0.0; blocks.size()];
+        sampler
+            .sample_volume(&mut context, &mut output, blocks)
+            .unwrap();
+        assert_eq!(
+            output.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+            expected.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+            "{pieces:?}"
+        );
+    }
+    // Another function's samples are never used.
+    let mut capture = SamplerContext::cached();
+    capture.capture_lattice();
+    let volume = DensityVolume::new([4, 10, 4], [32, -20, -16], [4; 3]).unwrap();
+    let mut buffer = vec![0.0; volume.size()];
+    sampler
+        .sample_volume(&mut capture, &mut buffer, volume)
+        .unwrap();
+    let lattice = capture.take_lattice_capture();
+    let mut context = SamplerContext::cached();
+    context.set_lattice(lattice);
+    let mut output = vec![0.0; blocks.size()];
+    InterpolatedSampler::new(Arc::new(ConstantSampler(5.0)), 4, 4)
+        .unwrap()
+        .with_identity(9, 2)
+        .sample_volume(&mut context, &mut output, blocks)
+        .unwrap();
+    assert!(output.iter().all(|v| *v == 5.0));
+}
+
+#[test]
+fn reset_recycles_cache_and_plane_buffers_until_clear_scratch() {
+    let mut context = SamplerContext::cached().with_planes();
+    let cached = CachingDensitySampler::new(0, Arc::new(ConstantSampler(5.0))).unwrap();
+    let volume = DensityVolume::new([5, 49, 5], [0, -64, 0], [4, 8, 4]).unwrap();
+    let mut output = vec![0.0; volume.size()];
+    cached
+        .sample_volume(&mut context, &mut output, volume)
+        .unwrap();
+    context.reset();
+    assert!(context.caches.as_ref().unwrap().is_empty());
+    assert_eq!(context.cache_buffers.len(), 1);
+    let first_ptr = context.cache_buffers[0].as_ptr();
+    cached
+        .sample_volume(&mut context, &mut output, volume)
+        .unwrap();
+    assert!(context.cache_buffers.is_empty());
+    context.reset();
+    assert_eq!(context.cache_buffers.len(), 1);
+    assert_eq!(context.cache_buffers[0].as_ptr(), first_ptr);
+    context.reset();
+    context.clear_scratch();
+    assert!(context.cache_buffers.is_empty());
+}
+
+#[test]
+fn terrain_signs_keep_pressure_samples_and_ambiguous_cells_exact() {
+    // Two air runs separated by solid and mixed cells. The first air run
+    // straddles the aquifer cutoff, where pressure still needs exact values.
+    #[derive(Debug)]
+    struct Corners;
+    impl DensitySampler for Corners {
+        fn sample_value(
+            &self,
+            _: &mut SamplerContext,
+            [x, y, z]: [i32; 3],
+        ) -> Result<f32, SampleError> {
+            if [x, y, z] == [12, 32, 8] {
+                return Ok(f32::NAN);
+            }
+            Ok(match y {
+                -16 | -8 | 0 | 24 | 32 => -0.375,
+                8 | 16 => 0.625,
+                _ => 0.00001,
+            })
+        }
+    }
+    let sampler = UnarySampler {
+        input: Arc::new(InterpolatedSampler::new(Arc::new(Corners), 4, 8).unwrap()),
+        operation: UnaryOp::Squeeze,
+    };
+    let volume = DensityVolume::new([16, 64, 16], [0, -16, 0], [1; 3]).unwrap();
+    let mut full = vec![0.0; volume.size()];
+    sampler
+        .sample_volume(&mut SamplerContext::default(), &mut full, volume)
+        .unwrap();
+    let mut terrain = vec![f32::NAN; volume.size()];
+    SamplerContext::cached()
+        .sample_terrain(&sampler, &mut terrain, volume, -12)
+        .unwrap();
+    for (i, (&exact, &actual)) in full.iter().zip(&terrain).enumerate() {
+        let y = (i % 64) as i32 - 16;
+        if exact.is_nan() {
+            assert!(actual.is_nan());
+        } else if y <= -12 || exact.abs() < 1e-4 || (0..8).contains(&y) || (16..24).contains(&y) {
+            assert_eq!(actual.to_bits(), exact.to_bits());
+        } else {
+            // Sign only, but strictly: a never-written NaN (or a wrong zero)
+            // must not pass for a negative reference.
+            assert!(actual.is_finite());
+            assert_eq!(actual < 0.0, exact < 0.0);
+        }
+    }
+}
+
+#[test]
+fn cell_range_evaluates_a_shared_sampler_once_per_query() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    #[derive(Debug)]
+    struct Counting {
+        calls: Arc<AtomicUsize>,
+    }
+    impl DensitySampler for Counting {
+        fn cell_range(
+            &self,
+            _: &SamplerContext,
+            _: DensityVolume,
+            _: &mut CellRangeMemo,
+        ) -> Option<Interval> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            Some(Interval::exact(1.0).ok()?.widened())
+        }
+        fn sample_value(&self, _: &mut SamplerContext, _: [i32; 3]) -> Result<f32, SampleError> {
+            Ok(1.0)
+        }
+    }
+    let calls = Arc::new(AtomicUsize::new(0));
+    let mut sampler: Arc<dyn DensitySampler> = Arc::new(Counting {
+        calls: calls.clone(),
+    });
+    // Doubling a shared child must not double the walk below it.
+    for _ in 0..20 {
+        sampler = Arc::new(BinarySampler {
+            left: sampler.clone(),
+            right: sampler,
+            operation: BinaryOp::Add,
+        });
+    }
+    let cell = DensityVolume::new([4, 8, 4], [0, 0, 0], [1, 1, 1]).unwrap();
+    let context = SamplerContext::default();
+    assert!(
+        sampler
+            .cell_range_shared(&context, cell, &mut CellRangeMemo::default())
+            .is_some()
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    // A fresh memo is a fresh query: the leaf is evaluated again.
+    assert!(
+        sampler
+            .cell_range_shared(&context, cell, &mut CellRangeMemo::default())
+            .is_some()
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn surface_batching_handles_volumes_slices_and_interpolated_bit_identically() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[derive(Debug, Default)]
+    struct GridCounter {
+        samples: AtomicUsize,
+        fills: AtomicUsize,
+    }
+    impl GridCounter {
+        fn value([x, y, z]: [i32; 3]) -> f32 {
+            // Mixes edge values at high layers with a clean surface crossing around y = 12..36.
+            if y == 40 && x == 0 {
+                return f32::NAN;
+            }
+            if y == 36 && z == 0 {
+                return -0.0;
+            }
+            if y == 48 && x == 4 {
+                return f32::NEG_INFINITY;
+            }
+            let target = 20.5 + (x as f32) * 1.25 - (z as f32) * 0.75;
+            (target - y as f32) * 0.125
+        }
+    }
+    impl DensitySampler for GridCounter {
+        fn pointwise_inputs(&self) -> Option<Vec<&Arc<dyn DensitySampler>>> {
+            Some(Vec::new())
+        }
+        fn scalar_matches_volume_inputs(&self) -> Option<Vec<&Arc<dyn DensitySampler>>> {
+            Some(Vec::new())
+        }
+        fn sample_value(
+            &self,
+            context: &mut SamplerContext,
+            position: [i32; 3],
+        ) -> Result<f32, SampleError> {
+            if let Some(grid) = context.sample_grid()
+                && let Some(slot) = grid.slot(position)
+            {
+                let key = std::ptr::from_ref(self) as *const () as usize;
+                let (origin, step, count) = grid.fill();
+                let values = context.cached_sample_grid(key, grid, || {
+                    self.fills.fetch_add(1, Ordering::Relaxed);
+                    let mut out = vec![0.0; grid.total()];
+                    let mut idx = 0;
+                    for iz in 0..count[2] as i32 {
+                        for ix in 0..count[0] as i32 {
+                            for iy in 0..count[1] as i32 {
+                                out[idx] = Self::value([
+                                    origin[0] + ix * step[0],
+                                    origin[1] + iy * step[1],
+                                    origin[2] + iz * step[2],
+                                ]);
+                                idx += 1;
+                            }
+                        }
+                    }
+                    out
+                });
+                return Ok(values[slot]);
+            }
+            self.samples.fetch_add(1, Ordering::Relaxed);
+            Ok(Self::value(position))
+        }
+        fn sample_volume(
+            &self,
+            _: &mut SamplerContext,
+            output: &mut [f32],
+            volume: DensityVolume,
+        ) -> Result<(), SampleError> {
+            self.fills.fetch_add(1, Ordering::Relaxed);
+            visit(volume, |index, pos| {
+                output[index] = Self::value(pos);
+                Ok(())
+            })
+        }
+    }
+
+    let leaf = Arc::new(GridCounter::default());
+    let upper = Arc::new(UnarySampler {
+        input: Arc::new(GradientSampler::new(
+            Axis::X,
+            TilingMode::ClampToEdge,
+            -8,
+            8,
+            -80.0,
+            64.0,
+        )),
+        operation: UnaryOp::Add(0.0),
+    });
+
+    // 1. Multi-column `sample_volume` over `FindTopSurfaceSampler`.
+    let surface = FindTopSurfaceSampler::new(leaf.clone(), upper.clone(), -64, 8).unwrap();
+    let volume = DensityVolume::new([4, 1, 4], [-8, 0, -4], [4, 1, 4]).unwrap();
+    let mut expected = vec![0u32; volume.size()];
+    visit(volume, |index, pos| {
+        expected[index] = surface
+            .sample_value(&mut SamplerContext::default(), pos)?
+            .to_bits();
+        Ok(())
+    })
+    .unwrap();
+    let baseline = leaf.samples.swap(0, Ordering::Relaxed) + leaf.fills.swap(0, Ordering::Relaxed);
+
+    let mut actual = vec![0.0; volume.size()];
+    surface
+        .sample_volume(&mut SamplerContext::default(), &mut actual, volume)
+        .unwrap();
+    assert_eq!(
+        actual.into_iter().map(f32::to_bits).collect::<Vec<_>>(),
+        expected
+    );
+    assert_eq!(leaf.samples.swap(0, Ordering::Relaxed), 0);
+    assert_eq!(leaf.fills.swap(0, Ordering::Relaxed), 1);
+    assert!(baseline > 1);
+
+    // 2. `SliceSampler(Y(30))` (fixed Y outside probe heights, negative density) inside `FindTopSurfaceSampler`.
+    let sliced = Arc::new(SliceSampler {
+        input: leaf.clone(),
+        axes: SliceAxes::Y(30),
+    });
+    let sliced_surface =
+        FindTopSurfaceSampler::new(sliced, Arc::new(ConstantSampler(48.0)), -64, 8).unwrap();
+    assert_eq!(
+        sliced_surface
+            .sample_value(&mut SamplerContext::default(), [1, 0, 2])
+            .unwrap()
+            .to_bits(),
+        (-64.0_f32).to_bits()
+    );
+    assert_eq!(leaf.samples.swap(0, Ordering::Relaxed), 0);
+    assert_eq!(leaf.fills.swap(0, Ordering::Relaxed), 1);
+
+    // 3. `InterpolatedSampler` inside `FindTopSurfaceSampler` (both off-lattice and on-lattice).
+    let interp = Arc::new(InterpolatedSampler::new(leaf.clone(), 4, 8).unwrap());
+    let interp_surface =
+        FindTopSurfaceSampler::new(interp, Arc::new(ConstantSampler(50.0)), -64, 4).unwrap();
+    // Compare against unbatched evaluation of the exact same InterpolatedSampler without grid:
+    let mut bare_ctx = SamplerContext::default();
+    let mut y = 48;
+    let mut bare_result = -64.0;
+    while y >= -64 {
+        let v = interp_surface_probe(&leaf, &mut bare_ctx, [1, y, 2]);
+        if v > 0.0 {
+            bare_result = y as f32;
+            break;
+        }
+        y -= 4;
+    }
+    leaf.samples.store(0, Ordering::Relaxed);
+    leaf.fills.store(0, Ordering::Relaxed);
+    let got = interp_surface
+        .sample_value(&mut SamplerContext::default(), [1, 0, 2])
+        .unwrap();
+    assert_eq!(got.to_bits(), bare_result.to_bits());
+    assert_eq!(leaf.samples.load(Ordering::Relaxed), 0);
+    assert_eq!(leaf.fills.load(Ordering::Relaxed), 1);
+
+    // 4. `FindTopSurfaceSampler::sample_volume` over `InterpolatedSampler` with a cached
+    // scalar-vs-bulk mismatch preserves exact scalar bits across columns.
+    for (id, inner) in [
+        (
+            0,
+            Arc::new(BinarySampler {
+                left: Arc::new(ConstantSampler(-0.0)),
+                right: Arc::new(ConstantSampler(1.0)),
+                operation: BinaryOp::Multiply,
+            }) as Arc<dyn DensitySampler>,
+        ),
+        (
+            1,
+            Arc::new(UnarySampler {
+                input: Arc::new(ConstantSampler(1.0)),
+                operation: UnaryOp::Minimum(f32::NAN),
+            }) as Arc<dyn DensitySampler>,
+        ),
+    ] {
+        // Wrap in `0.0` add vs direct so `+0.0` / `-0.0` / `NaN` differences would flip `> 0.0` if
+        // sign-tested, or test via `UnaryOp::Sign` / direct comparison where `-0.0` vs `+0.0` is
+        // observable (`1.0 / cached` gives `-inf` vs `+inf`!).
+        let cached = Arc::new(CachingDensitySampler::new(id, inner).unwrap());
+        let reciprocal = Arc::new(UnarySampler {
+            input: cached,
+            operation: UnaryOp::Reciprocal,
+        });
+        let interp_cached = Arc::new(InterpolatedSampler::new(reciprocal, 4, 8).unwrap());
+        let cached_surface =
+            FindTopSurfaceSampler::new(interp_cached, Arc::new(ConstantSampler(16.0)), -64, 8)
+                .unwrap();
+        let vol = DensityVolume::new([3, 1, 2], [0, 0, 0], [2, 1, 2]).unwrap();
+        let mut expected_vol = vec![0u32; vol.size()];
+        let mut scalar_ctx = SamplerContext::cached();
+        visit(vol, |index, pos| {
+            expected_vol[index] = cached_surface.sample_value(&mut scalar_ctx, pos)?.to_bits();
+            Ok(())
+        })
+        .unwrap();
+        let mut actual_vol = vec![0.0; vol.size()];
+        cached_surface
+            .sample_volume(&mut SamplerContext::cached(), &mut actual_vol, vol)
+            .unwrap();
+        assert_eq!(
+            actual_vol.into_iter().map(f32::to_bits).collect::<Vec<_>>(),
+            expected_vol,
+            "cached surface mismatch id={id}"
+        );
+    }
+
+    // 5. Outer `InterpolatedSampler` wrapping `SliceSampler(Y(0), FindTopSurfaceSampler { density: InterpolatedSampler(Reciprocal(CachingDensitySampler)), .. })`
+    // detects the mismatched cache inside `FindTopSurfaceSampler::density` on both sparse volume
+    // and `SampleGrid` paths.
+    let cached_mul = Arc::new(
+        CachingDensitySampler::new(
+            0,
+            Arc::new(BinarySampler {
+                left: Arc::new(ConstantSampler(-0.0)),
+                right: Arc::new(ConstantSampler(1.0)),
+                operation: BinaryOp::Multiply,
+            }),
+        )
+        .unwrap(),
+    );
+    let inner_interp = Arc::new(
+        InterpolatedSampler::new(
+            Arc::new(UnarySampler {
+                input: cached_mul,
+                operation: UnaryOp::Reciprocal,
+            }),
+            4,
+            8,
+        )
+        .unwrap(),
+    );
+    let upper_grad = Arc::new(GradientSampler::new(
+        Axis::X,
+        TilingMode::ClampToEdge,
+        0,
+        4,
+        20.0,
+        16.0,
+    ));
+    let nested_surface = Arc::new(SliceSampler {
+        input: Arc::new(FindTopSurfaceSampler::new(inner_interp, upper_grad, -64, 4).unwrap()),
+        axes: SliceAxes::Y(0),
+    });
+    let outer_interp = Arc::new(InterpolatedSampler::new(nested_surface, 4, 8).unwrap());
+    let sparse_vol = DensityVolume::new([2, 1, 1], [1, 0, 0], [3, 1, 1]).unwrap();
+    let mut expected_sparse = vec![0u32; sparse_vol.size()];
+    let mut scalar_ctx = SamplerContext::sparse();
+    visit(sparse_vol, |index, pos| {
+        expected_sparse[index] = outer_interp.sample_value(&mut scalar_ctx, pos)?.to_bits();
+        Ok(())
+    })
+    .unwrap();
+    let mut actual_sparse = vec![0.0; sparse_vol.size()];
+    outer_interp
+        .sample_volume(
+            &mut SamplerContext::sparse(),
+            &mut actual_sparse,
+            sparse_vol,
+        )
+        .unwrap();
+    assert_eq!(
+        actual_sparse
+            .into_iter()
+            .map(f32::to_bits)
+            .collect::<Vec<_>>(),
+        expected_sparse,
+        "outer interpolated over surface with nested cached mismatch"
+    );
+
+    let outer_surface =
+        FindTopSurfaceSampler::new(outer_interp, Arc::new(ConstantSampler(16.0)), -64, 8).unwrap();
+    let grid_vol = DensityVolume::new([2, 1, 1], [0, 0, 0], [1, 1, 1]).unwrap();
+    let mut expected_grid = vec![0u32; grid_vol.size()];
+    let mut grid_scalar_ctx = SamplerContext::sparse();
+    visit(grid_vol, |index, pos| {
+        expected_grid[index] = outer_surface
+            .sample_value(&mut grid_scalar_ctx, pos)?
+            .to_bits();
+        Ok(())
+    })
+    .unwrap();
+    let mut actual_grid = vec![0.0; grid_vol.size()];
+    outer_surface
+        .sample_volume(&mut SamplerContext::sparse(), &mut actual_grid, grid_vol)
+        .unwrap();
+    assert_eq!(
+        actual_grid
+            .into_iter()
+            .map(f32::to_bits)
+            .collect::<Vec<_>>(),
+        expected_grid,
+        "outer surface grid over interpolated surface with nested cached mismatch"
+    );
+
+    fn interp_surface_probe(
+        leaf: &Arc<GridCounter>,
+        ctx: &mut SamplerContext,
+        pos: [i32; 3],
+    ) -> f32 {
+        InterpolatedSampler::new(leaf.clone(), 4, 8)
+            .unwrap()
+            .sample_value(ctx, pos)
+            .unwrap()
+    }
 }

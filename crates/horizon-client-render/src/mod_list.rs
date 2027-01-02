@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 //! Which of the installed Horizon mods are on (`docs/mods.md`), kept in
 //! `horizon-mods.txt` beside `options.txt` as `mod.<id>:true` lines. Every
 //! mod is off until the player turns it on in Options > Mods. A native mod is
@@ -301,3 +302,7 @@ mod tests {
         assert_eq!(list.serialize(), "mod.c:true\n");
     }
 }
+=======
+//! Installed mod state shared with launcher preparation.
+pub use horizon_mod_package::mod_list::*;
+>>>>>>> c666da0c

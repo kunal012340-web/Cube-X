@@ -5,7 +5,7 @@
 //! one instead (a self-signed certificate in `.horizon/`), so turning the protocol on is enough, and logs the
 //! certificate's fingerprint for clients to pin.
 
-use horizon_server_files::properties::{SystemEntropy, generate_secret_key};
+use horizon_platform::server_files::properties::{OsEntropy, generate_secret_key};
 use p12_keystore::{Certificate, KeyStore, KeyStoreEntry, PrivateKeyChain};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use sha2::{Digest, Sha256};
@@ -30,6 +30,15 @@ pub const INSTRUCTIONS: [&str; 5] = [
 pub struct Tls {
     pub config: Arc<rustls::ServerConfig>,
     pub fingerprint: String,
+}
+
+/// The ring-backed provider both sides of the management listener use.
+/// rustls 0.23.48 deprecated `ring::default_provider` only for having no
+/// post-quantum key exchange; this listener is vanilla's classical TLS (the
+/// peer pins the certificate fingerprint), so ring deliberately stays.
+#[allow(deprecated)]
+pub(crate) fn ring_provider() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::ring::default_provider()
 }
 
 /// `getKeystorePassword`: the environment's, else server.properties'.
@@ -68,14 +77,12 @@ pub fn load(dir: &Path, path: &str, password: &str) -> Result<Tls, String> {
     };
     let fingerprint = fingerprint(leaf);
     let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(chain.key().to_vec()));
-    let config = rustls::ServerConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_safe_default_protocol_versions()
-    .map_err(|e| e.to_string())?
-    .with_no_client_auth()
-    .with_single_cert(certificates, key)
-    .map_err(|e| format!("The keystore '{path}': {e}"))?;
+    let config = rustls::ServerConfig::builder_with_provider(Arc::new(ring_provider()))
+        .with_safe_default_protocol_versions()
+        .map_err(|e| e.to_string())?
+        .with_no_client_auth()
+        .with_single_cert(certificates, key)
+        .map_err(|e| format!("The keystore '{path}': {e}"))?;
     Ok(Tls {
         config: Arc::new(config),
         fingerprint,
@@ -102,7 +109,7 @@ pub fn generate(dir: &Path, host: &str) -> Result<String, String> {
             [certificate],
         )),
     );
-    let password = generate_secret_key(&mut SystemEntropy::default());
+    let password = generate_secret_key(&mut OsEntropy);
     let data = store.writer(&password).write().map_err(|e| e.to_string())?;
     let file = dir.join(GENERATED);
     if let Some(parent) = file.parent() {

@@ -11,6 +11,7 @@ use horizon_core::geometry::{Direction, ShapeOp, VoxelShape};
 use std::{
     collections::{BTreeMap, HashMap},
     io,
+    sync::Arc,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,20 +99,34 @@ impl FacePairCache {
 
 /// Prepared face geometry and a bounded cache shared across state pairs. Geometry
 /// is deduplicated by the imported immutable shape, not copied for every state.
+/// A clone (each meshing worker keeps one, with its own cache) shares the states
+/// and faces, which never change once made.
 #[derive(Clone)]
 pub struct FaceVisibility {
+<<<<<<< HEAD
     states: Vec<State>,
     faces: Vec<VoxelShape>,
     cache: FacePairCache,
+=======
+    states: Arc<[State]>,
+    faces: Arc<[VoxelShape]>,
+    cache: HashMap<(u32, u32), bool>,
+>>>>>>> c666da0c
 }
 impl FaceVisibility {
     /// No state's faces, for a server, which draws nothing: every lookup
     /// answers "unknown render state".
     pub fn empty() -> Self {
         Self {
+<<<<<<< HEAD
             states: Vec::new(),
             faces: vec![VoxelShape::empty(), VoxelShape::block()],
             cache: FacePairCache::default(),
+=======
+            states: Arc::new([]),
+            faces: Arc::new([VoxelShape::empty(), VoxelShape::block()]),
+            cache: HashMap::new(),
+>>>>>>> c666da0c
         }
     }
     /// [`Self::empty`]: no state is known.
@@ -199,9 +214,15 @@ impl FaceVisibility {
             });
         }
         Ok(Self {
+<<<<<<< HEAD
             states,
             faces,
             cache: FacePairCache::default(),
+=======
+            states: states.into(),
+            faces: faces.into(),
+            cache: HashMap::new(),
+>>>>>>> c666da0c
         })
     }
     #[inline]

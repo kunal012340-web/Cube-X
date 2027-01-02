@@ -6,7 +6,7 @@ use crate::{
     buf::{BitSet, Bytes, Codec, Longs, Reader, VarInt, Writer},
     packet,
 };
-use horizon_world::nbt::Tag;
+use horizon_core::nbt::Tag;
 
 /// Blocks: 16^3 entries; biomes: 4^3 entries per section.
 pub const BLOCKS: usize = 4096;
@@ -40,8 +40,11 @@ impl Strategy {
 }
 
 /// SimpleBitStorage: `64 / bits` values per long, never spanning longs.
+/// `bits` above 32 (or 64+) would make `64 / bits` zero and shift by
+/// 64+; the wire path rejects them, but this is `pub` and `Paletted`
+/// fields are `pub`, so the accessor defends itself.
 pub fn storage_get(data: &[i64], bits: u8, i: usize) -> u32 {
-    if bits == 0 {
+    if bits == 0 || bits > 32 {
         return 0;
     }
     let per = 64 / bits as usize;
@@ -50,7 +53,7 @@ pub fn storage_get(data: &[i64], bits: u8, i: usize) -> u32 {
         .map_or(0, |&l| ((l as u64 >> offset) & ((1u64 << bits) - 1)) as u32)
 }
 pub fn storage_len(bits: u8, entries: usize) -> usize {
-    if bits == 0 {
+    if bits == 0 || bits > 32 {
         0
     } else {
         entries.div_ceil(64 / bits as usize)
@@ -60,14 +63,17 @@ pub fn storage_len(bits: u8, entries: usize) -> usize {
 /// SimpleBitStorage's longs for `values` at `bits` each, a long at a time.
 fn pack<T>(values: &[T], bits: u8, id: impl Fn(&T) -> u64) -> Vec<i64> {
     let per = 64 / bits as usize;
-    values
-        .chunks(per)
-        .map(|word| {
-            word.iter()
-                .enumerate()
-                .fold(0u64, |w, (k, v)| w | id(v) << (k * bits as usize)) as i64
-        })
-        .collect()
+    let mut data = Vec::with_capacity(values.len().div_ceil(per));
+    for word in values.chunks(per) {
+        let mut w = 0u64;
+        let mut shift = 0u32;
+        for v in word {
+            w |= id(v) << shift;
+            shift += u32::from(bits);
+        }
+        data.push(w as i64);
+    }
+    data
 }
 
 /// One PalettedContainer as sent.
@@ -81,6 +87,22 @@ pub struct Paletted {
 }
 impl Paletted {
     pub fn read(r: &mut Reader, strategy: Strategy, global_bits: u8) -> Result<Self> {
+        Self::read_layout(r, strategy, global_bits, false)
+    }
+    /// PalettedContainer.Data.write before 1.21.5 wrote a VarInt long count before the storage.
+    pub(crate) fn read_prefixed(
+        r: &mut Reader,
+        strategy: Strategy,
+        global_bits: u8,
+    ) -> Result<Self> {
+        Self::read_layout(r, strategy, global_bits, true)
+    }
+    fn read_layout(
+        r: &mut Reader,
+        strategy: Strategy,
+        global_bits: u8,
+        prefixed: bool,
+    ) -> Result<Self> {
         let wire = r.u8()?;
         let (has_palette, bits) = strategy.configuration(wire, global_bits);
         // SimpleBitStorage holds 1 to 32 bits; wider wire values would
@@ -94,13 +116,41 @@ impl Paletted {
             vec![r.varint()?]
         } else {
             let n = r.count(1 << bits)?;
+<<<<<<< HEAD
             let mut pal = Vec::with_capacity(n);
             for _ in 0..n {
                 pal.push(r.varint()?);
             }
             pal
+=======
+            let mut palette = r.vec_for(n)?;
+            for _ in 0..n {
+                Reader::grow_charged(&mut palette, n);
+                palette.push(r.varint()?);
+            }
+            palette
+>>>>>>> c666da0c
         };
-        let data = r.fixed_longs(storage_len(bits, strategy.entries()))?;
+        let n = storage_len(bits, strategy.entries());
+        if prefixed && r.count(r.remaining() / 8)? != n {
+            return Err(Error::new(
+                "palette long count disagrees with its bits per entry",
+            ));
+        }
+        // `fixed_longs` reads one long at a time through `Reader::i64`;
+        // with the count already validated against what is left, take the
+        // whole run at once and convert it in bulk. Same charge and error.
+        if r.remaining() / 8 < n {
+            return Err(Error::new("fixed long array past the end"));
+        }
+        r.charge(n * 8)?;
+        let bytes = r.bytes(n * 8)?;
+        let data = bytes
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .map(|&chunk| i64::from_be_bytes(chunk))
+            .collect();
         Ok(Self {
             bits,
             palette,
@@ -120,6 +170,20 @@ impl Paletted {
         for &l in &self.data {
             w.i64(l);
         }
+    }
+    /// The bytes [`Self::write`] emits, so a writer can reserve them once.
+    pub fn wire_size(&self) -> usize {
+        let palette = if self.palette.is_empty() {
+            0
+        } else {
+            usize::from(self.bits != 0) * crate::buf::varint_size(self.palette.len() as i32)
+                + self
+                    .palette
+                    .iter()
+                    .map(|&p| crate::buf::varint_size(p))
+                    .sum::<usize>()
+        };
+        1 + palette + self.data.len() * 8
     }
     /// The registry id at entry `i` ((y * 16 + z) * 16 + x for blocks).
     pub fn get(&self, i: usize) -> i32 {
@@ -153,6 +217,7 @@ impl Paletted {
                 max = v;
             }
         }
+<<<<<<< HEAD
         let mut palette: Vec<i32> = Vec::new();
         SCRATCH.with_borrow_mut(|(index, ids)| {
             if index.len() <= max as usize {
@@ -161,6 +226,17 @@ impl Paletted {
             ids.clear();
             ids.reserve(values.len());
             let (mut last, mut last_id) = (-1i32, 0u32);
+=======
+        INDEX.with_borrow_mut(|index| {
+            if index.len() <= max as usize {
+                index.resize(max as usize + 1, u32::MAX);
+            }
+            // First pass: the palette, in first-seen order. The index table
+            // stays populated for the packing below, so no per-entry id
+            // vector is materialised.
+            let mut palette: Vec<i32> = Vec::new();
+            let mut last = -1i32;
+>>>>>>> c666da0c
             for &v in values {
                 if v != last {
                     let slot = &mut index[v as usize];
@@ -168,14 +244,63 @@ impl Paletted {
                         *slot = palette.len() as u32;
                         palette.push(v);
                     }
-                    (last, last_id) = (v, *slot);
+                    last = v;
                 }
-                ids.push(last_id);
             }
+            let needed = if palette.len() <= 1 {
+                0
+            } else {
+                (usize::BITS - (palette.len() - 1).leading_zeros()) as u8
+            };
+            let (has_palette, bits) = strategy.configuration(needed, global_bits);
+            // Clear the index table even if packing panics (a `global_bits`
+            // of 64+ makes `64 / bits` zero there), so a caught panic cannot
+            // leave stale palette slots for the next call on this thread.
+            let data = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                if bits == 0 {
+                    Vec::new()
+                } else if has_palette {
+                    let per = 64 / bits as usize;
+                    let mut data = Vec::with_capacity(values.len().div_ceil(per));
+                    let (mut last, mut last_id) = (-1i32, 0u64);
+                    for word in values.chunks(per) {
+                        let mut w = 0u64;
+                        let mut shift = 0u32;
+                        for &v in word {
+                            if v != last {
+                                (last, last_id) = (v, u64::from(index[v as usize]));
+                            }
+                            w |= last_id << shift;
+                            shift += u32::from(bits);
+                        }
+                        data.push(w as i64);
+                    }
+                    data
+                } else {
+                    pack(values, bits, |&v| v as u64)
+                }
+            }));
             for &v in &palette {
                 index[v as usize] = u32::MAX;
             }
+<<<<<<< HEAD
             Self::from_palette(palette, ids, strategy, global_bits)
+=======
+            let data = data.unwrap_or_else(|payload| std::panic::resume_unwind(payload));
+            if bits == 0 {
+                Self {
+                    bits: 0,
+                    palette: vec![palette.first().copied().unwrap_or(0)],
+                    data,
+                }
+            } else {
+                Self {
+                    bits,
+                    palette: if has_palette { palette } else { Vec::new() },
+                    data,
+                }
+            }
+>>>>>>> c666da0c
         })
     }
 
@@ -274,6 +399,10 @@ impl Section {
         self.states.write(w);
         self.biomes.write(w);
     }
+    /// The bytes [`Self::write`] emits, so a writer can reserve them once.
+    pub fn wire_size(&self) -> usize {
+        4 + self.states.wire_size() + self.biomes.wire_size()
+    }
 }
 
 packet!(
@@ -289,12 +418,16 @@ packet!(
 pub struct Heightmaps;
 impl Codec<Vec<(i32, Vec<i64>)>> for Heightmaps {
     fn read(r: &mut Reader) -> Result<Vec<(i32, Vec<i64>)>> {
+<<<<<<< HEAD
         let n = r.count(16)?;
         let mut out = Vec::with_capacity(n);
         for _ in 0..n {
             out.push((r.varint()?, r.long_array()?));
         }
         Ok(out)
+=======
+        r.collect(16, |r| Ok((r.varint()?, r.long_array()?)))
+>>>>>>> c666da0c
     }
     fn write(v: &Vec<(i32, Vec<i64>)>, w: &mut Writer) {
         w.varint(v.len() as i32);
@@ -332,16 +465,33 @@ impl ChunkData {
         w.data
     }
 }
-/// ByteBufCodecs.byteArray(2048) per DataLayer.
+/// ByteBufCodecs.byteArray(2048) per DataLayer, whose constructor refuses
+/// any other length: the client indexes a layer's 2048 bytes directly.
 pub struct Layers;
 impl Codec<Vec<Vec<u8>>> for Layers {
     fn read(r: &mut Reader) -> Result<Vec<Vec<u8>>> {
         let n = r.count(r.remaining())?;
+<<<<<<< HEAD
         let mut out = Vec::with_capacity(n.min(64));
         for _ in 0..n {
             out.push(r.byte_array(2048)?);
         }
         Ok(out)
+=======
+        let mut layers = r.vec_for(n)?;
+        for _ in 0..n {
+            let layer = r.byte_array(2048)?;
+            if layer.len() != 2048 {
+                return Err(crate::Error::new(format!(
+                    "DataLayer should be 2048 bytes not: {}",
+                    layer.len()
+                )));
+            }
+            Reader::grow_charged(&mut layers, n);
+            layers.push(layer);
+        }
+        Ok(layers)
+>>>>>>> c666da0c
     }
     fn write(v: &Vec<Vec<u8>>, w: &mut Writer) {
         w.varint(v.len() as i32);
@@ -398,9 +548,73 @@ pub fn nibble(layer: &[u8], i: usize) -> u8 {
         .map_or(0, |b| if i & 1 == 0 { b & 15 } else { b >> 4 })
 }
 
+// Generated retained-allocation traversals; regenerate with protocol-retained-gen.
+impl crate::retained::OwnedHeap for Strategy {
+    fn owned_heap_bytes(&self) -> usize {
+        match self {
+            Self::Blocks => 0usize,
+            Self::Biomes => 0usize,
+        }
+    }
+}
+impl crate::retained::OwnedHeap for Paletted {
+    fn owned_heap_bytes(&self) -> usize {
+        let Self {
+            bits,
+            palette,
+            data,
+        } = self;
+        0usize
+            .saturating_add(crate::retained::OwnedHeap::owned_heap_bytes(bits))
+            .saturating_add(crate::retained::OwnedHeap::owned_heap_bytes(palette))
+            .saturating_add(crate::retained::OwnedHeap::owned_heap_bytes(data))
+    }
+}
+impl crate::retained::OwnedHeap for Section {
+    fn owned_heap_bytes(&self) -> usize {
+        let Self {
+            non_empty,
+            fluids,
+            states,
+            biomes,
+        } = self;
+        0usize
+            .saturating_add(crate::retained::OwnedHeap::owned_heap_bytes(non_empty))
+            .saturating_add(crate::retained::OwnedHeap::owned_heap_bytes(fluids))
+            .saturating_add(crate::retained::OwnedHeap::owned_heap_bytes(states))
+            .saturating_add(crate::retained::OwnedHeap::owned_heap_bytes(biomes))
+    }
+}
+impl crate::retained::OwnedHeap for Heightmaps {
+    fn owned_heap_bytes(&self) -> usize {
+        let Self = self;
+        0usize
+    }
+}
+impl crate::retained::OwnedHeap for Layers {
+    fn owned_heap_bytes(&self) -> usize {
+        let Self = self;
+        0usize
+    }
+}
+// End generated retained traversals.
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_light_layer_is_2048_bytes_or_refused() {
+        let layers = |len: usize| {
+            let mut w = Writer::new();
+            w.varint(1);
+            w.byte_array(&vec![0x11; len]);
+            Layers::read(&mut Reader::new(&w.data))
+        };
+        assert_eq!(layers(2048).unwrap(), [vec![0x11; 2048]]);
+        assert!(layers(0).is_err());
+        assert!(layers(2047).is_err());
+    }
 
     #[test]
     fn from_values_matches_the_linear_search() {
@@ -482,6 +696,41 @@ mod tests {
     }
 
     #[test]
+    fn wire_size_matches_the_written_length() {
+        let mut two = vec![0; BLOCKS];
+        two[100] = 9;
+        let wide: Vec<i32> = (0..BLOCKS as i32).map(|i| i * 7).collect();
+        // Single-entry (bits 0), local-palette, and global-palette containers.
+        for p in [
+            Paletted::from_values(&[7; BLOCKS], Strategy::Blocks, 16),
+            Paletted::from_values(&two, Strategy::Blocks, 16),
+            Paletted::from_values(&wide, Strategy::Blocks, 16),
+        ] {
+            let mut w = Writer::new();
+            p.write(&mut w);
+            assert_eq!(p.wire_size(), w.data.len(), "bits={}", p.bits);
+        }
+    }
+
+    #[test]
+    fn a_packing_panic_leaves_no_stale_index_entries() {
+        // Over 256 distinct blocks take the global palette, where a
+        // `global_bits` of 65 makes the packing divide by `64 / 65 == 0`.
+        let bad: Vec<i32> = (0..BLOCKS as i32).map(|i| i % 300).collect();
+        let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            Paletted::from_values(&bad, Strategy::Blocks, 65)
+        }));
+        assert!(panicked.is_err());
+        // The next call on this thread must not treat the panicked call's
+        // values as already paletted.
+        let values: Vec<i32> = (0..BLOCKS as i32).map(|i| i % 300).collect();
+        assert_eq!(
+            Paletted::from_values(&values, Strategy::Blocks, 16),
+            Paletted::from_values_slow(&values, Strategy::Blocks, 16)
+        );
+    }
+
+    #[test]
     fn chunk_data_round_trips() {
         let mut states = vec![0; BLOCKS];
         for (i, s) in states.iter_mut().enumerate().take(256) {
@@ -541,5 +790,29 @@ mod tests {
         assert_eq!(nibble(layers[3].0.as_ref().unwrap(), 0), 0);
         assert_eq!(layers[1].1.as_deref(), Some(&[0u8; 2048][..]));
         assert!(layers[0].0.is_none() && layers[0].1.is_none());
+    }
+
+    /// `storage_get`/`storage_len` must not divide by zero or shift by
+    /// 64+ for `bits > 32`. The wire path rejects them, but both are
+    /// `pub` and `Paletted.bits` is `pub`, so callers can hand them
+    /// 64 or 255 directly.
+    #[test]
+    fn storage_bits_over_32_return_zero_instead_of_panicking() {
+        let data = [-1i64];
+        assert_eq!(storage_get(&data, 0, 0), 0);
+        assert_eq!(storage_get(&data, 33, 0), 0);
+        assert_eq!(storage_get(&data, 64, 0), 0);
+        assert_eq!(storage_get(&data, 255, 0), 0);
+        assert_eq!(storage_len(0, 10), 0);
+        assert_eq!(storage_len(33, 10), 0);
+        assert_eq!(storage_len(64, 10), 0);
+        assert_eq!(storage_len(255, 10), 0);
+        // A valid build still round-trips.
+        let values = [1u64, 2, 3];
+        let packed = pack(&values, 2, |v| *v);
+        assert_eq!(packed.len(), storage_len(2, values.len()));
+        assert_eq!(storage_get(&packed, 2, 0), 1);
+        assert_eq!(storage_get(&packed, 2, 1), 2);
+        assert_eq!(storage_get(&packed, 2, 2), 3);
     }
 }

@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 //! Entity model layers built in code, as vanilla's
 //! `net.minecraft.client.model.geom.builders` build them: a mod's
 //! `createBodyLayer()` (a [`MeshDefinition`] of named parts, each a
@@ -654,11 +655,46 @@ impl ModelPart {
         self.y_scale += by[1];
         self.z_scale += by[2];
     }
+=======
+//! Engine registration and vanilla resource conversion for model layers.
+use super::Part;
+use mod_api::{LayerDefinition, ModelPart, ModelPolygon, ModelVertex, PartPose};
+use std::{collections::HashMap, sync::OnceLock};
+
+/// A vanilla layer's part tree from `entity-models.json`.
+pub fn from_part(part: &Part) -> ModelPart {
+    let p = part.pose;
+    let mut pose = PartPose::offset_and_rotation(p[0], p[1], p[2], p[3], p[4], p[5]);
+    pose.x_scale = p[6];
+    pose.y_scale = p[7];
+    pose.z_scale = p[8];
+    let polygons = part
+        .polygons
+        .iter()
+        .map(|poly| {
+            ModelPolygon::new(
+                poly.vertices
+                    .map(|v| ModelVertex::new([v[0], v[1], v[2]], v[3], v[4])),
+                poly.normal,
+            )
+        })
+        .collect();
+    let children = part
+        .children
+        .iter()
+        .map(|c| (c.name.clone(), from_part(c)))
+        .collect();
+    ModelPart::new(polygons, children, pose)
+>>>>>>> c666da0c
 }
 
 static REGISTERED: OnceLock<HashMap<String, LayerDefinition>> = OnceLock::new();
 
+<<<<<<< HEAD
 /// Keeps the layers native mods registered (`native_layer_definitions`),
+=======
+/// Keeps the layers native mods registered (`native_register_layer_definitions`),
+>>>>>>> c666da0c
 /// once at start. An id is `<namespace>:<path>#<layer>` (NeoForge's
 /// `ModelLayerLocation`) in a namespace other than vanilla's; one that isn't,
 /// or that another layer has already, is logged and left out.
@@ -711,6 +747,7 @@ fn is_mod_layer_id(id: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+<<<<<<< HEAD
 
     fn polygon(part: &ModelPart, i: usize) -> ([[f32; 3]; 4], [[f32; 2]; 4], [f32; 3]) {
         let p = &part.polygons[i];
@@ -876,6 +913,9 @@ mod tests {
         assert_eq!(body.get_child("arm").unwrap().x, 5.0);
     }
 
+=======
+    use mod_api::{CubeDeformation, CubeListBuilder, MeshDefinition};
+>>>>>>> c666da0c
     #[test]
     fn layer_ids_are_a_mods_own_model_and_layer() {
         assert!(is_mod_layer_id("mymod:golem#main"));
@@ -892,11 +932,15 @@ mod tests {
             assert!(!is_mod_layer_id(bad), "{bad}");
         }
     }
+<<<<<<< HEAD
 
+=======
+>>>>>>> c666da0c
     /// `HumanoidModel.createMesh(CubeDeformation.NONE, 0)` built with these
     /// builders bakes what vanilla baked for the zombie
     /// (`minecraft:zombie#main` in the prepared `entity-models.json`):
     /// `cargo test -p horizon-client-lib --lib model_layers -- --ignored`
+<<<<<<< HEAD
     /// with HORIZON_RESOURCES set to the prepared resources.
     #[test]
     #[ignore = "needs the prepared resources"]
@@ -907,6 +951,18 @@ mod tests {
         let vanilla =
             super::super::load_model(&root, "minecraft:zombie#main").expect("zombie#main");
         let vanilla = ModelPart::from_part(&vanilla);
+=======
+    /// with HORIZON_TEST_RESOURCES set to the prepared resources.
+    #[test]
+    #[ignore = "daily"]
+    fn the_humanoid_mesh_bakes_as_vanillas_zombie() {
+        let root = std::path::PathBuf::from(
+            std::env::var_os("HORIZON_TEST_RESOURCES").expect("HORIZON_TEST_RESOURCES"),
+        );
+        let vanilla =
+            super::super::load_model(&root, "minecraft:zombie#main").expect("zombie#main");
+        let vanilla = from_part(&vanilla);
+>>>>>>> c666da0c
 
         // `HumanoidModel.createMesh`: (part, parent, texOffs, mirror, origin, size, grow, pose).
         let half = CubeDeformation::new(0.5);

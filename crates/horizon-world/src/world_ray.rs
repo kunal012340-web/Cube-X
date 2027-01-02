@@ -1,7 +1,7 @@
 //! BlockGetter clipping: ordered block/fluid queries and interaction-face override.
 use crate::entity_obstruction::EntityIdentity;
 use horizon_core::{
-    geometry::{BlockHit, Direction, TraversalError, Vec3, VoxelShape, traverse_blocks},
+    geometry::{BlockHit, Direction, TraversalError, Vec3, VoxelShape, traverse_blocks_in_height},
     position::BlockPos,
 };
 use std::fmt;
@@ -44,6 +44,11 @@ pub trait RayWorld {
     type Error;
     type Block: Copy;
     type Fluid: Copy;
+    /// Outside this height only query the column's first block for availability.
+    /// No solid or fluid can be hit there.
+    fn clip_height(&self) -> Option<std::ops::Range<i32>> {
+        None
+    }
     fn block_state(&mut self, p: BlockPos) -> Result<Self::Block, Self::Error>;
     fn fluid_state(&mut self, p: BlockPos) -> Result<Self::Fluid, Self::Error>;
     fn block_shape(
@@ -71,14 +76,12 @@ pub fn clip_with_interaction<W: RayWorld>(
     state: W::Block,
 ) -> Result<Option<BlockHit>, W::Error> {
     let mut hit = shape.clip(start, end, p);
-    if let Some(hit) = &mut hit {
-        if let Some(interaction) = world.interaction_shape(state, p)?.clip(start, end, p) {
-            if interaction.location.subtract(start).length_squared()
-                < hit.location.subtract(start).length_squared()
-            {
-                hit.direction = interaction.direction;
-            }
-        }
+    if let Some(hit) = &mut hit
+        && let Some(interaction) = world.interaction_shape(state, p)?.clip(start, end, p)
+        && interaction.location.subtract(start).length_squared()
+            < hit.location.subtract(start).length_squared()
+    {
+        hit.direction = interaction.direction;
     }
     Ok(hit)
 }
@@ -104,9 +107,13 @@ pub fn clip_world<W: RayWorld>(
     fluids: RayFluidMode,
     max_visits: usize,
 ) -> Result<RayResult, RayError<W::Error>> {
-    let result = traverse_blocks(start, end, max_visits, |p| {
+    let height = world.clip_height();
+    let result = traverse_blocks_in_height(start, end, max_visits, height.as_ref(), |p| {
         let mut query = || -> Result<Option<BlockHit>, W::Error> {
             let block = world.block_state(p)?;
+            if height.as_ref().is_some_and(|h| !h.contains(&p.y)) {
+                return Ok(None);
+            }
             let fluid = world.fluid_state(p)?;
             let shape = world.block_shape(block, p, blocks)?;
             let solid = clip_with_interaction(world, start, end, p, &shape, block)?;
@@ -175,19 +182,19 @@ pub fn fall_reset_shape<W: FallResetWorld>(
     if world.fall_reset_tag(state)? {
         return Ok(VoxelShape::block());
     }
-    if let Some(entity) = entity {
-        if world.entity_is_player(entity)? {
-            if world.is_portal(state, ResetPortal::EndGateway)?
-                || world.is_portal(state, ResetPortal::EndPortal)?
-            {
-                return Ok(VoxelShape::block());
-            }
-            if world.is_server_level()
-                && world.is_portal(state, ResetPortal::NetherPortal)?
-                && world.players_nether_portal_delay()? == 0
-            {
-                return Ok(VoxelShape::block());
-            }
+    if let Some(entity) = entity
+        && world.entity_is_player(entity)?
+    {
+        if world.is_portal(state, ResetPortal::EndGateway)?
+            || world.is_portal(state, ResetPortal::EndPortal)?
+        {
+            return Ok(VoxelShape::block());
+        }
+        if world.is_server_level()
+            && world.is_portal(state, ResetPortal::NetherPortal)?
+            && world.players_nether_portal_delay()? == 0
+        {
+            return Ok(VoxelShape::block());
         }
     }
     Ok(VoxelShape::empty())
