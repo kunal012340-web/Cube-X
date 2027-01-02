@@ -252,14 +252,9 @@ pub struct Post {
     /// TAA runs this frame (`jitter`): not on the title screen, under a `shaders/` pack, or
     /// under a native one the renderer doesn't resolve (`Capabilities::engine_resolve`).
     taa_on: bool,
-<<<<<<< HEAD
-    /// Whether an external/native shader pack is active this frame.
-    pub pack_active: bool,
-=======
     /// The world is jittered this frame: with `taa_on`, or for a native pack that resolves its
     /// own (`Capabilities::jitter`), which reads the offset in `frame.jitter`.
     jitter_on: bool,
->>>>>>> c666da0c
     target: Option<WorldTarget>,
     taa_resources: Option<TaaResources>,
     /// Frames jittered so far (the Halton index), and which history the next resolve writes.
@@ -468,11 +463,7 @@ impl Post {
             upscale: 1.0,
             upscale_held: false,
             taa_on: false,
-<<<<<<< HEAD
-            pack_active: false,
-=======
             jitter_on: false,
->>>>>>> c666da0c
             target: None,
             taa_resources,
             taa_frame: 0,
@@ -520,7 +511,7 @@ impl Post {
         self.taa_resources.is_some()
     }
 
-<<<<<<< HEAD
+<<<<<<< OURS
     /// The world's rendered size and the size it is shown at (TAA's history).
     fn sizes(&self, window: [u32; 2]) -> ([u32; 2], [u32; 2]) {
         let effective_scale =
@@ -530,6 +521,15 @@ impl Post {
                 self.scale
             };
         let output = window.map(|v| ((v as f32 * effective_scale).round() as u32).clamp(1, 8192));
+        let upscale = if self.taa_on { self.upscale } else { 1.0 };
+        (
+            output.map(|v| ((v as f32 / upscale).round() as u32).max(1)),
+            output,
+        )
+||||||| BASE
+    /// The world's rendered size and the size it is shown at (TAA's history).
+    fn sizes(&self, window: [u32; 2]) -> ([u32; 2], [u32; 2]) {
+        let output = window.map(|v| ((v as f32 * self.scale).round() as u32).clamp(1, 8192));
         let upscale = if self.taa_on { self.upscale } else { 1.0 };
         (
             output.map(|v| ((v as f32 / upscale).round() as u32).max(1)),
@@ -573,7 +573,7 @@ impl Post {
     /// The next TAA frame's input size, even before its first jitter or resize.
     pub(super) fn taa_render_size(&self, window: [u32; 2]) -> [u32; 2] {
         self.sizes_with_upscale(window, self.taa_upscale()).0
->>>>>>> c666da0c
+>>>>>>> THEIRS
     }
 
     /// TAA's sub-pixel jitter this frame, as a clip-space matrix to multiply into the
@@ -1197,19 +1197,7 @@ impl Post {
             color_attachments: &attachments,
             ..Default::default()
         });
-<<<<<<< HEAD
-        if let Some([x, y, w, h]) = rect {
-            pass.set_viewport(x as f32, y as f32, w as f32, h as f32, 0.0, 1.0);
-            pass.set_scissor_rect(x, y, w, h);
-        }
-        pass.set_pipeline(if self.antialias {
-            &self.fxaa
-        } else {
-            &self.copy
-        });
-=======
         pass.set_pipeline(pipeline);
->>>>>>> c666da0c
         pass.set_bind_group(0, group, &[]);
         pass.draw(0..3, 0..1);
     }

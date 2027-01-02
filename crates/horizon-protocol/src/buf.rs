@@ -199,21 +199,6 @@ impl<'a> Reader<'a> {
     /// VarInt.read: at most five 7-bit groups, least significant first.
     #[inline]
     pub fn varint(&mut self) -> Result<i32> {
-<<<<<<< HEAD
-        // Fast path: >90% of protocol VarInts (packet IDs, palette entries, counts) fit in 1 byte.
-        if let Some(&b0) = self.data.get(self.pos)
-            && b0 & 0x80 == 0
-        {
-            self.pos += 1;
-            return Ok(i32::from(b0));
-        }
-        let mut value = 0u32;
-        for i in 0..5 {
-            let Some(&b) = self.data.get(self.pos) else {
-                return Err(Error::new("needed 1 bytes, 0 left"));
-            };
-            self.pos += 1;
-=======
         // Packet ids and counts are overwhelmingly one byte. Handle that
         // shape directly, then use the same cursor operation for the less
         // common continuation groups.
@@ -224,7 +209,6 @@ impl<'a> Reader<'a> {
         let mut value = u32::from(first & 0x7F);
         for i in 1..5 {
             let b = self.next_byte()?;
->>>>>>> c666da0c
             value |= u32::from(b & 0x7F) << (7 * i);
             if b & 0x80 == 0 {
                 return Ok(value as i32);
@@ -354,16 +338,8 @@ impl<'a> Reader<'a> {
     /// String (UTF-16 units: a character outside the BMP counts twice).
     pub fn string(&mut self, max: usize) -> Result<String> {
         let len = self.count(max.saturating_mul(3))?;
-<<<<<<< HEAD
-        let s = std::str::from_utf8(self.bytes(len)?)
-            .map_err(|e| Error::new(format!("bad UTF-8: {e}")))?;
-        // Valid UTF-8 always has <= s.len() UTF-16 code units, so skip the
-        // UTF-16 transcoding pass whenever the byte length already fits in `max`.
-        if s.len() > max && s.encode_utf16().count() > max {
-=======
         let s = java_utf8(self.bytes(len)?);
         if s.encode_utf16().count() > max {
->>>>>>> c666da0c
             return Err(Error::new(format!("string longer than {max} chars")));
         }
         self.charge(s.capacity())?;
@@ -416,30 +392,6 @@ impl<'a> Reader<'a> {
         Ok(tag)
     }
     pub fn long_array(&mut self) -> Result<Vec<i64>> {
-<<<<<<< HEAD
-        let n = self.count(self.remaining() / 8)?;
-        let raw = self.bytes(n * 8)?;
-        let mut out = Vec::with_capacity(n);
-        for chunk in raw.chunks_exact(8) {
-            out.push(i64::from_be_bytes(chunk.try_into().unwrap()));
-        }
-        Ok(out)
-    }
-    pub fn fixed_longs(&mut self, n: usize) -> Result<Vec<i64>> {
-        let byte_len = n
-            .checked_mul(8)
-            .ok_or_else(|| Error::new("fixed long array past the end"))?;
-        if self.remaining() < byte_len {
-            return Err(Error::new("fixed long array past the end"));
-        }
-        let raw = &self.data[self.pos..self.pos + byte_len];
-        self.pos += byte_len;
-        let mut out = Vec::with_capacity(n);
-        for chunk in raw.chunks_exact(8) {
-            out.push(i64::from_be_bytes(chunk.try_into().unwrap()));
-        }
-        Ok(out)
-=======
         self.collect(self.remaining() / 8, Self::i64)
     }
     pub fn fixed_longs(&mut self, n: usize) -> Result<Vec<i64>> {
@@ -448,7 +400,6 @@ impl<'a> Reader<'a> {
         }
         self.charge(n * 8)?;
         (0..n).map(|_| self.i64()).collect()
->>>>>>> c666da0c
     }
 }
 
@@ -791,16 +742,7 @@ impl Codec<Vec<i64>> for Longs {
 pub struct List<C>(PhantomData<C>);
 impl<T, C: Codec<T>> Codec<Vec<T>> for List<C> {
     fn read(r: &mut Reader) -> Result<Vec<T>> {
-<<<<<<< HEAD
-        let n = r.count(r.remaining())?;
-        let mut out = Vec::with_capacity(n.min(4096));
-        for _ in 0..n {
-            out.push(C::read(r)?);
-        }
-        Ok(out)
-=======
         r.collect(r.remaining(), C::read)
->>>>>>> c666da0c
     }
     fn write(v: &Vec<T>, w: &mut Writer) {
         w.varint(v.len() as i32);

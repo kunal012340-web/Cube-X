@@ -1,10 +1,6 @@
 //! Downloads that reach the game folder only when their checksum matches the source's.
-<<<<<<< HEAD
-use super::{FileRef, safe_name};
-=======
 use super::{plain_name, FileRef};
 use crate::i18n::trf;
->>>>>>> c666da0c
 use sha1::Sha1;
 use sha2::{Digest, Sha256, Sha512};
 use std::fs;

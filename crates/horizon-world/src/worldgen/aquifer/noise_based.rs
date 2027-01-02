@@ -8,14 +8,6 @@ use horizon_core::{
     position::{BlockPos, ChunkPos},
     random::{PositionalRandom, RandomSource},
 };
-<<<<<<< HEAD
-use std::{cell::RefCell, collections::HashMap};
-
-thread_local! {
-    static SCRATCH_SURFACE: RefCell<Vec<f32>> = const { RefCell::new(Vec::new()) };
-}
-=======
->>>>>>> c666da0c
 
 const WAY_BELOW_MIN_Y: i32 = -32512;
 const FLOWING_UPDATE_GAP: i32 = 44;
@@ -51,10 +43,7 @@ pub struct RegistryAquiferBlockStates<'a> {
     cave_air: Option<BlockStateId>,
     void_air: Option<BlockStateId>,
     lava: BlockStateId,
-<<<<<<< HEAD
-=======
     /// The default water state, if the registry has water.
->>>>>>> c666da0c
     water: Option<BlockStateId>,
 }
 impl<'a> RegistryAquiferBlockStates<'a> {
@@ -89,12 +78,6 @@ impl AquiferBlockStates for RegistryAquiferBlockStates<'_> {
     }
     #[inline]
     fn is_air(&self, state: BlockStateId) -> bool {
-<<<<<<< HEAD
-        if state == self.air || Some(state) == self.cave_air || Some(state) == self.void_air {
-            return true;
-        }
-        false
-=======
         state == self.air
             || (state != self.lava
                 && Some(state) != self.water
@@ -102,41 +85,20 @@ impl AquiferBlockStates for RegistryAquiferBlockStates<'_> {
                     self.name(state),
                     Some("minecraft:air" | "minecraft:cave_air" | "minecraft:void_air")
                 ))
->>>>>>> c666da0c
     }
     #[inline]
     fn is_lava(&self, state: BlockStateId) -> bool {
-<<<<<<< HEAD
-        if state == self.lava {
-            return true;
-        }
-        if state == self.air || Some(state) == self.water {
-            return false;
-        }
-        self.name(state) == Some("minecraft:lava")
-=======
         state == self.lava
             || (state != self.air
                 && Some(state) != self.water
                 && self.name(state) == Some("minecraft:lava"))
->>>>>>> c666da0c
     }
     #[inline]
     fn is_water(&self, state: BlockStateId) -> bool {
-<<<<<<< HEAD
-        if Some(state) == self.water {
-            return true;
-        }
-        if state == self.air || state == self.lava {
-            return false;
-        }
-        self.name(state) == Some("minecraft:water")
-=======
         Some(state) == self.water
             || (state != self.air
                 && state != self.lava
                 && self.name(state) == Some("minecraft:water"))
->>>>>>> c666da0c
     }
 }
 #[derive(Debug)]
@@ -200,13 +162,6 @@ pub struct NoiseBasedAquifer<P, F, B> {
     size_z: i32,
     statuses: Vec<Option<FluidStatus>>,
     locations: Vec<i64>,
-<<<<<<< HEAD
-    surface_origin: [i32; 2],
-    surface_sizes: [i32; 2],
-    surface_grid: Vec<i32>,
-    surfaces: HashMap<i64, i32>,
-    neighborhood: Option<([i32; 3], [(usize, BlockPos); 12])>,
-=======
     /// Each drawn location as `BlockPos.getX/Y/Z` read it back.
     points: Vec<[i32; 3]>,
     surfaces: FxHashMap<i64, i32>,
@@ -219,7 +174,6 @@ pub struct NoiseBasedAquifer<P, F, B> {
     /// Only complete, successfully loaded neighborhoods enter this cache.
     bands: Vec<Option<([i32; 3], Cells)>>,
     fluid_bands: Vec<Option<FluidBand>>,
->>>>>>> c666da0c
     skip_above_y: i32,
     schedule: bool,
 }
@@ -284,13 +238,6 @@ impl<P: FluidPicker, F: PositionalRandom, B: AquiferBlockStates> NoiseBasedAquif
             size_z: sizes[2],
             statuses,
             locations,
-<<<<<<< HEAD
-            surface_origin: [0, 0],
-            surface_sizes: [0, 0],
-            surface_grid: Vec::new(),
-            surfaces: HashMap::new(),
-            neighborhood: None,
-=======
             points,
             surfaces: FxHashMap::default(),
             // The common sea-to-lava sweep spans about ten 12-block bands.
@@ -310,7 +257,6 @@ impl<P: FluidPicker, F: PositionalRandom, B: AquiferBlockStates> NoiseBasedAquif
                 horizontal: [0; 12],
             },
             fluid_bands: Vec::new(),
->>>>>>> c666da0c
             skip_above_y: 0,
             schedule: false,
         };

@@ -135,11 +135,7 @@ pub fn carry(
             .ok()
     });
     let allowed = |b: &str| vanilla.as_ref().is_none_or(|v| v.contains(b));
-<<<<<<< HEAD
-    let conventions = crate::worldgen::loader_biome_tags(work);
-=======
     let conventions = crate::worldgen::loader_tags(work);
->>>>>>> c666da0c
     let minecraft = minecraft(work);
     // A data-only jar is a data pack (`datapacks`), never also a content mod.
     let chosen = |r: &inventory::Record| {

@@ -186,10 +186,6 @@ impl Run<'_> {
                 while n < lines.len()
                     && n - first < MAX_CALL_LINES
                     && !lines[n].trim_start().starts_with('#')
-<<<<<<< HEAD
-                    && self.macros.unfinished_call(&line, &lines[n..])
-=======
->>>>>>> c666da0c
                 {
                     // The probe expands the line so far: it spends the stage budget too.
                     let allowed = self.tokens_left.min(MAX_LINE_TOKENS);
@@ -264,11 +260,7 @@ impl Run<'_> {
                 return self.out.warnings.push(Diagnostic { origin, message: e });
             }
             // Iris 1.11.7 logs a stray `#endif` and draws the program: it is ignored.
-<<<<<<< HEAD
-            Err(e) if word == "endif" || e.contains("without `#if`") || e.contains("after `#else`") => {
-=======
             Err(e) if word == "endif" => {
->>>>>>> c666da0c
                 let message = format!("{e}: ignored");
                 return self.out.warnings.push(Diagnostic { origin, message });
             }
@@ -308,8 +300,6 @@ impl Run<'_> {
         }
     }
 
-<<<<<<< HEAD
-=======
     /// Takes what `budget` spent out of the stage's tokens; `true` (and stopped, diagnosed once)
     /// when it ran over.
     fn charge(&mut self, budget: &Budget, allowed: usize, origin: Origin) -> bool {
@@ -329,7 +319,6 @@ impl Run<'_> {
         true
     }
 
->>>>>>> c666da0c
     fn define(&mut self, rest: &str, origin: Origin) {
         if let Err(e) = self.macros.define_line(rest) {
             self.diagnose(origin, &e);

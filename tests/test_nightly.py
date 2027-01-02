@@ -400,13 +400,8 @@ class UntrustedBuildTests(unittest.TestCase):
 
     def test_no_nightly_build_is_trusted(self):
         # The train only starts `nightly build` (Nightly only since 2026-10-28); it builds nothing itself.
-<<<<<<< HEAD
-        release = workflow("release.yml")
-        self.assertNotIn("game-build.yml", release)
-=======
         release = (WORKFLOWS / "release.yml").read_text()
         self.assertNotIn("/game-build.yml", release)
->>>>>>> c666da0c
         self.assertIn("gh workflow run nightly-build.yml", release)
         nightly_build = workflow("nightly-build.yml")
         self.assertIn("trusted: false", nightly_build)
@@ -727,8 +722,6 @@ class PruneBuildsTests(unittest.TestCase):
         self.assertIn("if: github.event_name == 'schedule'", step)
         self.assertIn("prune-builds --days 7", step)
         self.assertIn("GITHUB_STEP_SUMMARY", step)
-<<<<<<< HEAD
-=======
 
 
 class ConcurrencyTests(unittest.TestCase):
@@ -1310,4 +1303,3 @@ class PrebuiltGameCacheTests(unittest.TestCase):
                         self.assertFalse([key for key in step.get("with", {}) if "cache" in key], (where, step))
                     for word in self.WORDS:
                         self.assertNotIn(word, str(step.get("run", "")) + str(step.get("env", {})), (where, step))
->>>>>>> c666da0c

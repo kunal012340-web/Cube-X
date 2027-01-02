@@ -15,10 +15,7 @@ pub mod expr;
 mod modifiers;
 pub mod pack;
 pub mod particles;
-<<<<<<< HEAD
-=======
 pub mod shaders;
->>>>>>> c666da0c
 pub mod sprites;
 mod target;
 

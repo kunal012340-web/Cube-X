@@ -103,30 +103,18 @@ impl FacePairCache {
 /// and faces, which never change once made.
 #[derive(Clone)]
 pub struct FaceVisibility {
-<<<<<<< HEAD
-    states: Vec<State>,
-    faces: Vec<VoxelShape>,
-    cache: FacePairCache,
-=======
     states: Arc<[State]>,
     faces: Arc<[VoxelShape]>,
     cache: HashMap<(u32, u32), bool>,
->>>>>>> c666da0c
 }
 impl FaceVisibility {
     /// No state's faces, for a server, which draws nothing: every lookup
     /// answers "unknown render state".
     pub fn empty() -> Self {
         Self {
-<<<<<<< HEAD
-            states: Vec::new(),
-            faces: vec![VoxelShape::empty(), VoxelShape::block()],
-            cache: FacePairCache::default(),
-=======
             states: Arc::new([]),
             faces: Arc::new([VoxelShape::empty(), VoxelShape::block()]),
             cache: HashMap::new(),
->>>>>>> c666da0c
         }
     }
     /// [`Self::empty`]: no state is known.
@@ -214,15 +202,9 @@ impl FaceVisibility {
             });
         }
         Ok(Self {
-<<<<<<< HEAD
-            states,
-            faces,
-            cache: FacePairCache::default(),
-=======
             states: states.into(),
             faces: faces.into(),
             cache: HashMap::new(),
->>>>>>> c666da0c
         })
     }
     #[inline]

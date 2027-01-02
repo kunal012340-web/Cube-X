@@ -46,12 +46,13 @@ pub mod fonts {
     pub const BRICOLAGE_BOLD: &[u8] = include_bytes!("../fonts/BricolageGrotesque-Bold.ttf");
     pub const BRICOLAGE_DISPLAY_BOLD: &[u8] =
         include_bytes!("../fonts/BricolageGrotesqueDisplay-Bold.ttf");
-<<<<<<< HEAD
+<<<<<<< OURS
     /// Google Sans geometric UI faces for Jetpack Compose Material You Android UI.
     pub const GOOGLE_SANS_REGULAR: &[u8] = include_bytes!("../fonts/GoogleSans-Regular.ttf");
     pub const GOOGLE_SANS_MEDIUM: &[u8] = include_bytes!("../fonts/GoogleSans-Medium.ttf");
     pub const GOOGLE_SANS_SEMIBOLD: &[u8] = include_bytes!("../fonts/GoogleSans-SemiBold.ttf");
     pub const GOOGLE_SANS_BOLD: &[u8] = include_bytes!("../fonts/GoogleSans-Bold.ttf");
+||||||| BASE
 =======
     /// The glass look's headings ([`crate::glass`]): SemiBold at optical sizes 56 and 28.
     pub const BRICOLAGE_DISPLAY_SEMIBOLD: &[u8] =
@@ -127,7 +128,7 @@ pub mod glass_icons {
     pub fn get(name: &str) -> Option<&'static [u8]> {
         ALL.iter().find(|(n, _)| *n == name).map(|(_, svg)| *svg)
     }
->>>>>>> c666da0c
+>>>>>>> THEIRS
 }
 
 /// The launcher's pixel icons: Pixelarticons (MIT, `icons/pixel/LICENSE-pixelarticons.txt`), 24

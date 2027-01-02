@@ -14,16 +14,6 @@
 //!
 //! The platform registries (docs/layers.md, "Platform registries") have the same shape:
 //! [`settings`] for the settings each crate keeps in its own lines, [`pages`] for its settings
-<<<<<<< HEAD
-//! pages, [`hud`] for what it draws on the HUD.
-#![forbid(unsafe_code)]
-
-pub mod hud;
-pub mod pages;
-pub mod players;
-mod registry;
-pub mod settings;
-=======
 //! pages, [`hud`] for what it draws on the HUD, [`screens`] for its overlay screens, [`lang`] for
 //! the lang files with its text, [`input`] for the factory of the game's input source, [`glyphs`]
 //! for the provider of its controller glyphs.
@@ -45,16 +35,12 @@ pub mod server_rules;
 pub mod settings;
 pub mod sound;
 pub mod title;
->>>>>>> c666da0c
 pub mod tunnel;
 
 use registry::Registry;
 use std::cell::Cell;
 use std::sync::atomic::{AtomicBool, Ordering};
-<<<<<<< HEAD
-=======
 use std::time::Instant;
->>>>>>> c666da0c
 
 /// What a crate above the engine hears from the game. Every method has an empty default:
 /// implement only those you need. Hooks run on the game's thread (the render thread) unless a
@@ -116,14 +102,11 @@ pub trait Hooks: Sync {
         None
     }
 
-<<<<<<< HEAD
-=======
     /// Opens and shares saved performance captures ([`perf`]); the first hook that offers one is used.
     fn captures(&self) -> Option<&dyn perf::Captures> {
         None
     }
 
->>>>>>> c666da0c
     /// A game window opened: once, before the first frame, for every run that has a window,
     /// automated ones included ([`Client::automated`]); never for a dedicated server.
     fn client_started(&self, _client: &Client) {}
@@ -131,8 +114,6 @@ pub trait Hooks: Sync {
     /// What the player is doing, for a status shown outside the game (Discord's): called when it
     /// changes, not every frame. Splitscreen: the first player's only.
     fn activity(&self, _now: Activity) {}
-<<<<<<< HEAD
-=======
 
     /// Where a game started without its prepared files (run by hand, not from a launcher) sends
     /// the player for them: the screen's text and its button. The first hook that answers is
@@ -251,7 +232,6 @@ pub struct GetTheGame {
     pub paragraphs: &'static [&'static str],
     /// The button's label.
     pub button: &'static str,
->>>>>>> c666da0c
 }
 
 /// What [`Hooks::client_started`] gets.
@@ -299,11 +279,8 @@ pub enum Dimension {
     Overworld,
     Nether,
     End,
-<<<<<<< HEAD
-=======
     /// A custom dimension, with no private identifier published.
     Other,
->>>>>>> c666da0c
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -381,11 +358,6 @@ pub mod engine {
     /// registration ends.
     pub fn seal() {
         all();
-<<<<<<< HEAD
-        crate::settings::all();
-        crate::pages::engine::all();
-        crate::hud::engine::all();
-=======
         crate::actions::all();
         crate::settings::all();
         crate::pages::engine::all();
@@ -393,7 +365,6 @@ pub mod engine {
         crate::screens::engine::all();
         crate::lang::all();
         crate::title::engine::all();
->>>>>>> c666da0c
     }
 
     /// [`Hooks::started`].
@@ -501,20 +472,15 @@ pub mod engine {
         }
     }
 
-<<<<<<< HEAD
-=======
     /// [`Hooks::captures`]: the first registered hook's.
     pub fn captures() -> Option<&'static dyn perf::Captures> {
         all().iter().find_map(|hooks| hooks.captures())
     }
 
->>>>>>> c666da0c
     /// [`Hooks::tunnel`]: the first registered hook's resolver.
     pub fn tunnel() -> Option<&'static dyn tunnel::Resolver> {
         all().iter().find_map(|hooks| hooks.tunnel())
     }
-<<<<<<< HEAD
-=======
 
     /// [`Hooks::get_the_game`]: the first registered hook's answer.
     pub fn get_the_game() -> Option<GetTheGame> {
@@ -563,7 +529,6 @@ pub mod engine {
     pub fn pregen_command() -> bool {
         all().iter().any(|hooks| hooks.pregen_command())
     }
->>>>>>> c666da0c
 }
 
 #[cfg(test)]
@@ -586,11 +551,6 @@ mod tests {
         fn published(&self, open: bool) {
             self.0.lock().unwrap().push(format!("published {open}"));
         }
-<<<<<<< HEAD
-        fn activity(&self, now: Activity) {
-            self.0.lock().unwrap().push(format!("{now:?}"));
-        }
-=======
         fn shutdown(&self) {
             self.0.lock().unwrap().push("shutdown".into());
         }
@@ -609,7 +569,6 @@ mod tests {
                 button: "recorder.button",
             })
         }
->>>>>>> c666da0c
         fn frame(&self, frame: &players::Frame, sprites: &mut dyn players::SpriteStore) {
             self.0
                 .lock()
@@ -779,8 +738,6 @@ mod tests {
     struct Silent;
     impl Hooks for Silent {}
 
-<<<<<<< HEAD
-=======
     /// Plans an attempt numbered by its field.
     struct Planner(usize);
     impl Hooks for Planner {
@@ -798,18 +755,14 @@ mod tests {
     static FIRST: Planner = Planner(1);
     static SECOND: Planner = Planner(2);
 
->>>>>>> c666da0c
     static RECORDER: Recorder = Recorder(StdMutex::new(Vec::new()));
 
     #[test]
     fn registered_hooks_hear_the_game_and_late_ones_are_refused() {
         register(&RECORDER).unwrap();
         register(&Silent).unwrap();
-<<<<<<< HEAD
-=======
         register(&FIRST).unwrap();
         register(&SECOND).unwrap();
->>>>>>> c666da0c
         engine::started(&Started::new("0.2.31", std::path::Path::new("game")));
         // Changes only: the same state every frame is said once.
         for open in [false, true, true, true, false, false] {
@@ -823,10 +776,6 @@ mod tests {
         for now in [Activity::Menus, Activity::Menus, world, world] {
             engine::activity(now);
         }
-<<<<<<< HEAD
-        engine::shutdown();
-        assert!(engine::any());
-=======
         // Every hook hears the end; the first plan registered is the one kept.
         let plan = engine::ended(&Ended::new("lost", None, false)).unwrap();
         assert_eq!((plan.address.as_str(), plan.attempt), ("lost", 1));
@@ -836,7 +785,6 @@ mod tests {
             engine::get_the_game().map(|g| g.address),
             Some("https://example.org")
         );
->>>>>>> c666da0c
         let mut atlas = Atlas::default();
         let model = |kind| players::PlayerModel::new(5, kind, Some(9), 0, false);
         // Before the frame put the sprite in: the decoration without its badge.
@@ -878,11 +826,8 @@ mod tests {
                 "published false",
                 "Menus",
                 "World { play: Singleplayer, dimension: Nether, mode: Creative }",
-<<<<<<< HEAD
-=======
                 "ended lost",
                 "shutdown",
->>>>>>> c666da0c
                 "frame 4"
             ]
         );

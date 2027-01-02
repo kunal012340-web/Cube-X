@@ -22,13 +22,8 @@ pub(crate) fn eval_condition_within(
     let mut parser = Parser {
         tokens: &tokens,
         at: 0,
-<<<<<<< HEAD
-        real,
-        quiet: false,
-=======
         quiet: false,
         nesting: 0,
->>>>>>> c666da0c
     };
     let (value, _real) = parser.binary(0)?;
     match parser.tokens.get(parser.at) {
@@ -289,16 +284,9 @@ fn int_literal(text: &str) -> Result<i64, String> {
 struct Parser<'a> {
     tokens: &'a [Token],
     at: usize,
-<<<<<<< HEAD
-    /// A float literal appears: `/` and `%` divide as floats.
-    real: bool,
-    /// Inside a side that `&&` / `||` skips: a division by zero is not an error.
-    quiet: bool,
-=======
     /// Inside a side that `&&` / `||` skips: a division by zero is not an error.
     quiet: bool,
     nesting: usize,
->>>>>>> c666da0c
 }
 
 /// Deepest nesting of brackets and unary operators, so that a pack can't overflow the stack
@@ -338,20 +326,12 @@ impl Parser<'_> {
             self.at += 1;
             // C does not evaluate the side `&&` / `||` skips, so a guarded division by zero
             // there is no error.
-<<<<<<< HEAD
-            let skipped = (op == "||" && left != 0.0) || (op == "&&" && left == 0.0);
-=======
             let skipped = (op == "||" && left.0 != 0.0) || (op == "&&" && left.0 == 0.0);
->>>>>>> c666da0c
             let outer = self.quiet;
             self.quiet |= skipped;
             let right = self.binary(level + 1);
             self.quiet = outer;
-<<<<<<< HEAD
-            left = apply(op, left, right?, self.real, skipped || outer)?;
-=======
             left = apply(op, left, right?, skipped || outer)?;
->>>>>>> c666da0c
         }
         Ok(left)
     }
@@ -396,41 +376,13 @@ impl Parser<'_> {
     }
 }
 
-<<<<<<< HEAD
-fn apply(op: &str, a: f64, b: f64, real: bool, quiet: bool) -> Result<f64, String> {
-=======
 fn apply(op: &str, a: (f64, bool), b: (f64, bool), quiet: bool) -> Result<(f64, bool), String> {
->>>>>>> c666da0c
     let truth = |v: bool| f64::from(u8::from(v));
     let (ia, ib) = (a.0 as i64, b.0 as i64);
     let (va, vb) = (a.0, b.0);
     let (ra, rb) = (a.1, b.1);
     let result_real = ra || rb;
     Ok(match op {
-<<<<<<< HEAD
-        "||" => truth(a != 0.0 || b != 0.0),
-        "&&" => truth(a != 0.0 && b != 0.0),
-        "|" => (i | j) as f64,
-        "^" => (i ^ j) as f64,
-        "&" => (i & j) as f64,
-        "==" => truth(a == b),
-        "!=" => truth(a != b),
-        "<" => truth(a < b),
-        ">" => truth(a > b),
-        "<=" => truth(a <= b),
-        ">=" => truth(a >= b),
-        "<<" => i.wrapping_shl(j as u32) as f64,
-        ">>" => i.wrapping_shr(j as u32) as f64,
-        "+" => a + b,
-        "-" => a - b,
-        "*" => a * b,
-        "/" | "%" if b == 0.0 && quiet => 0.0,
-        "/" | "%" if b == 0.0 => return Err("division by zero".into()),
-        "/" if real => a / b,
-        "%" if real => a % b,
-        "/" => i.wrapping_div(j) as f64,
-        _ => i.wrapping_rem(j) as f64,
-=======
         "||" => (truth(va != 0.0 || vb != 0.0), false),
         "&&" => (truth(va != 0.0 && vb != 0.0), false),
         "|" => ((ia | ib) as f64, false),
@@ -453,7 +405,6 @@ fn apply(op: &str, a: (f64, bool), b: (f64, bool), quiet: bool) -> Result<(f64, 
         "%" if result_real => (va % vb, true),
         "/" => (ia.wrapping_div(ib) as f64, false),
         _ => (ia.wrapping_rem(ib) as f64, false),
->>>>>>> c666da0c
     })
 }
 

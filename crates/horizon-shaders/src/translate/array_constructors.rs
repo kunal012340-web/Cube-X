@@ -176,11 +176,7 @@ fn constructor_end<'a>(
 }
 
 /// The index of the bracket closing the one at `open`.
-<<<<<<< HEAD
-fn matching(tokens: &[&str], open: usize) -> Option<usize> {
-=======
 pub(super) fn matching(tokens: &[&str], open: usize) -> Option<usize> {
->>>>>>> c666da0c
     let mut depth = 0usize;
     for (j, t) in tokens.iter().enumerate().skip(open) {
         match *t {

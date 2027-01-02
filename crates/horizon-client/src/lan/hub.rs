@@ -4045,9 +4045,6 @@ impl Hub {
         if g.left_reason.is_empty() {
             g.left_reason = reason.to_owned();
         }
-<<<<<<< HEAD
-        log::info!("[lan] {} left: {reason}", g.name);
-=======
         if std::env::var_os("HORIZON_NET_DEBUG").is_some() {
             log::info!("[lan] {} left: {reason}", g.name);
         }
@@ -4070,7 +4067,6 @@ impl Hub {
                 ac.keep_lag_credit(&g, self.ticks);
             }
         }
->>>>>>> c666da0c
         if !g.placed {
             return g;
         }

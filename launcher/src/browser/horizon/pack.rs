@@ -149,12 +149,6 @@ fn install_version_in(
     let pack = Modpack::read(&path)?;
     let home = home(work);
     fs::create_dir_all(&home).map_err(|e| format!("{}: {e}", home.display()))?;
-<<<<<<< HEAD
-    // A mod the pack's last version listed keeps the player's on/off choice from the Mods
-    // page; a mod this version adds starts at the pack's `on`. `install_version` turns a mod
-    // on, so the choice is read before it and written back after.
-    let before = read(work).map(|p| p.mods).unwrap_or_default();
-=======
     // System temp and the game home may be on different drives. Finish writing the archive
     // on the profile's drive before changing any installed mods.
     let kept = work.join(&v.file.name);
@@ -175,7 +169,6 @@ fn install_version_in(
     let consents = crate::backend::Settings::load();
     let _lock = crate::browser::lock_home(&home).map_err(|e| e.to_string())?;
     crate::browser::installed::Installed::load(&home)?;
->>>>>>> c666da0c
     let mut mods = Vec::new();
     let mut held_off = Vec::new();
     for m in &pack.manifest.mods {
@@ -192,10 +185,6 @@ fn install_version_in(
             .iter()
             .any(|s| s.split(' ').next() == Some(m.id.as_str()))
             .then(|| java::is_enabled(&home, &m.id));
-<<<<<<< HEAD
-        install_version(index, local, mp, mv, &home, progress)?;
-        java::set_enabled(&home, &m.id, was.unwrap_or(m.on))?;
-=======
         let on = was.unwrap_or(m.on);
         // Decide consent against the checked archive before publishing any enabled state.
         let mut held = false;
@@ -217,7 +206,6 @@ fn install_version_in(
         if held {
             held_off.push(mp.name.clone());
         }
->>>>>>> c666da0c
         mods.push(format!("{} {}", m.id, m.version));
     }
     // Settings once: the player's own changes to the profile stay on updates.
@@ -494,8 +482,6 @@ mod tests {
 
     /// [`registry`] with the pack at `pack_version`.
     fn registry_at(dir: &Path, pack_version: &str, on: bool, extra: &str) -> Index {
-<<<<<<< HEAD
-=======
         registry_with(dir, pack_version, on, extra, OPTIONS)
     }
 
@@ -509,7 +495,6 @@ mod tests {
         extra: &str,
         overrides: &[(&str, &str)],
     ) -> Index {
->>>>>>> c666da0c
         let hmod_src = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../crates/horizon-mod-package/tests/index/coords_hud-0.1.0.hmod");
         let hmod = dir.join("coords_hud-0.1.0.hmod");

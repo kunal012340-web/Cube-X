@@ -383,11 +383,7 @@ pub fn stage(source: &Path, work: &Path, pack: &import::Pack) -> Result<Report, 
             for i in 0..zip.len() {
                 let entry = zip.by_index(i).map_err(|e| e.to_string())?;
                 let raw = entry.name().map_err(|e| e.to_string())?.into_owned();
-<<<<<<< HEAD
-                if !entry.is_dir() && raw.starts_with(&format!("{root}/shaderpacks/")) {
-=======
                 if !entry.is_dir() && raw.starts_with(&format!("{root}shaderpacks/")) {
->>>>>>> c666da0c
                     report.set(
                         "shaderpacks/",
                         State::Unsupported,

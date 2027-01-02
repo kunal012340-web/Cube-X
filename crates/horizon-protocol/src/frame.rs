@@ -145,62 +145,9 @@ pub fn prefixed(contents: &[u8]) -> Vec<u8> {
     out
 }
 
-<<<<<<< HEAD
-/// Write the length-prefixed frame for `contents` into a reusable `out` buffer.
-pub fn prefixed_into(contents: &[u8], out: &mut Vec<u8>) {
-    out.clear();
-    out.reserve(contents.len() + 3);
-    write_varint(out, contents.len() as i32);
-    out.extend_from_slice(contents);
-}
-
-/// Encode `body` directly into a reusable `out` buffer with length prefix and
-/// optional compression, avoiding intermediate `Vec` copies on the hot path.
-pub fn encode_into(body: &[u8], threshold: Option<usize>, out: &mut Vec<u8>) -> Result<()> {
-    match threshold {
-        None => {
-            if body.len() > MAX_FRAME {
-                return Err(Error::new(format!(
-                    "packet too large: {} bytes",
-                    body.len()
-                )));
-            }
-            out.clear();
-            out.reserve(body.len() + 3);
-            write_varint(out, body.len() as i32);
-            out.extend_from_slice(body);
-            Ok(())
-        }
-        Some(t) if body.len() < t => {
-            let inner_len = body.len() + 1;
-            if inner_len > MAX_FRAME {
-                return Err(Error::new(format!(
-                    "packet too large: {inner_len} bytes"
-                )));
-            }
-            out.clear();
-            out.reserve(inner_len + 3);
-            write_varint(out, inner_len as i32);
-            out.push(0);
-            out.extend_from_slice(body);
-            Ok(())
-        }
-        Some(_) => {
-            let inner = contents(body, threshold)?;
-            prefixed_into(&inner, out);
-            Ok(())
-        }
-    }
-}
-
-/// Inspect the front of `buffer` for a complete frame without allocating or draining.
-/// Returns `Ok(Some((payload_start, frame_end)))` when a full frame is present.
-pub fn split_slice(buffer: &[u8]) -> Result<Option<(usize, usize)>> {
-=======
 /// The length prefix at the front of `bytes`, once it is complete: its own
 /// size and the frame's length.
 pub fn header(bytes: &[u8]) -> Result<Option<(usize, usize)>> {
->>>>>>> c666da0c
     let mut len = 0usize;
     for i in 0..3 {
         let Some(&b) = bytes.get(i) else {
@@ -213,47 +160,12 @@ pub fn header(bytes: &[u8]) -> Result<Option<(usize, usize)>> {
                 // corrupted frame, not an empty packet.
                 return Err(Error::new("Frame length cannot be zero"));
             }
-<<<<<<< HEAD
-            let start = i + 1;
-            let end = start + len;
-            if buffer.len() < end {
-                return Ok(None);
-            }
-            return Ok(Some((start, end)));
-=======
             return Ok(Some((i + 1, len)));
->>>>>>> c666da0c
         }
     }
     Err(Error::new("length wider than 21 bits"))
 }
 
-<<<<<<< HEAD
-/// Split one complete frame off the front of `buffer`, if available.
-/// Returns the frame contents (without the length prefix).
-pub fn split(buffer: &mut Vec<u8>) -> Result<Option<Vec<u8>>> {
-    let Some((start, end)) = split_slice(buffer)? else {
-        return Ok(None);
-    };
-    let frame = buffer[start..end].to_vec();
-    buffer.drain(..end);
-    Ok(Some(frame))
-}
-
-/// Undo compression on a borrowed frame slice, returning a zero-copy borrow when
-/// uncompressed or below threshold, or an owned decompressed buffer otherwise.
-pub fn decompress_slice(
-    frame: &[u8],
-    threshold: Option<usize>,
-) -> Result<std::borrow::Cow<'_, [u8]>> {
-    let Some(threshold) = threshold else {
-        return Ok(std::borrow::Cow::Borrowed(frame));
-    };
-    let mut r = Reader::new(frame);
-    let size = r.varint()?;
-    if size == 0 {
-        return Ok(std::borrow::Cow::Borrowed(&frame[r.position()..]));
-=======
 /// Inflates compressed frames, keeping its state from one to the next
 /// (`CompressionDecoder`'s one `Inflater`).
 pub struct Inflater(Decompress);
@@ -317,7 +229,6 @@ pub fn body(frame: &[u8], threshold: Option<usize>, inflater: &mut Inflater) -> 
     let size = r.varint()?;
     if size == 0 {
         return Ok(Body::Plain(r.position()));
->>>>>>> c666da0c
     }
     let size = usize::try_from(size).map_err(|_| Error::new("negative uncompressed length"))?;
     if size < threshold {
@@ -330,32 +241,9 @@ pub fn body(frame: &[u8], threshold: Option<usize>, inflater: &mut Inflater) -> 
             "Badly compressed packet - size of {size} is larger than protocol maximum"
         )));
     }
-<<<<<<< HEAD
-    let start = r.position();
-    let mut out = Vec::with_capacity(size);
-    ZlibDecoder::new(&frame[start..])
-        .take(size as u64 + 1)
-        .read_to_end(&mut out)?;
-    if out.len() != size {
-        return Err(Error::new(format!(
-            "Badly compressed packet - actual length {} does not match declared size {size}",
-            out.len()
-        )));
-    }
-    Ok(std::borrow::Cow::Owned(out))
-}
-
-/// Undo compression on a frame, giving the packet body (id + payload).
-pub fn decompress(frame: Vec<u8>, threshold: Option<usize>) -> Result<Vec<u8>> {
-    if threshold.is_none() {
-        return Ok(frame);
-    }
-    Ok(decompress_slice(&frame, threshold)?.into_owned())
-=======
     inflater
         .inflate(&frame[r.position()..], size)
         .map(Body::Inflated)
->>>>>>> c666da0c
 }
 
 #[cfg(test)]

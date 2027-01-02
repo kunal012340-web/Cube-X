@@ -169,33 +169,6 @@ impl<S: MaterialSurfaceQueries> MaterialDensitySources<S> {
         if buf_count == 0 {
             return Ok(());
         }
-<<<<<<< HEAD
-        if buf_count <= 64 {
-            let mut sampled_mask = 0u64;
-            for bound in &self.densities {
-                let Some(buffer) = bound.buffer else { continue };
-                let bit = 1u64 << buffer;
-                if sampled_mask & bit != 0 {
-                    continue;
-                }
-                sampled_mask |= bit;
-                let out = &mut self.buffers[buffer];
-                out.resize(volume.size(), 0.0);
-                bound.sampler.sample_volume(&mut self.context, out, volume)?;
-            }
-        } else {
-            let mut sampled = vec![false; buf_count];
-            for bound in &self.densities {
-                let Some(buffer) = bound.buffer else { continue };
-                if sampled.get(buffer).copied().unwrap_or(true) {
-                    continue;
-                }
-                sampled[buffer] = true;
-                let out = &mut self.buffers[buffer];
-                out.resize(volume.size(), 0.0);
-                bound.sampler.sample_volume(&mut self.context, out, volume)?;
-            }
-=======
         for (sampler, buffer) in pending {
             let mut values = std::mem::take(&mut self.buffers[buffer].values);
             values.clear();
@@ -203,7 +176,6 @@ impl<S: MaterialSurfaceQueries> MaterialDensitySources<S> {
             let sampled = sampler.sample_volume(&mut self.context, &mut values, volume);
             self.buffers[buffer] = DensityBuffer::new(values, volume);
             sampled?;
->>>>>>> c666da0c
         }
         Ok(())
     }

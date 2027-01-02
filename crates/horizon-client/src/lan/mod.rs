@@ -1450,15 +1450,6 @@ impl Lan {
     pub fn connect_local(&self) -> io::Result<horizon_protocol::connection::Pipe> {
         let (client, server) = horizon_protocol::connection::Pipe::pair();
         let shared = self.shared.clone();
-<<<<<<< HEAD
-        std::thread::Builder::new()
-            .name("horizon-local-conn".into())
-            .spawn(move || {
-                if let Err(e) = conn::serve_local(server, shared) {
-                    log::warn!("[lan] local: {e}");
-                }
-            })?;
-=======
         // Configuration payload handlers of wasm mods run on this thread.
         horizon_guest_stack::spawn("horizon-local-conn".into(), move || {
             if let Err(e) = conn::serve_local(server, shared)
@@ -1467,7 +1458,6 @@ impl Lan {
                 log::warn!("[lan] local: {e}");
             }
         })?;
->>>>>>> c666da0c
         Ok(client)
     }
     /// Everything the connection threads reported since the last call.
@@ -1976,10 +1966,6 @@ fn admit(
 
 fn handle(stream: TcpStream, addr: SocketAddr, counted: Counted) {
     let _ = stream.set_nonblocking(false);
-<<<<<<< HEAD
-    if let Err(e) = conn::serve(stream, addr, shared) {
-        log::warn!("[lan] {addr}: {e}");
-=======
     let shared = counted.0.clone();
     let pending = counted.3.clone();
     let result = conn::serve(stream, addr, shared.clone(), counted);
@@ -1993,7 +1979,6 @@ fn handle(stream: TcpStream, addr: SocketAddr, counted: Counted) {
             _ => addr.to_string(),
         };
         log::warn!("[lan] {peer}: {e}");
->>>>>>> c666da0c
     }
 }
 

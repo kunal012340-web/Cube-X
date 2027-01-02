@@ -577,13 +577,6 @@ impl Buffers {
         self.objects.contains_key(&binding)
     }
 
-<<<<<<< HEAD
-    /// Returns the buffer for `binding` when allocated.
-    pub(super) fn buffer_for(&self, binding: u32) -> Option<&wgpu::Buffer> {
-        let idx = self.objects.keys().position(|&k| k == binding)?;
-        self.buffers.get(idx)
-    }
-=======
     /// A complete indirect argument range in the currently allocated buffer. Re-resolve
     /// after resize/reset rather than retaining a handle to an earlier allocation.
     pub(super) fn indirect_source(&self, binding: u32, offset: u64) -> Option<&wgpu::Buffer> {
@@ -598,7 +591,6 @@ impl Buffers {
 /// OpenGL binds the smaller buffer; a multiple of 4.
 fn buffer_size(object: &BufferObject, render: [u32; 2], least: u64) -> u64 {
     object.size(render).max(least).next_multiple_of(4)
->>>>>>> c666da0c
 }
 
 /// A debug readback of one of the pack's images (`HORIZON_SHADER_PACK_DUMP=<name>`): every 60

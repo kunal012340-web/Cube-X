@@ -110,11 +110,7 @@ impl Screen {
             | Self::ServerLinks
             | Self::ConfirmLink
             | Self::DialogWarning
-<<<<<<< HEAD:crates/horizon-client/src/game/screens.rs
-            | Self::Mod
-=======
             | Self::DemoIntro
->>>>>>> c666da0c:crates/horizon-client/src/game/interface/screens.rs
             | Self::DebugOptions => true,
             Self::Playing
             | Self::GameModeSwitcher
@@ -867,14 +863,6 @@ impl Game<'_> {
         let atlas = &self.gui.atlas;
         let (w, h) = (batch.width, batch.height);
         // fillGradient(0x60500000 -> 0xA0803030).
-<<<<<<< HEAD:crates/horizon-client/src/game/screens.rs
-        batch.fill_gradient(
-            atlas,
-            (0.0, 0.0, w, h),
-            rgba(80, 0, 0, 96),
-            rgba(128, 48, 48, 160),
-        );
-=======
         let rows = h.ceil() as i32;
         for y in 0..rows {
             let t = y as f32 / h.max(1.0);
@@ -894,7 +882,6 @@ impl Game<'_> {
             );
         }
         self.draw_screen_phase(batch, horizon_client::screen_draw::RenderPhase::Background);
->>>>>>> c666da0c:crates/horizon-client/src/game/interface/screens.rs
         // DeathScreen.handleExitToTitleScreen: the TitleConfirmScreen takes the
         // screen over, on the same background.
         if let Some(opened) = self.ui.death_confirm {

@@ -974,10 +974,6 @@ impl Hdr {
             "HDR output",
             timing,
         );
-<<<<<<< HEAD
-        Self::draw_output(encoder, &self.pipeline, &t.group, target, true);
-=======
->>>>>>> c666da0c
     }
 
     /// The frame `present` writes, as HDR10 (BT.2020, PQ, 10 bits a channel) whatever
@@ -1112,7 +1108,7 @@ impl Hdr {
         label: &'static str,
         timing: Option<&mut super::pack_timing::PassTiming>,
     ) {
-<<<<<<< HEAD
+<<<<<<< OURS
         Self::draw_output(encoder, pipeline, group, target, false);
     }
     fn draw_output(
@@ -1125,8 +1121,10 @@ impl Hdr {
         #[cfg(not(target_os = "android"))]
         let _ = presentation;
         let view = target.create_view(&Default::default());
+||||||| BASE
+        let view = target.create_view(&Default::default());
 =======
->>>>>>> c666da0c
+>>>>>>> THEIRS
         let attachments = [Some(wgpu::RenderPassColorAttachment {
             view,
             resolve_target: None,

@@ -78,12 +78,6 @@ pub fn apply_carving_mask<R: RandomSource, S: MaterialSurfaceQueries, B: Terrain
 where
     R::Positional: Clone,
 {
-<<<<<<< HEAD
-    apply_carving_mask_ref(chunk, mask, &rule, inputs, aquifer, blocks, filter)
-}
-
-pub(crate) fn apply_carving_mask_ref<
-=======
     apply_carving_mask_shared(
         chunk, mask, &rule, &mut None, inputs, aquifer, blocks, filter,
     )
@@ -91,7 +85,6 @@ pub(crate) fn apply_carving_mask_ref<
 /// `apply_carving_mask` with the rule compiled once for the chunks `shared`
 /// serves (`MaterialConditions::add_shared_rule`).
 pub fn apply_carving_mask_shared<
->>>>>>> c666da0c
     R: RandomSource,
     S: MaterialSurfaceQueries,
     B: TerrainBlockStates,
@@ -99,10 +92,7 @@ pub fn apply_carving_mask_shared<
     chunk: &mut TerrainChunk<'_, B>,
     mask: &CarvingMask,
     rule: &MaterialRule,
-<<<<<<< HEAD
-=======
     shared: &mut Option<CompiledSurfaceRule<R>>,
->>>>>>> c666da0c
     inputs: TopMaterialInputs<'_, R, S>,
     aquifer: &mut (impl TerrainAquifer + ?Sized),
     blocks: &CarvingBlocks,
@@ -114,11 +104,15 @@ where
     if mask.is_empty() {
         return Ok(());
     }
-<<<<<<< HEAD
+<<<<<<< OURS
     // Lazily initialize the material worker and compile the surface rule only
     // if a carved column actually exposes dirt beneath grass/mycelium. Most
     // underground caves never touch the surface, so this avoids compiling the
     // full Overworld material rule tree on the majority of carved chunks.
+||||||| BASE
+    // Restoring the dirt under a carved cell used to build a fresh material
+    // worker, compile the whole surface rule and allocate its bindings for every
+    // cell. One worker now serves the pass; only the 1x1x1 bindings move.
 =======
     // Most carved columns never expose dirt below grass/mycelium. When `shared`
     // is already compiled and has no eager density bindings, defer constructing
@@ -134,7 +128,7 @@ where
     // `shared` is `None` or has eager density bindings, initialize the worker
     // up front at `[0, 0, 0]` before any terrain write so invalid rules and
     // eager origin sampling errors still fail before mutating the chunk.
->>>>>>> c666da0c
+>>>>>>> THEIRS
     let TopMaterialInputs {
         generation,
         root,
@@ -142,13 +136,6 @@ where
         preliminary_surface,
         density_context,
     } = inputs;
-<<<<<<< HEAD
-    let mut deferred = Some((root, surface, preliminary_surface));
-    let mut worker_and_rule: Option<(
-        MaterialConditions<R, MaterialDensitySources<S>>,
-        usize,
-    )> = None;
-=======
     let defer_worker = shared
         .as_ref()
         .is_some_and(|compiled| !compiled.has_eager_density_bindings());
@@ -170,7 +157,6 @@ where
         top_worker = Some((worker, rule_id));
         None
     };
->>>>>>> c666da0c
     let cx = chunk.position().x.wrapping_shl(4);
     let cz = chunk.position().z.wrapping_shl(4);
     // Each dirt repair is evaluated right after the carve that exposed it,
@@ -203,38 +189,6 @@ where
             }
             let below = y.wrapping_sub(1);
             if found_surface && blocks.flags(chunk.block(x, below, z))? & 4 != 0 {
-<<<<<<< HEAD
-                let submerged = chunk.block_properties(state).has_fluid();
-                let (worker, compiled_rule) = match worker_and_rule.as_mut() {
-                    Some(pair) => {
-                        pair.0.retarget_surface_densities([x, below, z])?;
-                        pair
-                    }
-                    None => {
-                        let (root, surface, preliminary_surface) =
-                            deferred.take().expect("deferred worker inputs");
-                        let volume = DensityVolume::new([1; 3], [x, below, z], [1; 3])
-                            .map_err(|_| SurfaceError::InvalidVolume)?;
-                        let sources = MaterialDensitySources::new(
-                            surface,
-                            volume,
-                            preliminary_surface,
-                            SamplerContext::default(),
-                        )?;
-                        let mut worker = MaterialConditions::<R, _>::with_possible_biomes(
-                            generation, root, sources, None,
-                        );
-                        let compiled_rule = worker.add_rule_ref(rule)?;
-                        worker_and_rule.insert((worker, compiled_rule))
-                    }
-                };
-                let replacement = top_material_cell(
-                    worker,
-                    chunk,
-                    *compiled_rule,
-                    BlockPos::new(x, below, z),
-                    submerged,
-=======
                 repairs.push((below, chunk.block_properties(state).has_fluid()));
                 evaluate_repairs(
                     chunk,
@@ -246,7 +200,6 @@ where
                     &mut top_inputs,
                     rule,
                     shared,
->>>>>>> c666da0c
                 )?;
             }
         }

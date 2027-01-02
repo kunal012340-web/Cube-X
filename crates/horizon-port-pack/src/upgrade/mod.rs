@@ -278,11 +278,7 @@ pub fn read_pack(path: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
         }
     } else {
         let file = fs::File::open(path).map_err(|e| at(&e))?;
-<<<<<<< HEAD
-        let mut zip = zip::ZipArchive::new(file).map_err(|e| at(&e))?;
-=======
         let mut zip = crate::zip_intake::open(file).map_err(|e| at(&e))?;
->>>>>>> c666da0c
         let mut budget = crate::entry::Budget::archive();
         for i in 0..zip.len() {
             let mut entry = zip.by_index(i).map_err(|e| at(&e))?;
@@ -442,8 +438,6 @@ mod tests {
     }
 
     #[test]
-<<<<<<< HEAD
-=======
     fn a_spline_without_its_spline_is_ported_not_a_panic() {
         // A cache over a spline function the pack left without its "spline" field.
         let (v, _) = up(
@@ -454,7 +448,6 @@ mod tests {
     }
 
     #[test]
->>>>>>> c666da0c
     fn density_arguments_and_removed_types() {
         let (v, _) = up(
             "data/x/worldgen/density_function/f.json",

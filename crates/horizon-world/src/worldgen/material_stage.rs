@@ -400,18 +400,6 @@ pub fn build_surface<R: RandomSource, S: MaterialSurfaceQueries, B: TerrainBlock
 where
     R::Positional: Clone,
 {
-<<<<<<< HEAD
-    build_surface_ref(chunk, &rule, inputs, extensions)
-}
-
-pub(crate) fn build_surface_ref<
-    R: RandomSource,
-    S: MaterialSurfaceQueries,
-    B: TerrainBlockStates,
->(
-    chunk: &mut TerrainChunk<'_, B>,
-    rule: &MaterialRule,
-=======
     build_surface_shared(chunk, &rule, &mut None, inputs, extensions)
 }
 /// `build_surface` with the rule compiled once for the chunks `shared` serves
@@ -420,7 +408,6 @@ pub fn build_surface_shared<R: RandomSource, S: MaterialSurfaceQueries, B: Terra
     chunk: &mut TerrainChunk<'_, B>,
     rule: &MaterialRule,
     shared: &mut Option<CompiledSurfaceRule<R>>,
->>>>>>> c666da0c
     inputs: SurfaceInputs<'_, R, S>,
     extensions: &MaterialExtensions<R::Positional>,
 ) -> Result<(), SurfaceError>
@@ -473,10 +460,7 @@ where
 fn build_columns<R: RandomSource, S: MaterialSurfaceQueries, B: TerrainBlockStates>(
     chunk: &mut TerrainChunk<'_, B>,
     rule: &MaterialRule,
-<<<<<<< HEAD
-=======
     shared: &mut Option<CompiledSurfaceRule<R>>,
->>>>>>> c666da0c
     worker: &mut MaterialConditions<R, S>,
     extensions: &MaterialExtensions<R::Positional>,
     write_min_y: i32,
@@ -486,85 +470,6 @@ where
     R::Positional: Clone,
 {
     let min = chunk.min_y();
-<<<<<<< HEAD
-    let rule = worker.add_rule_ref(rule)?;
-    let variants = worker.surface_variants(rule)?;
-    let cx = chunk.position().x.wrapping_shl(4);
-    let cz = chunk.position().z.wrapping_shl(4);
-    // Prime WorldSurfaceWg once up front instead of checking on every column/neighbor read.
-    if chunk.heightmap(HeightmapType::WorldSurfaceWg).is_none() {
-        chunk.prime_heightmaps(&[HeightmapType::WorldSurfaceWg])?;
-    }
-    // One block-id buffer, refilled per column and kept across columns.
-    let mut cache = Vec::new();
-    for lx in 0..16 {
-        for lz in 0..16 {
-            let x = cx.wrapping_add(lx);
-            let z = cz.wrapping_add(lz);
-            let original_top = chunk
-                .heightmap(HeightmapType::WorldSurfaceWg)
-                .unwrap()
-                .first_available(lx, lz)
-                .map_err(TerrainError::from)?;
-            let biome = worker
-                .biome_at(BlockPos::new(x, original_top, z))?
-                .ok_or(MaterialRuleError::MissingBiome)?;
-            let is_badlands = biome.as_ref() == "minecraft:eroded_badlands";
-            if is_badlands {
-                extensions.eroded_badlands(
-                    &mut Column::new(
-                        chunk,
-                        x,
-                        z,
-                        write_min_y,
-                        write_max_y,
-                        original_top,
-                        &mut cache,
-                    ),
-                    x,
-                    z,
-                    original_top,
-                    min,
-                )?;
-            }
-            let hm = chunk.heightmap(HeightmapType::WorldSurfaceWg).unwrap();
-            let top = if is_badlands {
-                hm.first_available(lx, lz).map_err(TerrainError::from)?
-            } else {
-                original_top
-            };
-            let gx = hm
-                .first_available((lx + 1).min(15), lz)
-                .map_err(TerrainError::from)?
-                .wrapping_sub(
-                    hm.first_available((lx - 1).max(0), lz)
-                        .map_err(TerrainError::from)?,
-                );
-            let gz = hm
-                .first_available(lx, (lz + 1).min(15))
-                .map_err(TerrainError::from)?
-                .wrapping_sub(
-                    hm.first_available(lx, (lz - 1).max(0))
-                        .map_err(TerrainError::from)?,
-                );
-            worker.update_xz(x, z, gx, gz);
-            let mut above = 0i32;
-            let mut water = i32::MIN;
-            let mut bottom = i32::MAX;
-            let mut y = top;
-            let mut budget = 1 << 20;
-            let mut column = Column::new(chunk, x, z, write_min_y, write_max_y, top, &mut cache);
-            while y >= min {
-                tick(&mut budget)?;
-                let state = column.block(y)?;
-                let properties = column.chunk.block_properties(state);
-                if properties.is_air() {
-                    above = 0;
-                    water = i32::MIN;
-                } else if properties.has_fluid() {
-                    if water == i32::MIN {
-                        water = y.wrapping_add(1);
-=======
     let (mut variants, cached_slot) = worker.prepare_shared_surface(rule, shared)?;
     let cx = chunk.position().x.wrapping_shl(4);
     let cz = chunk.position().z.wrapping_shl(4);
@@ -631,7 +536,6 @@ where
                             min,
                         )?;
                         tops[cell_idx] = first_available(chunk, lx, lz)?;
->>>>>>> c666da0c
                     }
                     Some(biome)
                 } else {

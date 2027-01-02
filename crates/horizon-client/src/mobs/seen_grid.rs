@@ -397,89 +397,6 @@ impl SeenGrid {
     }
 }
 
-<<<<<<< HEAD
-const NEAR_INLINE_CAP: usize = 32;
-
-enum NearStorage {
-    Inline {
-        buf: [u32; NEAR_INLINE_CAP],
-        len: usize,
-        pos: usize,
-    },
-    Heap {
-        vec: Vec<u32>,
-        pos: usize,
-    },
-}
-
-impl NearStorage {
-    fn extend_from_slice(&mut self, slice: &[u32]) {
-        if slice.is_empty() {
-            return;
-        }
-        match self {
-            Self::Inline { buf, len, .. } => {
-                if *len + slice.len() <= NEAR_INLINE_CAP {
-                    buf[*len..*len + slice.len()].copy_from_slice(slice);
-                    *len += slice.len();
-                } else {
-                    let mut vec = Vec::with_capacity(*len + slice.len());
-                    vec.extend_from_slice(&buf[..*len]);
-                    vec.extend_from_slice(slice);
-                    *self = Self::Heap { vec, pos: 0 };
-                }
-            }
-            Self::Heap { vec, .. } => vec.extend_from_slice(slice),
-        }
-    }
-
-    fn sort_unstable(&mut self) {
-        match self {
-            Self::Inline { buf, len, .. } => {
-                if *len > 1 {
-                    buf[..*len].sort_unstable();
-                }
-            }
-            Self::Heap { vec, .. } => {
-                if vec.len() > 1 {
-                    vec.sort_unstable();
-                }
-            }
-        }
-    }
-}
-
-/// Ascending snapshot indices returned by [`SeenGrid::candidates_small`].
-pub struct NearIndices {
-    storage: NearStorage,
-}
-
-impl Iterator for NearIndices {
-    type Item = u32;
-
-    #[inline]
-    fn next(&mut self) -> Option<u32> {
-        match &mut self.storage {
-            NearStorage::Inline { buf, len, pos } => {
-                if *pos < *len {
-                    let v = buf[*pos];
-                    *pos += 1;
-                    Some(v)
-                } else {
-                    None
-                }
-            }
-            NearStorage::Heap { vec, pos } => {
-                if *pos < vec.len() {
-                    let v = vec[*pos];
-                    *pos += 1;
-                    Some(v)
-                } else {
-                    None
-                }
-            }
-        }
-=======
 fn merge_2(s0: &[u32], s1: &[u32], out: &mut Vec<u32>) {
     out.reserve(s0.len() + s1.len());
     let (mut i, mut j) = (0, 0);
@@ -564,7 +481,6 @@ impl super::BoxReach {
             Vec3::new(at.x - w, at.y - b, at.z - w),
             Vec3::new(at.x + w, at.y + h, at.z + w),
         )
->>>>>>> c666da0c
     }
 }
 

@@ -5,11 +5,12 @@
 //! be rerun, resumed and inspected. The work folder belongs to the user: the
 //! jars they downloaded and what is carried over from them stay there and
 //! are never uploaded or committed.
-<<<<<<< HEAD
+<<<<<<< OURS
 pub mod android_port;
+||||||| BASE
 =======
 mod biome_modifiers;
->>>>>>> c666da0c
+>>>>>>> THEIRS
 pub mod carry;
 pub mod check;
 pub mod classes;

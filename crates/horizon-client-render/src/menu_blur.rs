@@ -40,17 +40,11 @@ pub struct MenuBlur {
     groups: Vec<wgpu::BindGroup>,
     size: [u32; 2],
     format: wgpu::TextureFormat,
-<<<<<<< HEAD
-    pub cached_valid: bool,
-    pub cached_size: (u32, u32),
-    pub cached_radius: u8,
-=======
     /// Blur at half size (`new`'s `software`).
     half: bool,
     /// The frame size its targets had no room at (#13624): not tried again there until
     /// `release`.
     no_room: Option<[u32; 2]>,
->>>>>>> c666da0c
 }
 impl MenuBlur {
     /// `format` is the swapchain's; the blur works in its non-sRGB view. `software`:
@@ -150,65 +144,6 @@ impl MenuBlur {
             groups: Vec::new(),
             size: [0, 0],
             format,
-<<<<<<< HEAD
-            cached_valid: false,
-            cached_size: (0, 0),
-            cached_radius: 0,
-        }
-    }
-    pub fn invalidate(&mut self) {
-        self.cached_valid = false;
-    }
-    pub fn is_cached(&self, size: [u32; 2], radius: f32) -> bool {
-        let copy_size = (size[0].max(1), size[1].max(1));
-        let r = radius.round().clamp(0.0, 255.0) as u8;
-        self.cached_valid
-            && self.cached_size == copy_size
-            && self.cached_radius == r
-            && !self.targets.is_empty()
-    }
-    pub fn blit_cached(
-        &self,
-        queue: &wgpu::Queue,
-        encoder: &mut wgpu::CommandEncoder,
-        target: &wgpu::TextureView,
-    ) -> bool {
-        if !self.cached_valid || self.targets.is_empty() || self.groups.is_empty() {
-            return false;
-        }
-        let data = Uniform {
-            size_dir: [
-                self.cached_size.0.max(1) as f32,
-                self.cached_size.1.max(1) as f32,
-                0.0,
-                0.0,
-            ],
-            radius: [0.0, 0.0, 0.0, 0.0],
-        };
-        queue.write_buffer(&self.uniforms[0], 0, bytemuck::bytes_of(&data));
-        let attachments = [Some(wgpu::RenderPassColorAttachment {
-            view: target,
-            resolve_target: None,
-            depth_slice: None,
-            ops: wgpu::Operations {
-                load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                store: wgpu::StoreOp::Store,
-            },
-        })];
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("Menu blur cached blit"),
-            color_attachments: &attachments,
-            ..Default::default()
-        });
-        pass.set_pipeline(&self.pipeline);
-        pass.set_bind_group(0, &self.groups[0], &[]);
-        pass.draw(0..3, 0..1);
-        true
-    }
-    fn ensure(&mut self, device: &wgpu::Device, size: [u32; 2]) {
-        let size = [size[0].max(1), size[1].max(1)];
-        if self.size == size && !self.targets.is_empty() {
-=======
             half: software,
             no_room: None,
         }
@@ -232,12 +167,11 @@ impl MenuBlur {
     /// `ready` without its answer: the targets stay empty where there was no room.
     fn ensure(&mut self, device: &wgpu::Device, size: [u32; 2]) {
         if self.size == size && !self.targets.is_empty() || self.no_room == Some(size) {
->>>>>>> c666da0c
             return;
         }
         self.targets.clear();
         self.size = size;
-<<<<<<< HEAD
+<<<<<<< OURS
         self.cached_valid = false;
         let downscaled = if cfg!(target_os = "android") {
             [(size[0] / 3).max(1), (size[1] / 3).max(1)]
@@ -247,6 +181,9 @@ impl MenuBlur {
         self.targets = [size, downscaled]
             .into_iter()
             .map(|target_size| {
+||||||| BASE
+        self.targets = (0..2)
+            .map(|_| {
 =======
         let work = self.work_size(size);
         let sizes = if self.half {
@@ -270,7 +207,7 @@ impl MenuBlur {
         sizes
             .into_iter()
             .map(|size| {
->>>>>>> c666da0c
+>>>>>>> THEIRS
                 let texture = device.create_texture(&wgpu::TextureDescriptor {
                     label: Some("Menu blur target"),
                     size: wgpu::Extent3d {
@@ -291,32 +228,6 @@ impl MenuBlur {
                 let view = texture.create_view(&Default::default());
                 (texture, view)
             })
-<<<<<<< HEAD
-            .collect();
-        self.groups = (0..PASSES.len())
-            .map(|i| {
-                let source = &self.targets[i % 2].1;
-                device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("Menu blur pass"),
-                    layout: &self.layout,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: wgpu::BindingResource::TextureView(source),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 1,
-                            resource: wgpu::BindingResource::Sampler(&self.sampler),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 2,
-                            resource: self.uniforms[i].as_entire_binding(),
-                        },
-                    ],
-                })
-            })
-            .collect();
-=======
             .collect()
     }
     /// Give the targets' video memory back: no frame blurs until the next
@@ -324,7 +235,6 @@ impl MenuBlur {
     pub fn release(&mut self) {
         self.targets.clear();
         self.no_room = None;
->>>>>>> c666da0c
     }
     /// Blur `frame` (the swapchain texture) in place through `target`, its
     /// non-sRGB view, by `radius` pixels (`menuBackgroundBlurriness`).
@@ -341,18 +251,10 @@ impl MenuBlur {
         radius: f32,
         timing: Option<&mut crate::gfx::pack_timing::PassTiming>,
     ) {
-<<<<<<< HEAD
-        let copy_size = [
-            size[0].min(frame.width()).max(1),
-            size[1].min(frame.height()).max(1),
-        ];
-        self.ensure(device, copy_size);
-=======
         if !self.ready(device, size) {
             return;
         }
         let copy = self.source(device, size).0;
->>>>>>> c666da0c
         encoder.copy_texture_to_texture(
             frame.as_image_copy(),
             copy.as_image_copy(),
@@ -362,7 +264,7 @@ impl MenuBlur {
                 depth_or_array_layers: 1,
             },
         );
-<<<<<<< HEAD
+<<<<<<< OURS
         if radius < 0.5 {
             self.cached_valid = true;
             self.cached_size = (copy_size[0], copy_size[1]);
@@ -390,12 +292,8 @@ impl MenuBlur {
             } else {
                 radius
             };
-            let data = Uniform {
-                size_dir: [src_size[0] as f32, src_size[1] as f32, dir[0], dir[1]],
-                radius: [pass_radius, 0.0, 0.0, 0.0],
-            };
-            queue.write_buffer(&self.uniforms[i], 0, bytemuck::bytes_of(&data));
-            let output = if i + 1 == active_passes.len() {
+||||||| BASE
+        for (i, dir) in PASSES.iter().enumerate() {
 =======
         self.blur(device, queue, encoder, target, size, radius, timing);
     }
@@ -446,6 +344,7 @@ impl MenuBlur {
             );
         }
         for (i, dir) in PASSES.iter().enumerate() {
+>>>>>>> THEIRS
             let data = Uniform {
                 size_dir: [work[0] as f32, work[1] as f32, dir[0], dir[1]],
                 radius: [radius, 0.0, 0.0, 0.0],
@@ -453,30 +352,10 @@ impl MenuBlur {
             let source = &self.targets[i % 2].1;
             // The last pass writes the frame; from half size it samples up as it blurs.
             let output = if i + 1 == PASSES.len() {
->>>>>>> c666da0c
                 target
             } else {
                 &self.targets[(i + 1) % 2].1
             };
-<<<<<<< HEAD
-            let attachments = [Some(wgpu::RenderPassColorAttachment {
-                view: output,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                    store: wgpu::StoreOp::Store,
-                },
-            })];
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("Menu blur pass"),
-                color_attachments: &attachments,
-                ..Default::default()
-            });
-            pass.set_pipeline(&self.pipeline);
-            pass.set_bind_group(0, &self.groups[i], &[]);
-            pass.draw(0..3, 0..1);
-=======
             self.pass(
                 device,
                 queue,
@@ -487,7 +366,6 @@ impl MenuBlur {
                 output,
                 timing.as_deref_mut(),
             );
->>>>>>> c666da0c
         }
         encoder.copy_texture_to_texture(
             frame.as_image_copy(),

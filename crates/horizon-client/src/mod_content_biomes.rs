@@ -7,12 +7,7 @@
 //!
 //! They rewrite the biomes' `features` lists and
 //! `minecraft:gameplay/natural_mob_spawns` attributes when the content root
-<<<<<<< HEAD
-//! builds: an added feature goes at the end of its step's list, as NeoForge
-//! adds it, and the generator orders every biome's lists as vanilla's
-=======
 //! builds: an added feature goes at the end of its step's list, and the generator orders every biome's lists as vanilla's
->>>>>>> c666da0c
 //! `FeatureSorter` does; an added spawner goes at the end of its entity type's
 //! spawn category with `minCount` and `maxCount` converted to 26.3's `count`.
 //! Biomes no modifier names keep their text byte for byte, and a root with no
@@ -20,10 +15,7 @@
 //! and their random seeds.
 use super::{J, Result};
 use horizon_world::worldgen::structure::start::STEPS;
-<<<<<<< HEAD
-=======
 use serde::Deserialize;
->>>>>>> c666da0c
 use serde_json::{Number, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -38,20 +30,13 @@ pub(super) fn is_modifier(file: &str) -> bool {
 
 /// One mob spawner entry in an `add_spawns` modifier.
 #[derive(Debug, PartialEq)]
-<<<<<<< HEAD
-struct Spawner {
-    entity: String,
-=======
 pub(super) struct Spawner {
     pub entity: String,
->>>>>>> c666da0c
     weight: i64,
     min_count: i64,
     max_count: i64,
 }
 
-<<<<<<< HEAD
-=======
 impl Spawner {
     /// The canonical 26.3 weighted spawn entry, shared by biome and structure modifiers.
     pub(super) fn entry(&self) -> J {
@@ -72,7 +57,6 @@ impl Spawner {
     }
 }
 
->>>>>>> c666da0c
 /// What a modifier does to its biomes.
 #[derive(Debug, PartialEq)]
 enum Action {
@@ -92,15 +76,6 @@ enum Action {
     },
     /// Takes these entity types out of `spawn_costs`.
     RemoveSpawnCosts(Value),
-<<<<<<< HEAD
-}
-
-impl Action {
-    fn is_add(&self) -> bool {
-        matches!(
-            self,
-            Self::AddFeatures { .. } | Self::AddSpawns(_) | Self::AddSpawnCosts { .. }
-=======
     /// Appends configured carvers to the biome's `carvers` (`add_carvers`).
     AddCarvers { carvers: Value },
     /// Takes configured carvers out of the biome's `carvers` (`remove_carvers`).
@@ -322,7 +297,6 @@ impl Action {
                 | Self::AddSpawns(_)
                 | Self::AddSpawnCosts { .. }
                 | Self::AddCarvers { .. }
->>>>>>> c666da0c
         )
     }
 }
@@ -332,11 +306,7 @@ impl Action {
 pub(super) struct Modifier {
     /// `<mod>: <file>`, for errors.
     name: String,
-<<<<<<< HEAD
-    biomes: Value,
-=======
     biomes: Selector,
->>>>>>> c666da0c
     action: Action,
     /// The mod, the file and its text, kept in the content root so the
     /// modifier is applied again over a world's data packs (`over_packs`).
@@ -353,11 +323,7 @@ fn step(v: &Value) -> std::result::Result<usize, String> {
 }
 
 /// One NeoForge `SpawnerData` object from `spawners`.
-<<<<<<< HEAD
-fn spawner(v: &Value) -> std::result::Result<Spawner, String> {
-=======
 pub(super) fn spawner(v: &Value) -> std::result::Result<Spawner, String> {
->>>>>>> c666da0c
     let o = v.as_object().ok_or("spawner: not an object")?;
     let entity = o
         .get("type")
@@ -366,10 +332,7 @@ pub(super) fn spawner(v: &Value) -> std::result::Result<Spawner, String> {
     let int = |k: &str| {
         o.get(k)
             .and_then(Value::as_i64)
-<<<<<<< HEAD
-=======
             .filter(|value| i32::try_from(*value).is_ok())
->>>>>>> c666da0c
             .ok_or_else(|| format!("spawner: no {k}"))
     };
     let weight = int("weight")?;
@@ -396,11 +359,7 @@ pub(super) fn spawner(v: &Value) -> std::result::Result<Spawner, String> {
 
 impl Modifier {
     /// The modifier in `text`; `None` for `neoforge:none`, which does nothing,
-<<<<<<< HEAD
-    /// and for a type Horizon doesn't read yet (`add_carvers`, a mod's own
-=======
     /// and for a type Horizon doesn't read yet (a mod's own
->>>>>>> c666da0c
     /// serializer), which is skipped with a line in `warnings`: real mods ship
     /// those beside their feature and spawn modifiers, and one must not drop
     /// every content mod.
@@ -469,12 +428,6 @@ impl Modifier {
                 }
             }
             "remove_spawn_costs" => Action::RemoveSpawnCosts(field("entity_types")?),
-<<<<<<< HEAD
-            other => {
-                warnings.push(at(format!(
-                    "biome modifier type {other:?} skipped: only feature, spawn and none \
-                     modifiers are read"
-=======
             "add_carvers" => Action::AddCarvers {
                 carvers: field("carvers")?,
             },
@@ -492,17 +445,12 @@ impl Modifier {
                 warnings.push(at(format!(
                     "biome modifier type {other:?} skipped: only feature, spawn, carver, \
                      horizon:modify_biome and none modifiers are read"
->>>>>>> c666da0c
                 )));
                 return Ok(None);
             }
         };
         Ok(Some(Self {
-<<<<<<< HEAD
-            biomes: field("biomes")?,
-=======
             biomes: Selector::read(field("biomes")?, true).map_err(at)?,
->>>>>>> c666da0c
             action,
             name,
             source: [mod_id.to_owned(), file.to_owned(), text.to_owned()],
@@ -884,24 +832,6 @@ impl Selector {
 }
 
 /// Applies `modifiers` to the biome bundle `biomes` (id → the biome's text):
-<<<<<<< HEAD
-/// every addition first, then every removal, each in mod and file order (as
-/// NeoForge's add phase runs before its remove phase). A modifier naming a
-/// biome, feature, entity type or tag the root doesn't have (another mod's, a
-/// `#c:` convention tag) is skipped with a line in `warnings`, as NeoForge
-/// skips a holder set it can't resolve, instead of dropping every content mod.
-pub(super) fn apply(
-    biomes: &mut J,
-    modifiers: &[Modifier],
-    biome_reg: &Registry<'_>,
-    feature_reg: &Registry<'_>,
-    entity_reg: &Registry<'_>,
-    entity_categories: &BTreeMap<String, String>,
-    warnings: &mut Vec<String>,
-) -> Result<Vec<(String, String)>> {
-    let adds = modifiers.iter().filter(|m| m.action.is_add());
-    let removes = modifiers.iter().filter(|m| !m.action.is_add());
-=======
 /// every addition first, then every removal, then every `horizon:modify_biome`, each in mod and file order. A modifier naming a
 /// biome, feature, entity type or tag the root doesn't have (another mod's, a
 /// `#c:` convention tag) is skipped with a line in `warnings`, instead of dropping every content mod.
@@ -924,18 +854,10 @@ pub(super) fn apply(
         .filter(|m| !m.action.is_add() && !m.action.is_modify());
     // NeoForge's MODIFY phase follows ADD and REMOVE.
     let modifies = modifiers.iter().filter(|m| m.action.is_modify());
->>>>>>> c666da0c
     // Each biome changed, parsed once, in the bundle's order.
     let mut changed: BTreeMap<String, J> = BTreeMap::new();
     for m in adds.chain(removes).chain(modifies) {
         let at = |e: String| format!("{}: {e}", m.name);
-<<<<<<< HEAD
-        let resolved: std::result::Result<(Vec<String>, Vec<String>), String> =
-            biome_reg.resolve(&m.biomes).and_then(|targets| {
-                let ids = match &m.action {
-                    Action::AddFeatures { features, .. }
-                    | Action::RemoveFeatures { features, .. } => feature_reg.resolve(features)?,
-=======
         let resolved: std::result::Result<(Vec<String>, Vec<String>), String> = m
             .biomes
             .resolve(biome_reg, Some(biomes))
@@ -947,7 +869,6 @@ pub(super) fn apply(
                         carver_reg.resolve(carvers)?
                     }
                     Action::Modify(_) => Vec::new(),
->>>>>>> c666da0c
                     Action::AddSpawns(spawners) => {
                         if let Some(s) = spawners
                             .iter()
@@ -983,15 +904,12 @@ pub(super) fn apply(
                     e.insert(serde_json::from_str(text).map_err(|e| at(format!("{biome}: {e}")))?)
                 }
             };
-<<<<<<< HEAD
-=======
             if matches!(
                 m.action,
                 Action::AddCarvers { .. } | Action::RemoveCarvers { .. }
             ) {
                 super::carver_registry::expand(doc, carver_reg)?;
             }
->>>>>>> c666da0c
             edit(doc, &m.action, &ids, entity_categories)
                 .map_err(|e| at(format!("{biome}: {e}")))?;
         }
@@ -1001,8 +919,6 @@ pub(super) fn apply(
         let text = serde_json::to_string(&doc)?;
         biomes.set(&id, J::Str(text.clone()));
         out.push((id, text));
-<<<<<<< HEAD
-=======
     }
     Ok(out)
 }
@@ -1118,37 +1034,10 @@ fn edit_carvers(biome: &mut J, add: bool, carvers: &[String]) -> std::result::Re
         }
     } else {
         list.retain(|v| !held(v).is_some_and(|h| carvers.contains(&h)));
->>>>>>> c666da0c
     }
     Ok(out)
 }
 
-<<<<<<< HEAD
-/// One modifier's change to one biome.
-fn edit(
-    biome: &mut J,
-    action: &Action,
-    ids: &[String],
-    entity_categories: &BTreeMap<String, String>,
-) -> std::result::Result<(), String> {
-    match action {
-        Action::AddFeatures { step, .. } => {
-            edit_features(biome, std::slice::from_ref(step), true, ids)
-        }
-        Action::RemoveFeatures { steps, .. } => edit_features(biome, steps, false, ids),
-        Action::AddSpawns(spawners) => add_spawns(biome, spawners, entity_categories),
-        Action::RemoveSpawns(_) => remove_spawns(biome, ids),
-        Action::AddSpawnCosts {
-            energy_budget,
-            charge,
-            ..
-        } => add_spawn_costs(biome, ids, energy_budget, charge),
-        Action::RemoveSpawnCosts(_) => remove_spawn_costs(biome, ids),
-    }
-}
-
-=======
->>>>>>> c666da0c
 /// One feature modifier's change to one biome's `features` (a list per step).
 fn edit_features(
     biome: &mut J,
@@ -1262,30 +1151,11 @@ fn add_spawns(
         let Some(J::Arr(list)) = by_cat.get_mut(cat) else {
             return Err(format!("spawns_by_category.{cat}: not a list"));
         };
-<<<<<<< HEAD
-        let count = if s.min_count == s.max_count {
-            J::Num(s.min_count.into())
-        } else {
-            J::Obj(vec![
-                ("type".into(), J::Str("minecraft:uniform".into())),
-                ("min_inclusive".into(), J::Num(s.min_count.into())),
-                ("max_inclusive".into(), J::Num(s.max_count.into())),
-            ])
-        };
-        list.push(J::Obj(vec![
-            ("type".into(), J::Str(s.entity.clone())),
-            ("count".into(), count),
-            ("weight".into(), J::Num(s.weight.into())),
-        ]));
-=======
         list.push(s.entry());
->>>>>>> c666da0c
     }
     Ok(())
 }
 
-<<<<<<< HEAD
-=======
 /// Remove entity ids from a canonical weighted spawn list.
 pub(super) fn remove_entities(entries: &mut Vec<J>, entities: &[String]) {
     entries.retain(|entry| {
@@ -1296,7 +1166,6 @@ pub(super) fn remove_entities(entries: &mut Vec<J>, entities: &[String]) {
     });
 }
 
->>>>>>> c666da0c
 fn remove_spawns(biome: &mut J, entities: &[String]) -> std::result::Result<(), String> {
     let Some(nat) = biome
         .get_mut("attributes")
@@ -1319,16 +1188,7 @@ fn remove_spawns(biome: &mut J, entities: &[String]) -> std::result::Result<(), 
         let J::Arr(entries) = list else {
             return Err(format!("spawns_by_category.{cat}: not a list"));
         };
-<<<<<<< HEAD
-        entries.retain(|entry| {
-            entry
-                .get("type")
-                .and_then(J::as_str)
-                .is_none_or(|t| !entities.contains(&full(t)))
-        });
-=======
         remove_entities(entries, entities);
->>>>>>> c666da0c
     }
     Ok(())
 }
@@ -1382,8 +1242,6 @@ fn remove_spawn_costs(biome: &mut J, entities: &[String]) -> std::result::Result
     entries.retain(|(k, _)| !entities.contains(&full(k)));
     Ok(())
 }
-<<<<<<< HEAD
-=======
 
 /// Writes the state a content build saves for `biome_modifiers_over_packs` (the modifiers and
 /// the registries packs leave alone) and, when a file modifier changed the biomes, the biome
@@ -1499,4 +1357,3 @@ mod removal_cycles {
         }
     }
 }
->>>>>>> c666da0c

@@ -583,10 +583,6 @@ impl<R: RandomSource> Compiled<R> {
         );
         let kind = match condition {
             MaterialCondition::BiomeTag(tag) => {
-<<<<<<< HEAD
-                if depth + 1 >= 256 {
-                    return Err(DecodeError::Field("material condition depth"));
-=======
                 return Self::compile(
                     MaterialCondition::Biome(tag.members().to_vec()),
                     root,
@@ -659,7 +655,6 @@ impl<R: RandomSource> Compiled<R> {
                         }
                         None => Kind::Biome(names),
                     }
->>>>>>> c666da0c
                 }
                 Self::compile_biome_names(tag.members(), context)?
             }

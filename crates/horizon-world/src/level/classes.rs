@@ -12,15 +12,7 @@ macro_rules! classes {
         pub enum Class { $($name,)* }
         impl Class {
             pub const ALL: &'static [Class] = &[$(Class::$name,)*];
-<<<<<<< HEAD
-            pub const fn as_str(self) -> &'static str {
-                match self {
-                    $(Class::$name => stringify!($name),)*
-                }
-            }
-=======
             pub fn tag(self) -> &'static str { match self { $(Self::$name => $tag,)* } }
->>>>>>> c666da0c
             pub fn from_java(name: &str) -> Option<Self> {
                 match name { $($java => Some(Class::$name),)* _ => None }
             }

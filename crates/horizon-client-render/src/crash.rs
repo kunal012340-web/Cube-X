@@ -225,9 +225,6 @@ impl Report {
         for line in self.stack.lines() {
             let _ = writeln!(out, "\tat {line}");
         }
-<<<<<<< HEAD
-        let _ = writeln!(out, "\n-- System Details --");
-=======
         let _ = writeln!(
             out,
             "\n\nA detailed walkthrough of the error, its code path and all known details is as follows:"
@@ -244,7 +241,6 @@ impl Report {
             let _ = writeln!(out);
         }
         let _ = writeln!(out, "-- System Details --");
->>>>>>> c666da0c
         let _ = writeln!(out, "Details:");
         let _ = writeln!(out, "\tThread: {}", self.thread);
         for (k, v) in &self.details {
@@ -269,9 +265,6 @@ impl Report {
     }
 }
 
-<<<<<<< HEAD
-/// `0.1.0` or `0.1.0 (abc1234)` when built with a commit id.
-=======
 /// `ClientCommonPacketListenerImpl.storeDisconnectionReport`: the exception that ended the
 /// connection, as a "Packet handling error" report (`ReportType.NETWORK_PROTOCOL_ERROR`) in
 /// `game_dir/debug`, with the server's bug reporting link as an extra comment when it sent one.
@@ -331,7 +324,6 @@ fn write_disconnect_report(
 /// The release this binary is (`v0.2.3`); a nightly's label (`Nightly 2026-10-28 · 0c02067`); for a
 /// release from before 0.2, its tag and the client's crate version; for a build from source, that
 /// version alone.
->>>>>>> c666da0c
 pub fn version() -> String {
     let base = env!("CARGO_PKG_VERSION");
     match option_env!("HORIZON_GIT_SHA") {
@@ -341,9 +333,6 @@ pub fn version() -> String {
 }
 
 pub fn release_tag() -> Option<String> {
-<<<<<<< HEAD
-    option_env!("HORIZON_GIT_SHA").map(|sha| sha.to_owned())
-=======
     if let Some(nightly) = horizon_core::release::nightly_version() {
         return Some(nightly);
     }
@@ -354,26 +343,12 @@ pub fn release_tag() -> Option<String> {
     let folder = exe.parent()?.file_name()?.to_str()?;
     (folder.starts_with('v') && folder[1..].starts_with(|c: char| c.is_ascii_digit()))
         .then(|| folder.to_owned())
->>>>>>> c666da0c
 }
 
 fn read(path: &str) -> Option<String> {
     std::fs::read_to_string(path).ok()
 }
 
-<<<<<<< HEAD
-fn command_output(program: &str, args: &[&str]) -> Option<String> {
-    let out = std::process::Command::new(program).args(args).output().ok()?;
-    out.status
-        .success()
-        .then(|| String::from_utf8_lossy(&out.stdout).trim().to_owned())
-        .filter(|s| !s.is_empty())
-}
-
-/// `linux (x86_64) version Ubuntu 24.04 LTS, kernel 6.8.0-45-generic`
-pub fn operating_system() -> String {
-    let arch = std::env::consts::ARCH;
-=======
 /// The build's architecture, and the machine's after "on" when it emulates the build.
 fn arch_label(build: &str, machine: &str) -> String {
     if build == machine {
@@ -386,7 +361,6 @@ fn arch_label(build: &str, machine: &str) -> String {
 /// `PRETTY_NAME` of /etc/os-release and the kernel, or the system's own version string.
 pub(crate) fn operating_system() -> String {
     let arch = arch_label(std::env::consts::ARCH, machine_arch());
->>>>>>> c666da0c
     let version = if cfg!(target_os = "linux") {
         let name = read("/etc/os-release").and_then(|t| {
             t.lines()
@@ -820,24 +794,10 @@ fn payload_text(payload: &(dyn std::any::Any + Send)) -> String {
 
 fn panic_message(info: &std::panic::PanicHookInfo) -> String {
     let text = payload_text(info.payload());
-<<<<<<< HEAD
-    let mut msg = match info.location() {
-        Some(at) => format!("panicked at {at}:\n{text}"),
-        None => format!("panicked:\n{text}"),
-    };
-    if let Some(call) = NATIVE_MOD_CALL.with(Cell::get) {
-        match call.id {
-            Some(id) => msg.push_str(&format!("\nin native mod {id}, hook {}", call.hook)),
-            None => msg.push_str(&format!("\nin native mod #{}, hook {}", call.index, call.hook)),
-        }
-    }
-    msg
-=======
     attributed(match info.location() {
         Some(at) => format!("panicked at {at}:\n{text}"),
         None => format!("panicked:\n{text}"),
     })
->>>>>>> c666da0c
 }
 
 /// A `std::backtrace` as one line a frame, `function (file:line:col)`. Captured in a panic hook
@@ -1120,13 +1080,6 @@ pub fn debug_crash_after() -> Option<std::time::Duration> {
 #[cfg(test)]
 mod tests {
     use super::*;
-<<<<<<< HEAD
-    use chrono::TimeZone;
-
-    fn sample() -> Report {
-        Report {
-            time: Local.with_ymd_and_hms(2026, 10, 14, 9, 5, 7).unwrap(),
-=======
     use mod_api::__private::game::*;
 
     /// The panic hook is process-wide: tests that swap it hold this so they never overlap.
@@ -1531,7 +1484,6 @@ mod tests {
         Report {
             time: chrono::TimeZone::with_ymd_and_hms(&Local, 2026, 10, 14, 9, 5, 7).unwrap(),
             headers: Vec::new(),
->>>>>>> c666da0c
             description: "Unexpected error".into(),
             error: "panicked at crates/horizon-client/src/game.rs:42:5:\nboom".into(),
             stack: "horizon_client::game::tick (crates/horizon-client/src/game.rs:42:5)\n\
@@ -1679,22 +1631,6 @@ mod tests {
     }
 
     #[test]
-<<<<<<< HEAD
-    fn contain_catches_a_panic_and_returns_its_message() {
-        assert_eq!(contain(|| 2 + 2), Ok(4));
-        let err = contain(|| -> i32 { panic!("bad shader") }).unwrap_err();
-        assert!(err.contains("bad shader"), "{err}");
-        // After `contain` returns, this thread is no longer inside it.
-        assert_eq!(CONTAINED.with(Cell::get), 0);
-        // Nested `contain` works too.
-        let outer = contain(|| {
-            let inner = contain(|| -> i32 { panic!("inner") });
-            assert!(inner.is_err());
-            7
-        });
-        assert_eq!(outer, Ok(7));
-        assert_eq!(CONTAINED.with(Cell::get), 0);
-=======
     fn a_panic_becomes_a_report() {
         // A real panic through a hook, as the game's would be.
         let caught = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
@@ -1755,7 +1691,6 @@ mod tests {
                 .ends_with("-client.txt")
         );
         let _ = std::fs::remove_dir_all(&home);
->>>>>>> c666da0c
     }
 
     struct Quiet;

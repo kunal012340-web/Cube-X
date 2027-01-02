@@ -242,14 +242,10 @@ fn names(zip: &crate::zip_intake::Archive<fs::File>) -> Result<Vec<String>, Stri
         .map_err(|e| e.to_string())
 }
 
-<<<<<<< HEAD
-fn read_json(zip: &mut zip::ZipArchive<fs::File>, name: &str) -> Result<Option<Value>, String> {
-=======
 fn read_json(
     zip: &mut crate::zip_intake::Archive<fs::File>,
     name: &str,
 ) -> Result<Option<Value>, String> {
->>>>>>> c666da0c
     let Ok(entry) = zip.by_name(name) else {
         return Ok(None);
     };

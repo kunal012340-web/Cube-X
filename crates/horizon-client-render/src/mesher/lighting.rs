@@ -116,9 +116,6 @@ pub(super) fn cardinal(nether: bool, face: D) -> f32 {
         D::West | D::East => 0.6,
     }
 }
-<<<<<<< HEAD
-#[inline]
-=======
 /// A face's brightness when a shader pack lights the faces (`Mesher::shader_pack_lighting`): no
 /// directional shading, every face at the dimension's up-face value (1.0, the Nether's 0.9).
 /// Our probe pack's Iris 1.11.7 values fit this: 0.9 on every Nether face, 1.0 in the overworld.
@@ -134,7 +131,6 @@ const NORMALS: [[i32; 3]; 6] = [
     [-1, 0, 0],
     [1, 0, 0],
 ];
->>>>>>> c666da0c
 fn normal(face: D) -> [i32; 3] {
     NORMALS[face as usize]
 }
@@ -143,16 +139,10 @@ pub(super) fn step(p: [i32; 3], face: D) -> [i32; 3] {
     let n = normal(face);
     [p[0] + n[0], p[1] + n[1], p[2] + n[2]]
 }
-<<<<<<< HEAD
-#[inline]
-fn state<'a>(pad: &Padded, info: &'a [Info], p: [i32; 3]) -> &'a Info {
-    &info[pad.blocks[pi(p[0], p[1], p[2])] as usize]
-=======
 /// The block state of the padded cell at index `i` (see `pi`, `step_index`).
 #[inline]
 pub(super) fn state_at<'a>(pad: &Padded, info: &'a [Info], i: usize) -> &'a Info {
     &info[pad.blocks[i] as usize]
->>>>>>> c666da0c
 }
 /// `LightCoordsUtil.getLightCoords`: light at `p` as seen through `state`
 /// (block level << 4 | sky level << 20).
@@ -209,14 +199,9 @@ fn weighted_blend(c: [u32; 4], w: [f32; 4]) -> u32 {
     };
     channel(0) | channel(16) << 16
 }
-<<<<<<< HEAD
-/// `ARGB.gray` channel: `Mth.floor(brightness * 255)`.
-#[inline]
-=======
 /// `ARGB.gray` channel: `Mth.floor(brightness * 255)`. Without the `floorf`
 /// call x86-64's baseline instruction set makes of `f32::floor`: truncation,
 /// one lower where that rounded a negative value up (saturating as `as` does).
->>>>>>> c666da0c
 pub(super) fn gray(brightness: f32) -> i32 {
     let v = brightness * 255.0;
     let whole = v as i32;
@@ -364,57 +349,6 @@ const ADJACENCY: [Adjacency; 6] = [
     adjacency(D::West),
     adjacency(D::East),
 ];
-<<<<<<< HEAD
-/// `prepareQuadShape`: the quad's bounds, whether it is partial (smaller than
-/// the block face) and whether it is cubic (flush with the block boundary, or
-/// flat on a full collision shape).
-struct Shape {
-    bounds: [f32; 12],
-    partial: bool,
-    cubic: bool,
-}
-#[inline]
-fn shape(positions: &[[f32; 3]; 4], face: D, full: bool) -> Shape {
-    let (mut min, mut max) = ([32f32; 3], [-32f32; 3]);
-    for p in positions {
-        for i in 0..3 {
-            min[i] = min[i].min(p[i]);
-            max[i] = max[i].max(p[i]);
-        }
-    }
-    let (lo, hi) = (1.0e-4f32, 0.9999f32);
-    let is_partial = |a: usize, b: usize| min[a] >= lo || min[b] >= lo || max[a] <= hi || max[b] <= hi;
-    let (partial, cubic) = match face {
-        D::Down => (is_partial(0, 2), min[1] == max[1] && (min[1] < lo || full)),
-        D::Up => (is_partial(0, 2), min[1] == max[1] && (max[1] > hi || full)),
-        D::North => (is_partial(0, 1), min[2] == max[2] && (min[2] < lo || full)),
-        D::South => (is_partial(0, 1), min[2] == max[2] && (max[2] > hi || full)),
-        D::West => (is_partial(1, 2), min[0] == max[0] && (min[0] < lo || full)),
-        D::East => (is_partial(1, 2), min[0] == max[0] && (max[0] > hi || full)),
-    };
-    let mut bounds = [0f32; 12];
-    if partial {
-        bounds[WEST as usize] = min[0];
-        bounds[FLIP_WEST as usize] = 1.0 - min[0];
-        bounds[EAST as usize] = max[0];
-        bounds[FLIP_EAST as usize] = 1.0 - max[0];
-        bounds[DOWN as usize] = min[1];
-        bounds[FLIP_DOWN as usize] = 1.0 - min[1];
-        bounds[UP as usize] = max[1];
-        bounds[FLIP_UP as usize] = 1.0 - max[1];
-        bounds[NORTH as usize] = min[2];
-        bounds[FLIP_NORTH as usize] = 1.0 - min[2];
-        bounds[SOUTH as usize] = max[2];
-        bounds[FLIP_SOUTH as usize] = 1.0 - max[2];
-    }
-    Shape {
-        bounds,
-        partial,
-        cubic,
-    }
-}
-=======
->>>>>>> c666da0c
 /// `prepareQuadFlat` for a quad without a cull face: light from the
 /// neighbour when the quad is flush with the face (cubic), else from the block
 /// itself. `shape` is the quad's baked [`QuadShape`].
@@ -578,19 +512,11 @@ fn compute_ao<T: AoTable>(
     let cell = pi(pos[0], pos[1], pos[2]) as isize;
     let base = if cubic { cell + samples.step } else { cell };
     let adjacency = &ADJACENCY[face as usize];
-<<<<<<< HEAD
-    let corner = |i: usize| step(base, adjacency.corners[i]);
-    let sample = |p: [i32; 3]| {
-        let idx = pi(p[0], p[1], p[2]);
-        let s = &info[pad.blocks[idx] as usize];
-        (packed_coords(s, pad.light[idx]), s.shade)
-=======
     let corner = |i: usize| base + samples.corners[i];
     let sample = |i: isize| {
         let i = i as usize;
         let s = table.state_at(pad, i);
         (T::coords(s, pad.light[i]), T::shade(s))
->>>>>>> c666da0c
     };
     let (light0, shade0) = sample(corner(0));
     let (light1, shade1) = sample(corner(1));
@@ -609,29 +535,16 @@ fn compute_ao<T: AoTable>(
     let (light03, shade03) = diagonal(0, 3, p3 || p0);
     let (light12, shade12) = diagonal(1, 2, p2 || p1);
     let (light13, shade13) = diagonal(1, 3, p3 || p1);
-<<<<<<< HEAD
-    let next = step(pos, face);
-    let next_idx = pi(next[0], next[1], next[2]);
-    let next_state = &info[pad.blocks[next_idx] as usize];
-    let light_center = if shape.cubic || !next_state.solid {
-        packed_coords(next_state, pad.light[next_idx])
-=======
     let next = (cell + samples.step) as usize;
     let next_state = table.state_at(pad, next);
     let light_center = if cubic || !T::solid(next_state) {
         T::coords(next_state, pad.light[next])
->>>>>>> c666da0c
     } else {
         T::coords(own, pad.light[cell as usize])
     };
-<<<<<<< HEAD
-    let shade_center = if shape.cubic {
-        next_state.shade
-=======
     // For a cubic quad `next_state` is already the state at `base`.
     let shade_center = if cubic {
         T::shade(next_state)
->>>>>>> c666da0c
     } else {
         T::shade(own)
     };

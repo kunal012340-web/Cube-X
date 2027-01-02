@@ -31,7 +31,7 @@ pub struct Faces {
 }
 
 impl Faces {
-<<<<<<< HEAD
+<<<<<<< OURS
     pub fn load(root: &Path) -> Self {
         let faces = Self::try_load(root).unwrap_or_else(|error| {
             log::warn!("Horizon: title panorama unavailable ({error})");
@@ -80,6 +80,15 @@ impl Faces {
         self.size = side;
         self.pixels = pixels;
         self
+||||||| BASE
+    pub fn load(root: &Path) -> Self {
+        Self::try_load(root).unwrap_or_else(|error| {
+            log::warn!("Horizon: title panorama unavailable ({error})");
+            Self {
+                size: 1,
+                pixels: [96, 110, 111, 255].repeat(6),
+            }
+        })
 =======
     /// The title artwork of `root` (the active resource source) over `defaults` (the
     /// game's own resources). `CubeMapTexture` registers each face with the
@@ -95,7 +104,7 @@ impl Faces {
             );
             Self::colour([96, 110, 111, 255])
         })
->>>>>>> c666da0c
+>>>>>>> THEIRS
     }
 
     /// A one-texel cube of one colour.
@@ -235,7 +244,7 @@ pub(super) struct Panorama {
     layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     uniform: wgpu::Buffer,
-<<<<<<< HEAD
+<<<<<<< OURS
     vertices: wgpu::Buffer,
 }
 
@@ -258,11 +267,12 @@ fn cube_vertices() -> [[f32; 3]; 36] {
         0, 4, 5, 0, 5, 1,
     ]
     .map(|i| corners[i])
+||||||| BASE
 =======
     faces: Arc<Faces>,
     /// The cube and its bindings, while the title screen shows.
     cube: Option<wgpu::BindGroup>,
->>>>>>> c666da0c
+>>>>>>> THEIRS
 }
 
 impl Panorama {
@@ -378,12 +388,8 @@ impl Panorama {
             layout,
             sampler,
             uniform,
-<<<<<<< HEAD
-            vertices,
-=======
             faces,
             cube: None,
->>>>>>> c666da0c
         }
     }
 
@@ -483,12 +489,7 @@ impl Panorama {
             return;
         };
         pass.set_pipeline(&self.pipeline);
-<<<<<<< HEAD
-        pass.set_bind_group(0, &self.group, &[]);
-        pass.set_vertex_buffer(0, self.vertices.slice(..));
-=======
         pass.set_bind_group(0, cube, &[]);
->>>>>>> c666da0c
         pass.draw(0..36, 0..1);
     }
 }
@@ -603,30 +604,7 @@ mod tests {
     }
 
     #[test]
-<<<<<<< HEAD
-    fn reduced_panorama_preserves_face_order_and_colours() {
-        let faces = Faces {
-            size: 4,
-            pixels: (0..6u8)
-                .flat_map(|face| [face, face + 10, face + 20, 255].repeat(16))
-                .collect(),
-        }
-        .reduced(2);
-        assert_eq!(faces.size, 2);
-        assert_eq!(faces.pixels.len(), 6 * 2 * 2 * 4);
-        for (face, pixels) in faces.pixels.chunks_exact(16).enumerate() {
-            assert!(
-                pixels
-                    .chunks_exact(4)
-                    .all(|rgba| rgba == [face as u8, face as u8 + 10, face as u8 + 20, 255])
-            );
-        }
-    }
-
-    #[test]
-=======
     #[ignore = "daily"]
->>>>>>> c666da0c
     fn original_resolution_texels_and_vanilla_cube_orientation_are_preserved() {
         let f = Fixture::new(1024);
         let faces = Faces::try_load(

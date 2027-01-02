@@ -3751,12 +3751,6 @@ impl MovementBlockProvider for WorldBlocks<'_> {
     }
 }
 
-<<<<<<< HEAD
-#[inline(never)]
-pub fn native_living_jump(entity: u32, kind: &str) {
-    crate::native_client_hooks::living_jump(entity, kind);
-}
-=======
 fn block_factor_at(
     world: &World,
     properties: &BoundMovementProperties,
@@ -4097,4 +4091,3 @@ impl crate::block_contact::InsideWalk for PlayerInside<'_, '_, '_, '_> {
 
 #[cfg(test)]
 mod tests;
->>>>>>> c666da0c

@@ -51,8 +51,6 @@ impl<'a, 'r, B: TerrainBlockStates> TerrainBulkAccess<'a, 'r, B> {
             last: None,
         })
     }
-<<<<<<< HEAD
-=======
     fn probe(&self, key: i64) -> Option<SectionPos> {
         let mask = self.acquired.len() - 1;
         let mut index = slot(key, mask);
@@ -88,7 +86,6 @@ impl<'a, 'r, B: TerrainBlockStates> TerrainBulkAccess<'a, 'r, B> {
         self.acquired[index] = Some((key, section));
         self.acquired_len += 1;
     }
->>>>>>> c666da0c
     #[inline]
     fn resolve(&mut self, p: [i32; 3]) -> Result<Option<SectionPos>, RegionError> {
         let (sx, sy, sz) = (p[0] >> 4, p[1] >> 4, p[2] >> 4);
@@ -134,15 +131,6 @@ impl<'a, 'r, B: TerrainBlockStates> TerrainBulkAccess<'a, 'r, B> {
             return Ok(self.air);
         };
         let index = section.y.wrapping_sub(self.min_section) as usize;
-<<<<<<< HEAD
-        let p = BlockPos::new(position[0], position[1], position[2]);
-        Ok(self
-            .region
-            .chunk(section.x, section.z)?
-            .section(index)
-            .ok_or(RegionError::InvalidChunks)?
-            .state(p.section_index()))
-=======
         let local =
             (((position[1] & 15) << 8) | ((position[2] & 15) << 4) | (position[0] & 15)) as usize;
         self.region
@@ -151,7 +139,6 @@ impl<'a, 'r, B: TerrainBlockStates> TerrainBulkAccess<'a, 'r, B> {
             .ok_or(RegionError::InvalidChunks)?
             .get(local)
             .map_err(|e| TerrainError::from(e).into())
->>>>>>> c666da0c
     }
     /// Raw section mutation: no chunk heightmap, POI, light or neighbor effects.
     /// The caller is responsible for checking the region's write permissions.

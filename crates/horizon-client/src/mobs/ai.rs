@@ -3291,26 +3291,11 @@ pub(super) fn push_entities(
         return;
     }
     let bounds = m.bounds();
-<<<<<<< HEAD
-    // The pusher's own isPushable, checked by `e.push(this)` before moving it.
-    let self_pushable = m.alive()
-        && m.species() != Species::Shulker
-        && !on_climbable(m, w)
-        && (m.species() != Species::Creaking || super::creaking::can_move(m));
-    // Each with whether it rides a vehicle (`Entity.isPassenger`) and
-    // whether it shares this one's root vehicle (`isPassengerOfSameVehicle`).
-    // EntitySelector.pushableBy(this): check team rules before pushing so
-    // non-colliding mobs never allocate `targets` or resolve `root_vehicle`.
-    let own = w.teams.of(Who::Mob(m.id));
-    let mut targets: Vec<(Who, Vec3, bool, bool)> = Vec::new();
-    if let Some(p) = &w.player
-=======
     // The pusher's own isPushable and isVehicle, checked by `e.push(this)` before moving it.
     let self_pushable = m.pushable() && !super::equine::is_vehicle(m);
     // Each passenger with whether it shares this one's root vehicle.
     let mut targets = super::world::take_push_targets();
     if let Some(p) = w.selected_player()
->>>>>>> c666da0c
         // Entity.push: passengers of the same vehicle never push each other.
         && m.rider.is_none()
         && p.alive
@@ -3330,23 +3315,6 @@ pub(super) fn push_entities(
             p.sleeping,
         ));
     }
-<<<<<<< HEAD
-    let mut root: Option<u32> = None;
-    for o in w.others_near(bounds) {
-        if o.id != m.id
-            && o.alive
-            && o.pushable
-            && o.bounds.intersects(bounds)
-            && crate::scoreboard::pushable_by(own, w.teams.of(Who::Mob(o.id)), true)
-        {
-            let r = *root.get_or_insert_with(|| root_vehicle(w, m.id, m.extra.mount));
-            let same = root_vehicle(w, o.id, o.vehicle) == r;
-            targets.push((Who::Mob(o.id), o.position, o.passenger, same));
-        }
-    }
-    if targets.is_empty() {
-        return;
-=======
     // The pusher's root vehicle, walked only for a candidate it could
     // share: most push queries meet nobody, and the walk reads the
     // snapshot by id for every link of a ridden stack.
@@ -3375,7 +3343,6 @@ pub(super) fn push_entities(
     if !targets.is_empty() && (w.teams.player.is_some() || !w.teams.mobs.is_empty()) {
         let own = w.teams.of(Who::Mob(m.id));
         targets.retain(|(who, ..)| crate::scoreboard::pushable_by(own, w.teams.of(*who), true));
->>>>>>> c666da0c
     }
     // Cramming: a quarter of the ticks spent with `maxEntityCramming` or more
     // others around that are not riding anything hurts it by 6.

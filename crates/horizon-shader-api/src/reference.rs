@@ -587,12 +587,9 @@ pub fn markdown() -> String {
             StageKind::Vertex => "[vertex]",
             StageKind::Weather => "[weather]",
             StageKind::Tonemap => "[tonemap]",
-<<<<<<< HEAD
-=======
             StageKind::Entity => "[entity]",
             StageKind::Compute => "[[post]] compute = true",
             StageKind::BeforeWorld => "[[before_world]]",
->>>>>>> c666da0c
         };
         out += &format!("| {} | `{key}` | `{}` |\n", kind.name(), kind.signature());
     }
@@ -622,9 +619,6 @@ pub fn markdown() -> String {
             out += &format!("| {} | `{}` | {} |\n", r.binding, r.ty, r.doc);
         }
         out += "\n";
-<<<<<<< HEAD
-        if !matches!(kind, StageKind::Sky | StageKind::Vertex) {
-=======
         if kind == StageKind::Tonemap {
             out += "It is a pure mapping from the scene's light to the output its `frame` describes, run once per pixel of\n\
                     each output, after the post chain and before the camera overlays and the HUD. Today the display is the\n\
@@ -638,7 +632,6 @@ pub fn markdown() -> String {
             continue;
         }
         if kind != StageKind::Sky {
->>>>>>> c666da0c
             out += "Helpers:\n\n";
         }
         if kind == StageKind::Post {

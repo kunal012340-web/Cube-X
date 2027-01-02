@@ -423,17 +423,6 @@ impl<'r, B: TerrainBlockStates> TerrainChunk<'r, B> {
         if self.blocks.non_air[section] == 0 && state == self.blocks.air {
             return Ok(state);
         }
-<<<<<<< HEAD
-        let previous = self.set_block_raw(x, y, z, state)?;
-        let mut missing = [HeightmapType::WorldSurfaceWg; 6];
-        let mut missing_len = 0usize;
-        for &kind in self.stage.heightmaps() {
-            if self.heightmap(kind).is_some() {
-                self.update_heightmap(kind, x & 15, y, z & 15, state)?;
-            } else {
-                missing[missing_len] = kind;
-                missing_len += 1;
-=======
         let (previous, properties) = self.set_block_raw_props(x, y, z, state)?;
         let (lx, lz) = (x & 15, z & 15);
         let mut missing = [HeightmapType::WorldSurfaceWg; 6];
@@ -450,7 +439,6 @@ impl<'r, B: TerrainBlockStates> TerrainChunk<'r, B> {
                     missing[missing_len] = kind;
                     missing_len += 1;
                 }
->>>>>>> c666da0c
             }
         }
         if missing_len > 0 {
@@ -787,36 +775,6 @@ impl<'r, B: TerrainBlockStates> TerrainChunk<'r, B> {
             .update(&self.blocks, x, y, z, state)?)
     }
     pub fn prime_heightmaps(&mut self, kinds: &[HeightmapType]) -> Result<(), TerrainError> {
-<<<<<<< HEAD
-        let mut order = [usize::MAX; 6];
-        let mut order_len = 0usize;
-        for &kind in kinds {
-            self.ensure_heightmap(kind);
-            let idx = kind as usize;
-            if !order[..order_len].contains(&idx) {
-                order[order_len] = idx;
-                order_len += 1;
-            }
-        }
-        if order_len == 0 {
-            return Ok(());
-        }
-        // Split references preserve the supplied set's iteration order with zero heap allocations.
-        let mut slots: [Option<&mut Heightmap>; 6] = [None, None, None, None, None, None];
-        for (i, map) in self.heightmaps.iter_mut().enumerate() {
-            if let Some(pos) = order[..order_len].iter().position(|&key| key == i) {
-                slots[pos] = map.as_mut();
-            }
-        }
-        let [s0, s1, s2, s3, s4, s5] = slots;
-        match order_len {
-            1 => Heightmap::prime(&self.blocks, &mut [s0.unwrap()])?,
-            2 => Heightmap::prime(&self.blocks, &mut [s0.unwrap(), s1.unwrap()])?,
-            3 => Heightmap::prime(&self.blocks, &mut [s0.unwrap(), s1.unwrap(), s2.unwrap()])?,
-            4 => Heightmap::prime(
-                &self.blocks,
-                &mut [s0.unwrap(), s1.unwrap(), s2.unwrap(), s3.unwrap()],
-=======
         // Snapshot before `ensure_heightmap` creates empty maps: only a final
         // map absent at entry may copy a twin that already existed at entry,
         // so a twin created by this call (empty) is never copied.
@@ -902,32 +860,10 @@ impl<'r, B: TerrainBlockStates> TerrainChunk<'r, B> {
                     slots[scan_order[2]].take().unwrap(),
                     slots[scan_order[3]].take().unwrap(),
                 ],
->>>>>>> c666da0c
             )?,
             5 => Heightmap::prime(
                 &self.blocks,
                 &mut [
-<<<<<<< HEAD
-                    s0.unwrap(),
-                    s1.unwrap(),
-                    s2.unwrap(),
-                    s3.unwrap(),
-                    s4.unwrap(),
-                ],
-            )?,
-            6 => Heightmap::prime(
-                &self.blocks,
-                &mut [
-                    s0.unwrap(),
-                    s1.unwrap(),
-                    s2.unwrap(),
-                    s3.unwrap(),
-                    s4.unwrap(),
-                    s5.unwrap(),
-                ],
-            )?,
-            _ => unreachable!("at most 6 HeightmapType variants"),
-=======
                     slots[scan_order[0]].take().unwrap(),
                     slots[scan_order[1]].take().unwrap(),
                     slots[scan_order[2]].take().unwrap(),
@@ -946,7 +882,6 @@ impl<'r, B: TerrainBlockStates> TerrainChunk<'r, B> {
                     slots[scan_order[5]].take().unwrap(),
                 ],
             )?,
->>>>>>> c666da0c
         }
         Ok(())
     }

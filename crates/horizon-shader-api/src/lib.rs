@@ -14,19 +14,8 @@ pub mod stages;
 pub use check::{Problem, Report, check};
 pub use inputs::{Frame, OptionalFrameFields};
 pub use manifest::{
-<<<<<<< HEAD
-    API, Api, Blend, LightColor, MANIFEST, Manifest, Material, OptionKind, OptionPage, PackOption,
-    PackTexture, PageItem, SCHEMA, SpriteTag, Stage,
-};
-pub use package::{
-    BUILTIN_SHADERS, EXTENSION, HORIZON_SHADER_STORE_LIBRARY, Pack, all_horizon_shader_packs,
-    build_builtin_hshader_bytes, builtin_shader_pack,
-};
-pub use stages::{Composed, StageKind, compose};
-=======
     API, Blend, Coverage, Fog, Jitter, LightColor, MANIFEST, Manifest, Material, OptionKind,
     OptionPage, PackOption, PackTexture, PageItem, Primaries, SCHEMA, SpriteTag, Stage,
 };
 pub use package::{Declared, EXTENSION, Pack};
 pub use stages::{Composed, StageKind, compose, compose_scene};
->>>>>>> c666da0c

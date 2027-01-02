@@ -70,11 +70,7 @@ struct Uniform {
 
 pub(super) struct Stars {
     pipeline: wgpu::RenderPipeline,
-<<<<<<< HEAD
-    late_pipeline: Option<wgpu::RenderPipeline>,
-=======
     pipeline_after_solid: wgpu::RenderPipeline,
->>>>>>> c666da0c
     group: wgpu::BindGroup,
     uniform: wgpu::Buffer,
     vertices: Option<wgpu::Buffer>,
@@ -84,8 +80,16 @@ pub(super) struct Stars {
 }
 
 impl Stars {
-<<<<<<< HEAD
+<<<<<<< OURS
     pub(super) fn new(device: &wgpu::Device, format: wgpu::TextureFormat, late: bool) -> Self {
+        let triangles = star_triangles();
+        let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("Stars vertex buffer"),
+            contents: bytemuck::cast_slice(&triangles),
+            usage: wgpu::BufferUsages::VERTEX,
+        });
+||||||| BASE
+    pub(super) fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
         let triangles = star_triangles();
         let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Stars vertex buffer"),
@@ -98,7 +102,7 @@ impl Stars {
         device: &wgpu::Device,
         (format, linear): (wgpu::TextureFormat, bool),
     ) -> Self {
->>>>>>> c666da0c
+>>>>>>> THEIRS
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Stars rotation and brightness"),
             size: std::mem::size_of::<Uniform>() as u64,
@@ -138,85 +142,6 @@ impl Stars {
             ..Default::default()
         });
         let attributes = wgpu::vertex_attr_array![0 => Float32x3];
-<<<<<<< HEAD
-        let descriptor = wgpu::RenderPipelineDescriptor {
-            label: Some("Stars"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_stars"),
-                compilation_options: Default::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: 12,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &attributes,
-                })],
-            },
-            primitive: wgpu::PrimitiveState {
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: wgpu::TextureFormat::Depth32Float,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::Always),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: Default::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_stars"),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format,
-                    // RenderPipelines.STARS: the celestial blend (src alpha, one).
-                    blend: Some(wgpu::BlendState {
-                        color: wgpu::BlendComponent {
-                            src_factor: wgpu::BlendFactor::SrcAlpha,
-                            dst_factor: wgpu::BlendFactor::One,
-                            operation: wgpu::BlendOperation::Add,
-                        },
-                        alpha: wgpu::BlendComponent::OVER,
-                    }),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            multiview_mask: None,
-            cache: None,
-        };
-        let pipeline = device.create_render_pipeline(&descriptor);
-        let late_pipeline = late
-            .then(|| {
-                let checks = super::GpuChecks::push(device);
-                let internal = device.push_error_scope(wgpu::ErrorFilter::Internal);
-                let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                    vertex: wgpu::VertexState {
-                        compilation_options: wgpu::PipelineCompilationOptions {
-                            constants: &[("LATE_SKY", 1.0)],
-                            ..Default::default()
-                        },
-                        ..descriptor.vertex.clone()
-                    },
-                    depth_stencil: Some(wgpu::DepthStencilState {
-                        depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
-                        ..descriptor.depth_stencil.clone().unwrap()
-                    }),
-                    ..descriptor.clone()
-                });
-                let error = pollster::block_on(internal.pop()).or(checks.pop());
-                if let Some(error) = error {
-                    log::warn!("Late stars unavailable; retaining original sky order: {error}");
-                    None
-                } else {
-                    Some(pipeline)
-                }
-            })
-            .flatten();
-        Self {
-            pipeline,
-            late_pipeline,
-=======
         let make_pipeline = |label, depth_compare| {
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some(label),
@@ -275,7 +200,6 @@ impl Stars {
         Self {
             pipeline,
             pipeline_after_solid,
->>>>>>> c666da0c
             group,
             uniform,
             vertices: None,
@@ -332,15 +256,6 @@ impl Stars {
         uploads.buffer(encoder, &self.uniform, 0, bytemuck::bytes_of(&uniform));
     }
 
-<<<<<<< HEAD
-    pub(super) fn has_late_pipeline(&self) -> bool {
-        self.late_pipeline.is_some()
-    }
-
-    pub(super) fn draw(&self, pass: &mut wgpu::RenderPass<'_>, late: bool) {
-        pass.set_pipeline(if late {
-            self.late_pipeline.as_ref().unwrap()
-=======
     /// Once the renderer really reaches the star stage, run the build with client setup
     /// complete. Loading renderers never need star geometry. Both pipelines use this same mesh.
     pub(super) fn draw_stage(
@@ -384,7 +299,6 @@ impl Stars {
         };
         pass.set_pipeline(if self.use_after_solid {
             &self.pipeline_after_solid
->>>>>>> c666da0c
         } else {
             &self.pipeline
         });

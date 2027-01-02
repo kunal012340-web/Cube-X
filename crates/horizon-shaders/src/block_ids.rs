@@ -21,12 +21,8 @@ struct Rule {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BlockIds {
     rules: Vec<Rule>,
-<<<<<<< HEAD
-    by_name: std::collections::HashMap<String, Vec<usize>>,
-=======
     /// Unexpanded declarations, retained so a reload can replace all tag members.
     tags: Vec<Rule>,
->>>>>>> c666da0c
     /// Lines skipped and why.
     pub notes: Vec<String>,
     /// `id` takes the first matching rule in the file (`first_match`).
@@ -52,22 +48,9 @@ impl BlockIds {
                 continue;
             };
             for word in e.value.split_whitespace() {
-<<<<<<< HEAD
-                if word == "=" || word.starts_with('=') {
-                    continue;
-                }
-                if word.starts_with('%') {
-                    out.notes.push(format!(
-                        "line {}: block tags are not read yet: {word}",
-                        e.line
-                    ));
-                    continue;
-                }
-=======
                 let tag = word.strip_prefix('%');
                 let word = tag.unwrap_or(word);
                 let from_tag = tag.is_some();
->>>>>>> c666da0c
                 let (names, filters): (Vec<&str>, Vec<&str>) =
                     word.split(':').partition(|p| !p.contains('='));
                 let name = match names[..] {
@@ -84,11 +67,6 @@ impl BlockIds {
                     .filter_map(|f| f.split_once('='))
                     .map(|(k, v)| (k.to_owned(), v.split(',').map(str::to_owned).collect()))
                     .collect();
-<<<<<<< HEAD
-                let idx = out.rules.len();
-                out.by_name.entry(name.clone()).or_default().push(idx);
-                out.rules.push(Rule { id, name, filters });
-=======
                 let rule = Rule {
                     id,
                     name,
@@ -101,37 +79,11 @@ impl BlockIds {
                 } else {
                     out.rules.push(rule);
                 }
->>>>>>> c666da0c
             }
         }
         out
     }
 
-<<<<<<< HEAD
-    /// The id of block `name` (`minecraft:stone`) in the state with `properties`. The rule with
-    /// the most filters that all match wins, then the first in the file (one name belongs to
-    /// one id; a filtered entry is the more specific one).
-    pub fn id<'a>(&self, name: &str, properties: impl Fn(&str) -> Option<&'a str>) -> Option<i32> {
-        let indices = self.by_name.get(name)?;
-        indices
-            .iter()
-            .map(|&idx| &self.rules[idx])
-            .filter(|r| {
-                r.filters
-                    .iter()
-                    .all(|(k, vs)| properties(k).is_some_and(|v| vs.iter().any(|x| x == v)))
-            })
-            .min_by_key(|r| std::cmp::Reverse(r.filters.len()))
-            .map(|r| r.id)
-    }
-
-    /// Every name without state filters and its id (the first line naming it wins): what
-    /// `entity.properties` and `item.properties` hold.
-    pub fn plain(&self) -> std::collections::HashMap<String, i32> {
-        let mut out = std::collections::HashMap::new();
-        for r in self.rules.iter().filter(|r| r.filters.is_empty()) {
-            out.entry(r.name.clone()).or_insert(r.id);
-=======
     /// Resolve `%tag` declarations against a world's current block tags. Re-resolving
     /// replaces earlier members; missing tags contribute no assignments.
     pub fn with_block_tags(
@@ -146,7 +98,6 @@ impl BlockIds {
                 expanded.name.clone_from(member);
                 out.rules.push(expanded);
             }
->>>>>>> c666da0c
         }
         // In the file's order, a tag's members where it stands: `id` ranks them after the
         // individual assignments all the same (`first_match` doesn't).

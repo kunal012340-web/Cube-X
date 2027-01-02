@@ -17,98 +17,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-<<<<<<< HEAD
-/// One direction of a [`Pipe`]: the bytes written and not read yet, and
-/// whether either end closed it.
-#[derive(Default)]
-struct Channel {
-    state: Mutex<(std::collections::VecDeque<u8>, bool)>,
-    ready: Condvar,
-}
-impl Channel {
-    fn close(&self) {
-        self.state.lock().unwrap().1 = true;
-        self.ready.notify_all();
-    }
-}
-/// The channels of one end; dropping the end's last clone closes them, as
-/// a socket closes with its process.
-struct End {
-    incoming: Arc<Channel>,
-    outgoing: Arc<Channel>,
-}
-impl Drop for End {
-    fn drop(&mut self) {
-        self.incoming.close();
-        self.outgoing.close();
-    }
-}
-/// One end of an in-memory byte pipe: what one end writes the other reads.
-pub struct Pipe {
-    end: Arc<End>,
-    /// The read timeout (`set_read_timeout`).
-    timeout: Mutex<Option<Duration>>,
-}
-impl Pipe {
-    /// Two connected ends.
-    pub fn pair() -> (Self, Self) {
-        let (a, b) = (Arc::new(Channel::default()), Arc::new(Channel::default()));
-        let end = |incoming, outgoing| Self {
-            end: Arc::new(End { incoming, outgoing }),
-            timeout: Mutex::new(None),
-        };
-        (end(a.clone(), b.clone()), end(b, a))
-    }
-    fn try_clone(&self) -> Self {
-        Self {
-            end: self.end.clone(),
-            timeout: Mutex::new(*self.timeout.lock().unwrap()),
-        }
-    }
-    /// Close both directions: reads at either end then see the end of the stream.
-    pub fn shutdown(&self) {
-        self.end.incoming.close();
-        self.end.outgoing.close();
-    }
-}
-impl Read for Pipe {
-    fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
-        let deadline = self.timeout.lock().unwrap().map(|t| Instant::now() + t);
-        let mut state = self.end.incoming.state.lock().unwrap();
-        while state.0.is_empty() && !state.1 {
-            state = match deadline {
-                None => self.end.incoming.ready.wait(state).unwrap(),
-                Some(deadline) => {
-                    let left = deadline.saturating_duration_since(Instant::now());
-                    if left.is_zero() {
-                        return Err(std::io::ErrorKind::TimedOut.into());
-                    }
-                    self.end.incoming.ready.wait_timeout(state, left).unwrap().0
-                }
-            };
-        }
-        // Bulk slice memcpy via VecDeque's Read impl instead of byte-by-byte drain.
-        Read::read(&mut state.0, out)
-    }
-}
-impl Write for Pipe {
-    fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
-        let mut state = self.end.outgoing.state.lock().unwrap();
-        if state.1 {
-            return Err(std::io::ErrorKind::BrokenPipe.into());
-        }
-        state.0.extend(data);
-        self.end.outgoing.ready.notify_one();
-        Ok(data.len())
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-=======
 mod memory;
 pub use memory::Pipe;
->>>>>>> c666da0c
 
 /// What a connection runs over.
 enum Stream {
@@ -226,13 +136,9 @@ pub struct ConnReader {
     /// Bytes read: `buffer[start..end]` are not consumed yet, and reads go
     /// straight into `buffer[end..]`.
     buffer: Vec<u8>,
-<<<<<<< HEAD
-    cursor: usize,
-=======
     start: usize,
     end: usize,
     inflater: frame::Inflater,
->>>>>>> c666da0c
     decrypt: Option<Cfb8>,
     pub threshold: Option<usize>,
     pub counters: Arc<Counters>,
@@ -292,9 +198,6 @@ pub struct ConnWriter {
     encrypt: Option<Cfb8>,
     pub threshold: Option<usize>,
     counters: Arc<Counters>,
-<<<<<<< HEAD
-    scratch: Vec<u8>,
-=======
     /// Set for a server of an older release: what is sent is renumbered.
     adapter: Option<Arc<crate::adapter::Session>>,
     /// Set on a server for a client of an older release: what is sent is renumbered.
@@ -304,7 +207,6 @@ pub struct ConnWriter {
     /// The payload codecs the rewriter decodes custom payloads with (registered channels may
     /// exceed the discard cap an unregistered one has).
     rewriter_codecs: Option<Arc<crate::packets::custom_payload::PayloadCodecs>>,
->>>>>>> c666da0c
 }
 /// `InetAddress.getByName` under Java's default `java.net.preferIPv6Addresses=false`: IPv4
 /// addresses first, whatever order the system resolver gives (macOS lists IPv6 first). Vanilla
@@ -453,13 +355,9 @@ impl Connection {
                 memory,
                 stream,
                 buffer: Vec::new(),
-<<<<<<< HEAD
-                cursor: 0,
-=======
                 start: 0,
                 end: 0,
                 inflater: frame::Inflater::default(),
->>>>>>> c666da0c
                 decrypt: None,
                 threshold: None,
                 counters: counters.clone(),
@@ -475,14 +373,10 @@ impl Connection {
                 encrypt: None,
                 threshold: None,
                 counters,
-<<<<<<< HEAD
-                scratch: Vec::new(),
-=======
                 adapter: None,
                 older_client: None,
                 rewriter: None,
                 rewriter_codecs: None,
->>>>>>> c666da0c
             },
         })
     }
@@ -520,12 +414,8 @@ impl Connection {
     pub fn enable_encryption(&mut self, secret: &[u8; 16]) {
         let mut decrypt = Cfb8::new(secret, secret);
         // Bytes already read past the last packet were sent encrypted.
-<<<<<<< HEAD
-        decrypt.decrypt(&mut self.reader.buffer[self.reader.cursor..]);
-=======
         let r = &mut self.reader;
         decrypt.decrypt(&mut r.buffer[r.start..r.end]);
->>>>>>> c666da0c
         self.reader.decrypt = Some(decrypt);
         self.writer.encrypt = Some(Cfb8::new(secret, secret));
     }
@@ -648,59 +538,6 @@ impl ConnReader {
         }
         let keep_frame = keep_frame && self.adapter.is_none() && self.older_client.is_none();
         loop {
-<<<<<<< HEAD
-            if let Some((payload_start, frame_end)) =
-                frame::split_slice(&self.buffer[self.cursor..])?
-            {
-                let frame_slice =
-                    &self.buffer[self.cursor + payload_start..self.cursor + frame_end];
-                let decoded = match frame::decompress_slice(frame_slice, self.threshold)? {
-                    std::borrow::Cow::Borrowed(body) => {
-                        if body.is_empty() {
-                            None
-                        } else {
-                            let mut r = Reader::new(body);
-                            let id = r.varint()?;
-                            Some((id, body[r.position()..].to_vec()))
-                        }
-                    }
-                    std::borrow::Cow::Owned(mut body) => {
-                        if body.is_empty() {
-                            None
-                        } else {
-                            let mut r = Reader::new(&body);
-                            let id = r.varint()?;
-                            let start = r.position();
-                            if start > 0 {
-                                let rem = body.len() - start;
-                                body.copy_within(start.., 0);
-                                body.truncate(rem);
-                            }
-                            Some((id, body))
-                        }
-                    }
-                };
-                self.cursor += frame_end;
-                if self.cursor == self.buffer.len() {
-                    self.buffer.clear();
-                    self.cursor = 0;
-                }
-                if let Some((id, payload)) = decoded {
-                    self.counters.received.fetch_add(1, Ordering::Relaxed);
-                    return Ok((id, payload));
-                }
-                // A frame with no packet in it. Vanilla's PacketDecoder
-                // only decodes a packet from a readable buffer, so an
-                // empty compressed frame is skipped and the connection
-                // stays up.
-                continue;
-            }
-            if self.cursor > 0 && (self.cursor >= 32768 || self.cursor >= self.buffer.len() / 2) {
-                let rem = self.buffer.len() - self.cursor;
-                self.buffer.copy_within(self.cursor.., 0);
-                self.buffer.truncate(rem);
-                self.cursor = 0;
-=======
             match self.next(keep_frame)? {
                 Next::Packet((id, payload, _)) if self.older_client.is_some() => {
                     let client = self.older_client.as_ref().expect("checked");
@@ -832,7 +669,6 @@ impl ConnReader {
                 let at = r.position();
                 body.drain(..at);
                 Ok(Some((id, body, keep_frame.then(|| frame.to_vec()))))
->>>>>>> c666da0c
             }
         }
     }
@@ -1137,18 +973,6 @@ impl ConnWriter {
     }
     /// Send one packet body (VarInt id + payload).
     pub fn send(&mut self, body: &[u8]) -> Result<()> {
-<<<<<<< HEAD
-        frame::encode_into(body, self.threshold, &mut self.scratch)?;
-        if let Some(c) = &mut self.encrypt {
-            c.encrypt(&mut self.scratch);
-        }
-        self.stream.write_all(&self.scratch)?;
-        self.counters.sent.fetch_add(1, Ordering::Relaxed);
-        self.counters
-            .bytes_out
-            .fetch_add(self.scratch.len() as i64, Ordering::Relaxed);
-        Ok(())
-=======
         if !self.for_client_is_plain() {
             for body in self.for_client(body)? {
                 self.send_contents(&self.contents(&body)?)?;
@@ -1165,22 +989,9 @@ impl ConnWriter {
             return Ok(());
         }
         self.send_contents(&self.contents(body)?)
->>>>>>> c666da0c
     }
     /// Send a frame whose contents [`Self::contents`] made for this transport.
     pub fn send_contents(&mut self, contents: &[u8]) -> Result<()> {
-<<<<<<< HEAD
-        frame::prefixed_into(contents, &mut self.scratch);
-        if let Some(c) = &mut self.encrypt {
-            c.encrypt(&mut self.scratch);
-        }
-        self.stream.write_all(&self.scratch)?;
-        self.counters.sent.fetch_add(1, Ordering::Relaxed);
-        self.counters
-            .bytes_out
-            .fetch_add(self.scratch.len() as i64, Ordering::Relaxed);
-        Ok(())
-=======
         if self.encrypt.is_none() {
             // No cipher needs the contiguous frame: the length header (on the
             // stack) and the contents go out in one vectored write, with no
@@ -1344,7 +1155,6 @@ impl ConnWriter {
     }
     pub fn write_timeout(&self) -> Result<Option<Duration>> {
         Ok(self.stream.write_timeout()?)
->>>>>>> c666da0c
     }
     pub fn shutdown(&self) {
         self.stream.shutdown();

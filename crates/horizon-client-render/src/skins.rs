@@ -3,16 +3,11 @@
 //! `SkinManager` lookup (which texture a player shows, and when the default
 //! one) and `SkinTextureDownloader.processLegacySkin`.
 
-<<<<<<< HEAD
-pub mod appearance;
-pub use horizon_core::player_texture::{process_cape, process_legacy_skin};
-=======
 use horizon_protocol::rsa::{RsaPublicKey, SignatureHash};
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
 };
->>>>>>> c666da0c
 
 /// `Property.hasSignature` and the services key check, as authlib's
 /// `SignatureState`.
@@ -1089,25 +1084,6 @@ pub fn cape_location(hash: &str) -> String {
     location("capes/", hash)
 }
 fn location(prefix: &str, hash: &str) -> String {
-<<<<<<< HEAD
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    let digest = if hash.len() <= 128 {
-        let mut buf = [0u8; 256];
-        let mut n = 0usize;
-        for u in hash.encode_utf16() {
-            let [lo, hi] = u.to_le_bytes();
-            buf[n] = lo;
-            buf[n + 1] = hi;
-            n += 2;
-        }
-        sha1(&buf[..n])
-    } else {
-        let units: Vec<u8> = hash.encode_utf16().flat_map(u16::to_le_bytes).collect();
-        sha1(&units)
-    };
-    let mut out = String::with_capacity(prefix.len() + 40);
-    out.push_str(prefix);
-=======
     // Remembered: every frame resolves every drawn player's skin, and the SHA-1 and its hex
     // each time were most of that.
     if hash.len() > SKIN_MEMO_BYTES {
@@ -1129,7 +1105,6 @@ fn location_of(prefix: &str, hash: &str) -> String {
     let units: Vec<u8> = hash.encode_utf16().flat_map(u16::to_le_bytes).collect();
     let digest = sha1(&units);
     let mut out = String::from(prefix);
->>>>>>> c666da0c
     for b in digest {
         out.push(HEX[(b >> 4) as usize] as char);
         out.push(HEX[(b & 0xf) as usize] as char);
@@ -1580,23 +1555,11 @@ impl Downloader {
                     Download::Failed
                 }
             };
-<<<<<<< HEAD
-            self.states[key.0 as usize].insert(key.1, state);
-=======
             self.set_state(key, state);
->>>>>>> c666da0c
         }
         let Some(hash) = texture_hash_str(url) else {
             return Download::Failed;
         };
-<<<<<<< HEAD
-        if let Some(state) = self.states[kind as usize].get(hash) {
-            return *state;
-        }
-        let hash = hash.to_owned();
-        self.states[kind as usize].insert(hash.clone(), Download::Pending);
-        let key = (kind, hash);
-=======
         let key = (kind, hash);
         let full = self.in_flight >= self.bounds.downloads;
         if let Some(state) = self.states.get(&key).copied() {
@@ -1618,7 +1581,6 @@ impl Downloader {
         }
         self.in_flight += 1;
         self.set_state(key.clone(), Download::Pending);
->>>>>>> c666da0c
         let digest: String = skin_location(&key.1)["skins/".len()..].to_owned();
         let (url, send, root) = (url.to_owned(), self.send.clone(), self.root.clone());
         let fetch = self.fetch;

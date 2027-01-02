@@ -349,22 +349,10 @@ pub struct NativePost {
         wgpu::TextureView,
         wgpu::TextureView,
     ),
-<<<<<<< HEAD
-    /// Last frame's input to the last pass (`history`, binding 8), made with the targets,
-    /// and a black 1×1 in its place before then.
-    history: Option<wgpu::Texture>,
-    history_blank: wgpu::Texture,
-    surface_blank: wgpu::Texture,
-    /// One bind group per pass, for these world views and either the valid history or black.
-    groups: Option<(WorldViews, bool, Vec<wgpu::BindGroup>)>,
-    /// Whether `history` contains the last frame's input to the last pass.
-    history_valid: bool,
-=======
     /// A black 1×1, in place of the pack's target a pass writes.
     blank: wgpu::Texture,
     /// One bind group per pass, for these world views.
     groups: Option<(WorldViews, Vec<wgpu::BindGroup>)>,
->>>>>>> c666da0c
     /// What each pass writes and reads (`[[post]] output`).
     plan: Vec<PassPlan>,
     /// The pack's targets' scales (`Manifest::post_targets`), and their views for the world's
@@ -1550,26 +1538,7 @@ impl NativePost {
             linear: sampler("Native shader pack linear", wgpu::FilterMode::Linear),
             nearest: sampler("Native shader pack nearest", wgpu::FilterMode::Nearest),
             targets: None,
-<<<<<<< HEAD
-            history: None,
-            history_blank: history_target(device, "Native shader pack history blank", [1, 1]),
-            surface_blank: device.create_texture(&wgpu::TextureDescriptor {
-                label: Some("Native shader pack surface blank"),
-                size: wgpu::Extent3d {
-                    width: 1,
-                    height: 1,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::Rgba32Uint,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-            }),
-=======
             blank: blank_target(device),
->>>>>>> c666da0c
             groups: None,
             scales: targets.iter().map(|t| t.1).collect(),
             named: None,
@@ -1760,26 +1729,6 @@ impl NativePost {
         {
             return;
         }
-<<<<<<< HEAD
-        let history = if blank_history {
-            &self.history_blank
-        } else {
-            self.history
-                .as_ref()
-                .expect("history exists after a post stage has more than one pass")
-        }
-        .create_view(&Default::default());
-        let blank = self.history_blank.create_view(&Default::default());
-        let surface_blank = self.surface_blank.create_view(&Default::default());
-        let groups = (0..self.passes.len())
-            .map(|i| {
-                // The chain's picture so far: the world's before its first pass.
-                let previous = match (&self.targets, self.plan[i].reads) {
-                    (Some((_, t)), Some(slot)) => &t[slot],
-                    _ => world.0,
-                };
-                let mut entries = vec![
-=======
         let blank = self.blank.create_view(&Default::default());
         // The passes read the world decoded.
         let scene = &self.display.scene.as_ref().expect("made above").1;
@@ -1843,7 +1792,6 @@ impl NativePost {
             }
             if let Some((depth, color)) = &self.opaque {
                 entries.extend([
->>>>>>> c666da0c
                     wgpu::BindGroupEntry {
                         binding: POST_OPAQUE_DEPTH_BINDING,
                         resource: wgpu::BindingResource::TextureView(depth),
@@ -1864,62 +1812,6 @@ impl NativePost {
                         view
                     };
                     wgpu::BindGroupEntry {
-<<<<<<< HEAD
-                        binding: 2,
-                        resource: wgpu::BindingResource::TextureView(world.1),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: wgpu::BindingResource::TextureView(previous),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 4,
-                        resource: wgpu::BindingResource::Sampler(&self.linear),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 5,
-                        resource: wgpu::BindingResource::Sampler(&self.nearest),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 6,
-                        resource: wgpu::BindingResource::TextureView(&self.shadow.0),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 7,
-                        resource: wgpu::BindingResource::Sampler(&self.shadow.1),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 8,
-                        resource: wgpu::BindingResource::TextureView(&history),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 9,
-                        resource: wgpu::BindingResource::TextureView(&self.shadow.2),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 10,
-                        resource: wgpu::BindingResource::TextureView(&self.shadow.3),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 11,
-                        resource: wgpu::BindingResource::TextureView(&surface_blank),
-                    },
-                ];
-                entries.extend(pack_texture_group_entries(&self.textures));
-                // The pack's targets, a blank one in place of the one this pass writes.
-                if let Some((_, views)) = &self.named {
-                    entries.extend(views.iter().enumerate().map(|(j, view)| {
-                        let view = if self.plan[i].writes == Writes::Target(j) {
-                            &blank
-                        } else {
-                            view
-                        };
-                        wgpu::BindGroupEntry {
-                            binding: horizon_shader_api::stages::POST_TARGET_BINDING + j as u32,
-                            resource: wgpu::BindingResource::TextureView(view),
-                        }
-                    }));
-=======
                         binding: horizon_shader_api::stages::POST_TARGET_BINDING + j as u32,
                         resource: wgpu::BindingResource::TextureView(view),
                     }
@@ -1935,7 +1827,6 @@ impl NativePost {
                 Some((layout, trace, scene, pass)) => {
                     entries.extend(trace.entries(pass, scene));
                     layout
->>>>>>> c666da0c
                 }
                 None => kept::pass(&self.kept, pass).map_or(&self.layout, |p| &p.layout),
             };
@@ -2230,18 +2121,12 @@ pub fn frame_inputs(
             let k = super::native_shadow::distortion(s.distance, s.resolution);
             2.0 * s.distance / s.resolution.max(1) as f32 * (1.0 - k)
         }),
-<<<<<<< HEAD
-=======
         // The display: SDR's values, which `NativeFrame::write` replaces on an HDR display.
->>>>>>> c666da0c
         hdr: 0,
         headroom: 1.0,
         paper_white: 80.0,
         peak: 80.0,
         black_level: 0.0,
-<<<<<<< HEAD
-        padding: [0; 3],
-=======
         // No pack is served another space yet (`[frame] primaries`).
         primaries: Primaries::Bt709 as u32,
         // `NativeFrame::write` sets them while the pack traces the scene.
@@ -2353,7 +2238,6 @@ pub fn frame_inputs(
         selected_block_padding: [0; 3],
         biome_key: pack.biome_key,
         biome_key_padding: [0; 3],
->>>>>>> c666da0c
     }
 }
 

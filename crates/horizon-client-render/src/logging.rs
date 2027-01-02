@@ -40,7 +40,7 @@ pub fn set_game_home(home: PathBuf) {
     let _ = HOME.set(home);
 }
 
-<<<<<<< HEAD
+<<<<<<< OURS
 static PRIVATE_HOME: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 
 /// Sets the app's private data directory (`getFilesDir()` on Android).
@@ -51,6 +51,9 @@ pub fn set_private_home(home: PathBuf) {
 /// The app's private data directory (`getFilesDir()` on Android), or `game_home()`.
 pub fn private_home() -> PathBuf {
     PRIVATE_HOME.get().cloned().unwrap_or_else(game_home)
+}
+
+||||||| BASE
 =======
 /// `--player-dir DIR` (#4952), set once at start: one player's own files, when several games
 /// play in one game folder at the same time (the launcher's `play --account`).
@@ -99,9 +102,9 @@ fn shared_dir_of(
         Some(player) if player == options_dir => game_dir(),
         _ => options_dir.to_path_buf(),
     }
->>>>>>> c666da0c
 }
 
+>>>>>>> THEIRS
 /// Where the launcher runs the game and keeps its saves: `--home`, else `HORIZON_HOME`, else
 /// `horizon` in the platform data folder (launcher/src/backend.rs `game_home`).
 pub fn game_home() -> PathBuf {

@@ -165,27 +165,17 @@ pub struct GbuffersInputs {
     /// GLSL statements that set `hz_Vertex`, `hz_Color`, `hz_MultiTexCoord0`,
     /// `hz_MultiTexCoord1` and `hz_Normal` (the compatibility inputs), run first in `main`.
     pub body: String,
-<<<<<<< HEAD
-    /// The value of each attribute a pack may declare (`mc_Entity`, `vaPosition`...), as a GLSL
-    /// expression of the declared type's size; an attribute not listed reads zero. Terrain
-    /// also supplies `mc_chunkFade`, an implicit float input rather than a declared attribute.
-    pub attributes: Vec<(String, String)>,
-=======
     /// Name, implicit GLSL type and value expression for each game vertex attribute.
     /// A pack declaration chooses its own type; a declared attribute not listed reads zero.
     pub attributes: Vec<(&'static str, &'static str, &'static str)>,
->>>>>>> c666da0c
     /// GLSL statements run last in `main`, with `gl_Position` in wgpu's clip space.
     pub after: String,
     /// The alpha test applied to output 0 (`gl_FragData[0]`, `gl_FragColor`), the loader's
     /// (3.2 `alphaTest.<program>`): `None` keeps every fragment. With `parts`, solid terrain's.
     pub alpha_test: Option<AlphaTest>,
-<<<<<<< HEAD
-=======
     /// Solid and cutout terrain in one draw: each quad's fragments get its own part's alpha
     /// test, and `alphaTestRef` reads that test's reference.
     pub parts: Option<Parts>,
->>>>>>> c666da0c
     /// The program may read `currentRenderedItemId` without declaring it, as Iris 1.11.7
     /// lets the hand's (observed with probe packs; terrain's may not).
     pub item_id_declared: bool,
@@ -197,8 +187,6 @@ pub struct GbuffersInputs {
     /// (`horizon-client-render`'s `paged_maps.rs`), not as images of its layout: the program's
     /// texture calls on them read through `hz_pagedTexture`.
     pub paged_maps: bool,
-<<<<<<< HEAD
-=======
     /// Translucent terrain: a fragment behind the boats' water patches (`horizonWaterMask`, the
     /// patches' depth, 1 where there are none) is discarded, so no water shows inside a hull
     /// (`RenderTypes.waterMask`), while the frame's depth stays the pack's own.
@@ -207,7 +195,6 @@ pub struct GbuffersInputs {
     /// (`horizonWaterPatch*`, camera-relative boxes) is discarded, so no water casts its light
     /// into a hull. Not with a geometry stage.
     pub water_patches: bool,
->>>>>>> c666da0c
 }
 
 #[derive(Default)]
@@ -341,8 +328,6 @@ const GBUFFERS_MATRICES: &str = "    hz_ModelViewMatrix = gbufferModelView;\n   
      mat4 hz_light = mat4(vec4(1.0 / 256.0, 0.0, 0.0, 0.0), vec4(0.0, 1.0 / 256.0, 0.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), vec4(1.0 / 32.0, 1.0 / 32.0, 0.0, 1.0));\n    \
      hz_TextureMatrix = mat4[8](mat4(1.0), hz_light, hz_light, mat4(1.0), mat4(1.0), mat4(1.0), mat4(1.0), mat4(1.0));\n";
 
-<<<<<<< HEAD
-=======
 /// `pp` with `declaration` after its leading directives (`#version`, `#extension`...).
 /// The declaration's own lines get default origins at the insertion point, so the code
 /// and origin lines stay parallel and later lines keep their authored places.
@@ -369,7 +354,6 @@ fn with_declaration(pp: &Preprocessed, declaration: &str) -> Preprocessed {
     }
 }
 
->>>>>>> c666da0c
 /// Whether `code` names `name` (a whole identifier).
 fn uses_name(code: &str, name: &str) -> bool {
     let ident = |c: char| c.is_ascii_alphanumeric() || c == '_';
@@ -389,26 +373,10 @@ fn translate(
     } else {
         GBUFFERS_MATRICES.to_owned()
     };
-<<<<<<< HEAD
-    // Struct types without a name get one (`anonymous_structs`), interface blocks travel
-    // as plain varyings (`interface_blocks`), and buffer vectors that atomic functions use by
-    // component become arrays (`atomic_vectors`).
-    let flat = |pp: &Preprocessed| {
-        let named = anonymous_structs::name(&pp.code);
-        let code = named.as_deref().unwrap_or(&pp.code);
-        let flat = interface_blocks::flatten(code)
-            .or(named)
-            .map(|code| Preprocessed { code, ..pp.clone() });
-        let split = atomic_vectors::rewrite(flat.as_ref().unwrap_or(pp));
-        split.or(flat)
-    };
-    let (vertex_flat, fragment_flat) = (flat(vertex), flat(fragment));
-=======
     let (vertex_flat, fragment_flat) = (
         reachability::prepare(vertex),
         reachability::prepare(fragment),
     );
->>>>>>> c666da0c
     let vertex = vertex_flat.as_ref().unwrap_or(vertex);
     let fragment = fragment_flat.as_ref().unwrap_or(fragment);
     // A `bool` member of a storage buffer travels as a `uint` (`buffer_bools`).
@@ -418,8 +386,6 @@ fn translate(
     );
     let vertex = vertex_bools.as_ref().unwrap_or(vertex);
     let fragment = fragment_bools.as_ref().unwrap_or(fragment);
-<<<<<<< HEAD
-=======
     // The boats' water patches' depth, read by our `main` (`GbuffersInputs::water_mask`).
     let masked = gbuffers
         .filter(|g| g.water_mask)
@@ -448,7 +414,6 @@ fn translate(
         )
     });
     let fragment = patch_fragment.as_ref().unwrap_or(fragment);
->>>>>>> c666da0c
     let mut v = Stage::scan(vertex, ShaderStage::Vertex);
     let mut f = Stage::scan(fragment, ShaderStage::Fragment);
     v.gbuffers = gbuffers.is_some();
@@ -478,27 +443,11 @@ fn translate(
             }
         }
     }
-<<<<<<< HEAD
-    // A game-given attribute may read the previous frame's matrices (`at_velocity`): they join
-    // the block when the pack declares that attribute, whether or not it declares them.
-    if let Some(inputs) = gbuffers {
-        for (name, _, _) in &v.attributes {
-            let Some((_, given)) = inputs.attributes.iter().find(|a| &a.0 == name) else {
-                continue;
-            };
-            for matrix in ["gbufferPreviousModelView", "gbufferPreviousProjection"] {
-                if given.contains(matrix) {
-                    uniforms.insert(matrix.to_owned(), "mat4".to_owned());
-                }
-            }
-        }
-=======
     let attributes = gbuffers
         .map(|inputs| inputs.vertex_attributes(&v))
         .unwrap_or_default();
     for matrix in attributes.previous_matrices {
         uniforms.insert(matrix.to_owned(), "mat4".to_owned());
->>>>>>> c666da0c
     }
     let mut samplers: BTreeMap<String, String> = BTreeMap::new();
     for stage in [&v, &f] {
@@ -540,9 +489,6 @@ fn translate(
             uniforms.remove("textureMatrix");
         }
     }
-<<<<<<< HEAD
-    // `alphaTestRef` is the program's alpha test reference: a constant of the program.
-=======
     // Terrain's parts whose alpha tests differ: the vertex stage tells the fragment stage its
     // quad's part (`hz_cutout`, flat), which picks the test and `alphaTestRef`.
     let parts = gbuffers.and_then(|g| {
@@ -553,7 +499,6 @@ fn translate(
     // `alphaTestRef` is the program's alpha test reference: a constant of the program, or
     // with `parts` the quad's part's, set first in each stage's `main`.
     let reference = |t: Option<AlphaTest>| t.map_or(0.0, |t| t.reference);
->>>>>>> c666da0c
     let alpha_test_ref = gbuffers
         .filter(|_| uniforms.get("alphaTestRef").is_some_and(|t| t == "float"))
         .map(|g| reference(g.alpha_test));
@@ -613,20 +558,6 @@ fn translate(
         .filter(|_| uses_name(&vertex.code, "mc_chunkFade") && !v.globals.contains("mc_chunkFade"));
     let v_code_preview = v.rewrite(&samplers, &uniforms);
     let header = |stage: &Stage| {
-<<<<<<< HEAD
-        let stage_images: Vec<Image> = if stage.kind == ShaderStage::Vertex {
-            images
-                .iter()
-                .filter(|img| uses_name(&v_code_preview, &img.name))
-                .cloned()
-                .collect()
-        } else {
-            images.clone()
-        };
-        let mut h = resources(&uniforms, &samplers, &stage_images);
-        if let Some(reference) = alpha_test_ref {
-            writeln!(h, "const float alphaTestRef = {reference:?};").unwrap();
-=======
         let mut h = resources(&uniforms, &samplers, &images);
         match (alpha_test_ref, &part_ref) {
             (Some(_), Some(_)) => h.push_str("float alphaTestRef;\n"),
@@ -646,7 +577,6 @@ fn translate(
                 locations.len()
             )
             .unwrap();
->>>>>>> c666da0c
         }
         if draw {
             h.push_str(
@@ -678,13 +608,8 @@ fn translate(
         if let (Some(inputs), ShaderStage::Vertex) = (gbuffers, stage.kind) {
             h.push_str(&inputs.declarations);
             h.push('\n');
-<<<<<<< HEAD
-            if chunk_fade.is_some() {
-                h.push_str("float mc_chunkFade;\n");
-=======
             for (name, ty, _) in &attributes.implicit {
                 writeln!(h, "{ty} {name};").unwrap();
->>>>>>> c666da0c
             }
         }
         h.push_str(&stage.prelude());
@@ -704,17 +629,12 @@ fn translate(
             vertex_main.push_str(&inputs.body);
         }
     }
-<<<<<<< HEAD
-    if let Some((_, value)) = chunk_fade {
-        writeln!(vertex_main, "    mc_chunkFade = {value};").unwrap();
-=======
     for (name, ty, value) in &attributes.implicit {
         writeln!(vertex_main, "    {name} = {ty}({value});").unwrap();
     }
     if let Some((solid, _)) = parts {
         writeln!(vertex_main, "    hz_cutout = ({solid}) ? 0u : 1u;").unwrap();
         vertex_main.push_str(part_ref.as_deref().unwrap_or_default());
->>>>>>> c666da0c
     }
     for (name, value, ty) in &v.attributes {
         if let Some(inputs) = gbuffers {
@@ -776,8 +696,6 @@ fn translate(
     if gbuffers.is_some_and(|g| g.far_depth) {
         fragment_main.push_str("    gl_FragDepth = 1.0;\n");
     }
-<<<<<<< HEAD
-=======
     // Inside a boat's water patch (`GbuffersInputs::water_patches`): each box is a corner and
     // its y range, then its two horizontal edges; water there, a little below and above (waves),
     // casts nothing. Direct unrolled checks avoid local array allocations and spilling (#14782).
@@ -814,7 +732,6 @@ fn translate(
         )
         .unwrap();
     }
->>>>>>> c666da0c
     fragment_main.push_str("    hz_main();\n");
     for copy in &f.out_copies {
         writeln!(fragment_main, "    {copy}").unwrap();
@@ -988,8 +905,6 @@ fn resources(
 
 /// Translates a compute program (`.csh`).
 pub fn translate_compute(compute: &Preprocessed) -> Result<ComputeProgram, Vec<Error>> {
-<<<<<<< HEAD
-=======
     translate_compute_dispatch(compute, None)
 }
 
@@ -997,7 +912,6 @@ pub(crate) fn translate_compute_dispatch(
     compute: &Preprocessed,
     indirect: Option<crate::IndirectDispatch>,
 ) -> Result<ComputeProgram, Vec<Error>> {
->>>>>>> c666da0c
     let named = anonymous_structs::name(&compute.code).map(|code| Preprocessed {
         code,
         ..compute.clone()
@@ -1042,12 +956,6 @@ pub(crate) fn translate_compute_dispatch(
         }
         Some(v)
     };
-<<<<<<< HEAD
-    let mut work_groups =
-        sizes("workGroups", &[3]).map(|v| [v[0] as u32, v[1] as u32, v[2] as u32]);
-    let work_groups_render =
-        sizes("workGroupsRender", &[2, 3]).map_or([1.0, 1.0], |v| [v[0] as f32, v[1] as f32]);
-=======
     let mut work_groups = if indirect.is_none() {
         sizes("workGroups", &[3]).map(|v| [v[0] as u32, v[1] as u32, v[2] as u32])
     } else {
@@ -1058,7 +966,6 @@ pub(crate) fn translate_compute_dispatch(
     } else {
         [1.0, 1.0]
     };
->>>>>>> c666da0c
     let code = c.rewrite(&samplers, &uniforms);
     let mut folded = None;
     let code = match work_groups.map(|g| fold_work_groups(&code, g)) {
@@ -1412,70 +1319,6 @@ fn constant(stage: &Stage, name: &str) -> Option<Vec<f64>> {
     let mut values: Vec<f64> = rest[..end]
         .iter()
         .filter_map(|t| t.trim_end_matches(['u', 'U', 'f', 'F']).parse().ok())
-<<<<<<< HEAD
-        .collect();
-    if values.len() == 1 && values[0] >= 0.0 {
-        // A vector constructor with one scalar fills every component (GLSL 5.4.2).
-        // Only splat a literal; collecting a number out of an expression loses its operators.
-        let words: Vec<_> = rest[..end]
-            .iter()
-            .copied()
-            .filter(|t| scan::significant(t))
-            .collect();
-        let count = match words.as_slice() {
-            ["=", "ivec2" | "uvec2" | "vec2", "(", _, ")"] => 2,
-            ["=", "ivec3" | "uvec3" | "vec3", "(", _, ")"] => 3,
-            _ => 1,
-        };
-        values.resize(count, values[0]);
-    }
-    Some(values)
-}
-
-/// A matrix or array varying (`flat mat3 @[2];`): wgpu's stage interfaces take only scalars
-/// and vectors (WGSL), so it becomes a private global (`mat3 @[2];`) and one varying per
-/// column or element, each with the qualifiers and how to reach it (`[1][2]`). `None` for
-/// scalars and vectors, and for sizes that are not plain numbers.
-fn varying_parts(decl: &str) -> Option<(String, Vec<(String, String)>)> {
-    let (before, after) = decl.split_once('@')?;
-    let mut words: Vec<&str> = before.split_whitespace().collect();
-    let ty = words.pop()?;
-    let qualifiers: String = words.iter().map(|w| format!("{w} ")).collect();
-    let array = after.trim().trim_end_matches(';').trim();
-    let mut sizes = Vec::new();
-    let mut rest = array;
-    while let Some(r) = rest.strip_prefix('[') {
-        let (n, r) = r.split_once(']')?;
-        sizes.push(n.trim().parse::<usize>().ok()?);
-        rest = r.trim_start();
-    }
-    if !rest.is_empty() {
-        return None;
-    }
-    // matC or matCxR: C columns of R rows.
-    let column = ty.strip_prefix("mat").and_then(|d| {
-        let (c, r) = d.split_once('x').unwrap_or((d, d));
-        Some((c.parse::<usize>().ok()?, r.parse::<usize>().ok()?))
-    });
-    if sizes.is_empty() && column.is_none() {
-        return None;
-    }
-    let part_ty = column.map_or(ty.to_owned(), |(_, r)| format!("vec{r}"));
-    if let Some((c, _)) = column {
-        sizes.push(c);
-    }
-    let count: usize = sizes.iter().product();
-    let parts = (0..count)
-        .map(|mut k| {
-            let mut access = String::new();
-            for &size in sizes.iter().rev() {
-                access.insert_str(0, &format!("[{}]", k % size));
-                k /= size;
-            }
-            (format!("{qualifiers}{part_ty} @;"), access)
-        })
-=======
->>>>>>> c666da0c
         .collect();
     if values.len() == 1 && values[0] >= 0.0 {
         // A vector constructor with one scalar fills every component (GLSL 5.4.2).
@@ -1507,8 +1350,6 @@ pub(super) fn split_sampler(ty: &str) -> (String, &'static str) {
 /// Parses and validates one stage; errors at the pack's files and lines. Both recurse per level
 /// of the stage's nesting, so both run on the stack sized for it (`crate::on_glsl_stack`).
 fn compile(stage: &Stage, text: &str, header_lines: usize) -> Result<naga::Module, Vec<Error>> {
-<<<<<<< HEAD
-=======
     crate::on_glsl_stack(|| compile_here(stage, text, header_lines)).unwrap_or_else(|message| {
         Err(vec![Error {
             file: stage.pp.files.first().cloned().unwrap_or_default(),
@@ -1523,7 +1364,6 @@ fn compile_here(
     text: &str,
     header_lines: usize,
 ) -> Result<naga::Module, Vec<Error>> {
->>>>>>> c666da0c
     let specialized = image_parameters::rewrite(text).map_err(|message| {
         vec![Error {
             file: stage.pp.files.first().cloned().unwrap_or_default(),
@@ -1630,12 +1470,7 @@ fn lengths_of_loaded_arrays(module: &mut naga::Module) {
             f.expressions[loaded] = E::ArrayLength(pointer);
             f.expressions[at] = E::As {
                 expr: loaded,
-<<<<<<< HEAD
-                kind: naga::ScalarKind::Uint,
-                convert: Some(4),
-=======
                 target: naga::Scalar::U32,
->>>>>>> c666da0c
             };
         }
     }
@@ -1919,8 +1754,6 @@ mod tests {
         assert!(!p.interface.draw);
     }
 
-<<<<<<< HEAD
-=======
     /// A declaration inserted into a stage brings its own (default) origins with it, so
     /// the pack's lines after it keep pointing at their authored lines.
     #[test]
@@ -1939,7 +1772,6 @@ mod tests {
         assert_eq!(out.locate(5), "stage.fsh:4");
     }
 
->>>>>>> c666da0c
     #[test]
     fn compute_dispatch_splats_absolute_vector_constants() {
         for (declaration, expected) in [
@@ -2142,11 +1974,7 @@ mod tests {
         let fragment = preprocess(&pack, "gbuffers_line.fsh", &macros);
         let inputs = GbuffersInputs {
             body: "hz_Vertex = vec4(0.25, 0.5, -2.0, 1.0);".into(),
-<<<<<<< HEAD
-            attributes: vec![("vaPosition".into(), "hz_Vertex.xyz".into())],
-=======
             attributes: vec![("vaPosition", "vec3", "hz_Vertex.xyz")],
->>>>>>> c666da0c
             ..Default::default()
         };
         if shadow {
@@ -2180,6 +2008,534 @@ mod tests {
     use crate::{Macros, Pack, preprocess};
 
     pub(super) fn program(files: &[(&str, &str)], target: Target) -> Result<Program, Vec<Error>> {
+        let files: Vec<(String, &str)> = files
+            .iter()
+            .map(|(a, b)| (a.as_str(), b.as_str()))
+            .collect();
+        let pack = Pack::from_zip_bytes("P.zip", zip(&files)).unwrap();
+        let m = Macros::standard();
+        translate_gbuffers(
+            &preprocess(&pack, &v, &m),
+            &preprocess(&pack, &f, &m),
+            Target::Buffers,
+            game,
+        )
+    }
+
+    fn item_game() -> GbuffersInputs {
+        GbuffersInputs {
+            declarations: "layout(location = 0) in vec3 game_pos;".into(),
+            body: "    hz_Vertex = vec4(game_pos, 1.0);\n".into(),
+            ..Default::default()
+        }
+    }
+
+    /// `currentRenderedItemId` is set per draw, in `HzDraw`, as `entityId` is.
+    #[test]
+    fn mixed_type_array_constructor_arguments_validate() {
+        // Drivers take these; naga composed them unconverted ("Composing 0's component type").
+        for body in [
+            "int k[2] = int[2](1u, 2); return float(k[1]);",
+            "float k[] = float[](1u, 2); return k[1];",
+            "uint k[2] = uint[2](1.0, 2); return float(k[1]);",
+            "vec2 k[2] = vec2[](ivec2(1), texcoord); return k[1].x;",
+        ] {
+            let fsh = format!(
+                "#version 120\nvarying vec2 texcoord;\nfloat n2d() {{ {body} }}\nvoid main() {{ gl_FragColor = vec4(n2d()); }}\n"
+            );
+            let p = program(
+                &[("composite.vsh", VSH_120), ("composite.fsh", &fsh)],
+                Target::Window,
+            );
+            assert!(p.is_ok(), "{body}: {:?}", p.err());
+        }
+    }
+
+    #[test]
+    fn mixed_type_constructor_arguments_validate() {
+        // Each kind of constructor and call, with arguments drivers convert (spec 5.4).
+        let cases = [
+            ("", "vec3 k = vec3(1u, 2, texcoord.x); return k.x;"),
+            ("", "ivec2 k = ivec2(1u, 2.0); return float(k.x);"),
+            ("", "mat2 m = mat2(1u, 2, texcoord.x, 4.0); return m[0].x;"),
+            (
+                "struct S { int a; float b; vec2 c; };\n",
+                "S s = S(1u, 2, ivec2(3)); return s.b;",
+            ),
+            (
+                "struct S { uint a; float b; };\n",
+                "S s = S(1.0, 2); return s.b;",
+            ),
+            (
+                "float h(float x, int y) { return x + float(y); }\n",
+                "return h(1, 2);",
+            ),
+        ];
+        let mut bad = Vec::new();
+        for (decl, body) in cases {
+            let fsh = format!(
+                "#version 120\nvarying vec2 texcoord;\n{decl}float n2d() {{ {body} }}\nvoid main() {{ gl_FragColor = vec4(n2d()); }}\n"
+            );
+            let p = program(
+                &[("composite.vsh", VSH_120), ("composite.fsh", &fsh)],
+                Target::Window,
+            );
+            if let Err(e) = p {
+                bad.push(format!("{body}: {:?}", e.first().map(|e| &e.message)));
+            }
+        }
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
+
+    #[test]
+    fn compatibility_programs_translate() {
+        let fsh = "#version 120\nuniform sampler2D colortex0;\nuniform sampler2D depthtex0;\nuniform float viewWidth;\n\
+                   uniform bool hideGUI;\nuniform int frameCounter;\nvarying vec2 texcoord;\n\
+                   vec3 tint(sampler2D s, vec2 c) { return texture2D(s, c).rgb; }\nvoid main() {\n    \
+                   vec3 c = tint(colortex0, texcoord) * texture2D(depthtex0, texcoord).r;\n    if (hideGUI) c *= 0.5;\n    \
+                   /* DRAWBUFFERS:04 */\n    gl_FragData[0] = vec4(c, 1.0);\n    gl_FragData[1] = vec4(frameCounter / viewWidth);\n}\n";
+        let p = program(
+            &[("composite.vsh", VSH_120), ("composite.fsh", fsh)],
+            Target::Buffers,
+        )
+        .unwrap();
+        let i = &p.interface;
+        let samplers: Vec<(&str, u32)> = i
+            .samplers
+            .iter()
+            .map(|s| (s.name.as_str(), s.binding))
+            .collect();
+        assert_eq!(samplers, [("colortex0", 1), ("depthtex0", 3)]);
+        let uniforms: Vec<(&str, &str)> = i
+            .uniforms
+            .iter()
+            .map(|u| u.name.as_str())
+            .collect();
+        assert_eq!(
+            uniforms,
+            [
+                ("hz_target", "vec4"),
+                ("hz_fog_color", "vec4"),
+                ("hz_fog", "vec4"),
+                ("hz_depth_linear", "vec4"),
+                ("frameCounter", "int"),
+                ("hideGUI", "bool"),
+                ("viewWidth", "float")
+            ]
+        );
+    }
+
+    /// The hand's programs may read `currentRenderedItemId` without declaring it, as Iris lets
+    /// them; terrain's may not, nor a longer name that begins with it.
+    #[test]
+    fn the_hand_may_read_the_rendered_item_id_undeclared() {
+        let hand = GbuffersInputs {
+            item_id_declared: true,
+            ..item_game()
+        };
+        let p = item_program("gbuffers_hand", "", "currentRenderedItemId", &hand)
+            .unwrap_or_else(|e| panic!("{e:?}"));
+        assert!(p.interface.draw);
+        assert!(
+            item_program(
+                "gbuffers_terrain",
+                "",
+                "currentRenderedItemId",
+                &item_game()
+            )
+            .is_err()
+        );
+        let longer = "uniform int currentRenderedItemId2;";
+        let p = item_program("gbuffers_hand", longer, "currentRenderedItemId2", &hand)
+            .unwrap_or_else(|e| panic!("{e:?}"));
+        assert!(!p.interface.draw);
+    }
+
+    /// `sqrt` of a negative is undefined in GLSL: in functions it reads zero, as packs written
+    /// against GL drivers expect at `sqrt(1.0 - y * y)` with y rounding just above 1. A global
+    /// constant keeps the built-in, so it stays a constant (an array's size here).
+    #[test]
+    fn sqrt_in_functions_never_takes_a_negative() {
+        let fsh = "#version 120\nconst int n = int(sqrt(16.0));\nfloat w[n];\n\
+                   vec2 f(vec2 v) { float y = v.x; return vec2(sqrt(1.0 - y * y), sqrt(v).y); }\n\
+                   void main() { w[3] = 1.0; gl_FragColor = vec4(f(vec2(1.0)), w[3], 1.0); }\n";
+        let p = program(
+            &[("composite.vsh", VSH_120), ("composite.fsh", fsh)],
+            Target::Window,
+        )
+        .unwrap();
+        let clamped = p.fragment.functions.iter().any(|(_, f)| {
+            f.expressions.iter().any(|(_, e)| {
+                matches!(e, naga::Expression::Math { fun: naga::MathFunction::Sqrt, arg, .. }
+                    if matches!(f.expressions[*arg], naga::Expression::Math { fun: naga::MathFunction::Max, .. }))
+            })
+        });
+        assert!(clamped, "sqrt's argument is clamped at zero");
+    }
+
+    /// #8175: a `bool` member of a `layout(std430)` buffer (GLSL: size and alignment 4) is
+    /// "not host-shareable" to naga. The shapes packs write: read in a condition, in an
+    /// expression, written from a comparison, an array of them, beside other members.
+    #[test]
+    fn bool_members_of_std430_buffers_translate() {
+        let mut failures = Vec::new();
+        for (block, body) in [
+            (
+                "layout(std430, binding = 4) buffer State { mat4 matrix; bool flag; };",
+                "if (flag) { gl_FragColor = vec4(1.0); } else { gl_FragColor = vec4(0.0); }",
+            ),
+            (
+                "layout(std430, binding = 4) buffer State { bool flag; };",
+                "gl_FragColor = vec4(float(flag), 0.0, 0.0, 1.0);",
+            ),
+            (
+                "layout(std430, binding = 4) buffer State { int count; bool flag; } state;",
+                "gl_FragColor = vec4(state.flag ? 1.0 : 0.0, float(state.count), 0.0, 1.0);",
+            ),
+            (
+                "layout(std430, binding = 4) buffer State { bool flags[4]; };",
+                "gl_FragColor = vec4(flags[2] && !flags[1] ? 1.0 : 0.0, 0.0, 0.0, 1.0);",
+            ),
+            (
+                "layout(std430, binding = 4) buffer State { vec2 size; bool flag; };",
+                "flag = size.x > 1.0;
+    gl_FragColor = vec4(size, flag ? 1.0 : 0.0, 1.0);",
+            ),
+        ] {
+            let fsh = format!(
+                "#version 430 compatibility
+{block}
+void main() {{
+    {body}
+}}
+"
+            );
+            if let Err(e) = program(
+                &[("composite.vsh", VSH_120), ("composite.fsh", &fsh)],
+                Target::Buffers,
+            ) {
+                failures.push(format!("`{block}` / `{body}`: {e:?}"));
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "{}",
+            failures.join(
+                "
+"
+            )
+        );
+    }
+
+    /// #8175: what the rewrite cannot make sure of is refused with the member's name and its
+    /// line, not left to naga's "Global variable [6] '' is invalid".
+    #[test]
+    fn bool_buffer_members_that_cannot_be_rewritten_are_named() {
+        for (block, body, wanted) in [
+            (
+                "layout(std430, binding = 4) buffer State { bool flag; };",
+                "flag |= true;",
+                "`flag`: `|=`",
+            ),
+            (
+                "layout(std430, binding = 4) buffer State { bool flag; };",
+                "bool other = (flag = true);",
+                "`flag` is assigned inside an expression",
+            ),
+            (
+                "layout(std430, binding = 4) buffer State { bool flag; };",
+                "bool flag = false;",
+                "`flag` is also declared as a local or parameter",
+            ),
+            (
+                "layout(std430, binding = 4) buffer State { bvec2 pair; };",
+                "",
+                "`pair`: a `bvec2` is not supported",
+            ),
+            (
+                "layout(std430, binding = 4) buffer State { bool flag; } states[2];",
+                "",
+                "an instance array",
+            ),
+        ] {
+            let fsh = format!(
+                "#version 430 compatibility
+{block}
+void main() {{
+    {body}
+    gl_FragColor = vec4(1.0);
+}}
+"
+            );
+            let errors = program(
+                &[("composite.vsh", VSH_120), ("composite.fsh", &fsh)],
+                Target::Buffers,
+            )
+            .err()
+            .unwrap_or_else(|| panic!("`{body}` translated"));
+            let error = errors
+                .iter()
+                .find(|e| e.message.contains(wanted))
+                .unwrap_or_else(|| panic!("`{wanted}` in {errors:?}"));
+            assert_eq!(error.file, "composite.fsh");
+            assert!(error.line >= 2, "{error:?}");
+            assert!(!error.message.contains("host-shareable"), "{error:?}");
+        }
+    }
+
+    /// #8175: a compute program reads and writes a `bool` of its buffer too.
+    #[test]
+    fn bool_members_of_std430_buffers_translate_in_compute_programs() {
+        let source = "#version 430
+layout(local_size_x = 1) in;
+                      layout(std430, binding = 3) buffer State { int count; bool flag; };
+                      void main() {
+    flag = count > 2;
+    if (flag) { count = 0; }
+}
+";
+        let pack = Pack::from_zip_bytes("P.zip", zip(&[("shaders/setup.csh", source)])).unwrap();
+        let stage = crate::preprocess(&pack, "setup.csh", &crate::Macros::standard());
+        let result = crate::translate_compute(&stage);
+        assert!(result.is_ok(), "{:?}", result.err());
+    }
+
+    #[test]
+    fn compute_dispatch_splats_absolute_vector_constants() {
+        for (declaration, expected) in [
+            ("const ivec3 workGroups = ivec3(1);", [1, 1, 1]),
+            ("const ivec3 workGroups = ivec3(2);", [2, 2, 2]),
+            ("const ivec3 workGroups = ivec3(2, 3, 4);", [2, 3, 4]),
+        ] {
+            let source = format!(
+                "#version 430\nlayout(local_size_x=1) in;\n{declaration}\nvoid main(){{}}\n"
+            );
+            let pack =
+                Pack::from_zip_bytes("dispatch.zip", zip(&[("shaders/composite.csh", &source)]))
+                    .unwrap();
+            let program =
+                translate_compute(&preprocess(&pack, "composite.csh", &Macros::standard()))
+                    .unwrap_or_else(|errors| panic!("{declaration}: {errors:?}"));
+            assert_eq!(program.work_groups, Some(expected), "{declaration}");
+            assert_eq!(program.work_groups_render, [1.0, 1.0]);
+        }
+    }
+
+    #[test]
+    fn compute_dispatch_splats_relative_vector_constants() {
+        for (declaration, expected) in [
+            ("const vec2 workGroupsRender = vec2(0.5);", [0.5, 0.5]),
+            ("const vec3 workGroupsRender = vec3(0.25);", [0.25, 0.25]),
+            (
+                "const vec2 workGroupsRender = vec2(0.25, 0.75);",
+                [0.25, 0.75],
+            ),
+            ("", [1.0, 1.0]),
+        ] {
+            let source = format!(
+                "#version 430\nlayout(local_size_x=1) in;\n{declaration}\nvoid main(){{}}\n"
+            );
+            let pack =
+                Pack::from_zip_bytes("dispatch.zip", zip(&[("shaders/composite.csh", &source)]))
+                    .unwrap();
+            let program =
+                translate_compute(&preprocess(&pack, "composite.csh", &Macros::standard()))
+                    .unwrap_or_else(|errors| panic!("{declaration}: {errors:?}"));
+            assert_eq!(program.work_groups_render, expected, "{declaration}");
+            assert_eq!(program.work_groups, None);
+        }
+    }
+
+    /// Core matrix state and compatibility matrix state describe the same geometry transform.
+    #[test]
+    fn gbuffers_core_matrices_use_frame_state() {
+        for declaration in ["", "uniform mat4 projectionMatrix, modelViewMatrix;"] {
+            for profile in ["330 compatibility", "330 core"] {
+                let source = format!(
+                    "#version {profile}\n{declaration}\nin vec3 vaPosition;\nvoid main() {{ gl_Position = projectionMatrix * modelViewMatrix * vec4(vaPosition, 1.0); }}\n"
+                );
+                let p = core_matrix_program(&source, false).unwrap();
+                for name in ["projectionMatrix", "modelViewMatrix"] {
+                    assert!(!p.interface.uniforms.iter().any(|u| u.name == name));
+                }
+                for name in ["gbufferProjection", "gbufferModelView"] {
+                    assert!(p.interface.uniforms.iter().any(|u| u.name == name));
+                }
+            }
+        }
+    }
+
+    /// `normalMatrix` follows the geometry's transform in a core-profile gbuffers stage and stays
+    /// a uniform of the frame (zero) in a compatibility-profile one, as our #9136 probe's Iris
+    /// 1.11.7 pictures show at these four `#version` lines.
+    #[test]
+    fn core_normal_matrix_uses_frame_state_in_the_core_profile_only() {
+        for (profile, core) in [
+            ("330 core", true),
+            ("330", true),
+            ("150", true),
+            ("330 compatibility", false),
+        ] {
+            let source = format!(
+                "#version {profile}\nuniform mat3 normalMatrix;\nin vec3 vaNormal;\nout vec3 n;\n\
+                 void main() {{ n = normalMatrix * vaNormal; gl_Position = vec4(n, 1.0); }}\n"
+            );
+            let p = core_matrix_program(&source, false).unwrap();
+            let uniform = p
+                .interface
+                .uniforms
+                .iter()
+                .any(|u| u.name == "normalMatrix");
+            assert_eq!(uniform, !core, "{profile}");
+        }
+    }
+
+    /// `textureMatrix` in the vertex stage is the texture matrix state, not a frame uniform the
+    /// game has no value for; the fragment stage's own one keeps its slot (Iris 1.11.7 reads
+    /// zero there in our probe, #9080).
+    #[test]
+    fn vertex_texture_matrix_is_not_a_frame_uniform() {
+        let vertex = "#version 460 core\nuniform mat4 textureMatrix;\nin vec2 vaUV0;\nout vec2 uv;\n\
+                      void main() { uv = mat2(textureMatrix) * vaUV0 + textureMatrix[3].xy; gl_Position = vec4(1.0); }";
+        let p = core_matrix_program(vertex, false).unwrap();
+        assert!(
+            !p.interface
+                .uniforms
+                .iter()
+                .any(|u| u.name == "textureMatrix")
+        );
+        let fragment = "#version 460 core\nuniform mat4 textureMatrix;\nout vec4 color;\n\
+                        void main() { color = textureMatrix[0]; }";
+        let files = [
+            ("shaders/gbuffers_terrain.vsh", vertex),
+            ("shaders/gbuffers_terrain.fsh", fragment),
+        ];
+        let pack = Pack::from_zip_bytes("texture-matrix.zip", zip(&files)).unwrap();
+        let macros = Macros::standard();
+        let p = translate_gbuffers(
+            &preprocess(&pack, "gbuffers_terrain.vsh", &macros),
+            &preprocess(&pack, "gbuffers_terrain.fsh", &macros),
+            Target::Buffers,
+            &GbuffersInputs::default(),
+        )
+        .unwrap();
+        assert!(
+            p.interface
+                .uniforms
+                .iter()
+                .any(|u| u.name == "textureMatrix" && u.ty == "mat4")
+        );
+    }
+
+    #[test]
+    fn core_matrix_aliases_preserve_authored_names_and_errors() {
+        for declarations in [
+            "mat4 projectionMatrix = mat4(2.0), modelViewMatrix = mat4(3.0);",
+            "mat4 projectionMatrix; mat4 modelViewMatrix;",
+            "const mat4 projectionMatrix = mat4(2.0), modelViewMatrix = mat4(3.0);",
+            "uniform mat4 projectionMatrix, modelViewMatrix;",
+        ] {
+            let source = format!(
+                "#version 330\n{declarations}\n\
+                 struct S {{ mat4 projectionMatrix; mat4 modelViewMatrix; }};\n\
+                 vec4 local(mat4 projectionMatrix, mat4 modelViewMatrix) {{\n\
+                 return projectionMatrix * modelViewMatrix * vec4(1.0); }}\n\
+                 void main() {{\n\
+                 S s; s.projectionMatrix = mat4(1.0); s.modelViewMatrix = mat4(1.0);\n\
+                 vec4 p = projectionMatrix * modelViewMatrix * vec4(1.0);\n\
+                 {{ mat4 projectionMatrix = modelViewMatrix; p += projectionMatrix * vec4(1.0); }}\n\
+                 for (int modelViewMatrix = 0; modelViewMatrix < 2; modelViewMatrix++) p.x += float(modelViewMatrix);\n\
+                 gl_Position = p + local(s.projectionMatrix, s.modelViewMatrix); }}"
+            );
+            core_matrix_program(&source, false).unwrap_or_else(|e| panic!("{declarations}: {e:?}"));
+        }
+        core_matrix_program(
+            "#version 330\nmat4 projectionMatrix() { return mat4(2.0); }\nvoid main() { gl_Position = projectionMatrix() * modelViewMatrix * vec4(1.0); }", false,
+        ).unwrap();
+        let unknown = core_matrix_program(
+            "#version 330\nvoid main() { gl_Position = unknownMatrix * vec4(1.0); }",
+            false,
+        )
+        .err()
+        .unwrap();
+        assert!(unknown.iter().any(|e| e.message.contains("unknownMatrix")));
+        let shadow = core_matrix_program(
+            "#version 330\nvoid main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(1.0); }", true,
+        ).unwrap();
+        for name in ["shadowProjection", "shadowModelView"] {
+            assert!(shadow.interface.uniforms.iter().any(|u| u.name == name));
+        }
+        // Composite shaders have their own transform; undeclared core names stay errors.
+        let composite = program(
+            &[
+                (
+                    "composite.vsh",
+                    "#version 330\nvoid main() { gl_Position = projectionMatrix * vec4(1.0); }",
+                ),
+                (
+                    "composite.fsh",
+                    "#version 330\nout vec4 c; void main() { c = vec4(1.0); }",
+                ),
+            ],
+            Target::Buffers,
+        )
+        .err()
+        .unwrap();
+        assert!(
+            composite
+                .iter()
+                .any(|e| e.message.contains("projectionMatrix"))
+        );
+    }
+
+    fn core_matrix_program(source: &str, shadow: bool) -> Result<Program, Vec<Error>> {
+        let files = [
+            ("shaders/gbuffers_line.vsh", source),
+            (
+                "shaders/gbuffers_line.fsh",
+                "#version 330\nout vec4 color; void main() { color = vec4(1.0); }",
+            ),
+        ];
+        let pack = Pack::from_zip_bytes("core-matrices.zip", zip(&files)).unwrap();
+        let macros = Macros::standard();
+        let vertex = preprocess(&pack, "gbuffers_line.vsh", &macros);
+        let fragment = preprocess(&pack, "gbuffers_line.fsh", &macros);
+        let inputs = GbuffersInputs {
+            body: "hz_Vertex = vec4(0.25, 0.5, -2.0, 1.0);".into(),
+            attributes: vec![("vaPosition".into(), "hz_Vertex.xyz".into())],
+            ..Default::default()
+        };
+        if shadow {
+            translate_shadow(&vertex, &fragment, &inputs)
+        } else {
+            translate_gbuffers(&vertex, &fragment, Target::Buffers, &inputs)
+        }
+    }
+
+    #[test]
+    fn compute_dispatch_does_not_guess_unsupported_scalar_expressions() {
+        for declaration in [
+            "const ivec3 workGroups = ivec3(-1);",
+            "const vec2 workGroupsRender = vec2(-0.5);",
+            "const ivec3 workGroups = ivec3(int(1.0));",
+        ] {
+            let source = format!(
+                "#version 430\nlayout(local_size_x=1) in;\n{declaration}\nvoid main(){{}}\n"
+            );
+            let pack =
+                Pack::from_zip_bytes("dispatch.zip", zip(&[("shaders/composite.csh", &source)]))
+                    .unwrap();
+            assert!(
+                translate_compute(&preprocess(&pack, "composite.csh", &Macros::standard()))
+                    .is_err(),
+                "{declaration}"
+            );
+        }
+    }
+    use crate::pack::tests::zip;
+    use crate::{Macros, Pack, preprocess};
+
+    fn program(files: &[(&str, &str)], target: Target) -> Result<Program, Vec<Error>> {
         let files: Vec<(String, &str)> = files
             .iter()
             .map(|(p, t)| (format!("shaders/{p}"), *t))
@@ -2735,8 +3091,6 @@ in VertexData {{ {member} }} vIn;
     }
 
     #[test]
-<<<<<<< HEAD
-=======
     fn shadow_water_inside_a_boats_patch_is_discarded() {
         let vsh = "#version 120\nvoid main() { gl_Position = ftransform(); }\n";
         let fsh = "#version 120\nvoid main() { gl_FragData[0] = vec4(0.2, 0.4, 0.8, 0.5); }\n";
@@ -2804,7 +3158,6 @@ in VertexData {{ {member} }} vIn;
     }
 
     #[test]
->>>>>>> c666da0c
     fn the_alpha_test_discards_below_its_reference() {
         assert_eq!(
             AlphaTest::parse("GREATER 0.1"),
@@ -3694,6 +4047,522 @@ in VertexData {{ {member} }} vIn;
         }
     }
 
+    /// `textureGatherOffsets` (GLSL 4.60, 8.9.4), which naga lacks: offsets from a `const`
+    /// array or a constructor, a component, an unsigned texture and the depth compare form, in a
+    /// pack function that takes the sampler too; every form must reach SPIR-V.
+    #[test]
+    fn shadow_depth_reads_through_a_plain_sampler_translate() {
+        // One function given a colour buffer and a shadow depth, direct reads with a level, a
+        // texel offset and a projection, and a local named like a depth sampler elsewhere.
+        let fsh = "#version 330 compatibility\nuniform sampler2D colortex0;\n\
+                   uniform sampler2D shadowtex1;\nuniform sampler2D shadow;\n\
+                   vec4 tap(sampler2D s, vec2 p) {\n    \
+                   return texture2D(s, p) + texture2DLod(s, p, 0.0) + texture2DProj(s, vec3(p, 1.0));\n}\n\
+                   float lit(vec2 p) { float shadow = texture2D(shadowtex1, p).r; return shadow * 0.5; }\n\
+                   void main() {\n    vec2 uv = gl_FragCoord.xy / 64.0;\n    \
+                   gl_FragData[0] = tap(colortex0, uv) + tap(shadowtex1, uv) + texture(shadow, uv)\n        \
+                   + textureOffset(shadow, uv, ivec2(1, 0)) + textureProj(shadow, vec4(uv, 0.0, 1.0))\n        \
+                   + vec4(lit(uv));\n}\n";
+        let p = program(
+            &[("composite.vsh", VSH_120), ("composite.fsh", fsh)],
+            Target::Buffers,
+        )
+        .unwrap_or_else(|e| panic!("{e:?}"));
+        let info = Validator::new(ValidationFlags::all(), Capabilities::all())
+            .validate(&p.fragment)
+            .unwrap();
+        let entry = &p.fragment.entry_points[0];
+        let pipeline = naga::back::spv::PipelineOptions {
+            shader_stage: entry.stage,
+            entry_point: entry.name.clone(),
+        };
+        naga::back::spv::write_vec(&p.fragment, &info, &Default::default(), Some(&pipeline))
+            .unwrap();
+    }
+
+    /// Outputs with `component` qualifiers share one location (GLSL 4.60, 4.4.2): one target
+    /// at that location. The shapes glslangValidator rejects stay errors.
+    #[test]
+    fn outputs_sharing_a_location_by_component_are_one_target() {
+        let fsh = "#version 440\nlayout(location = 0, component = 0) out float r;\n\
+                   layout(location = 0, component = 1) out vec3 gba;\n\
+                   layout(location = 1, component = 1) out uvec3 words;\n\
+                   void main() { r = 0.0; gba = vec3(1.0, 0.0, 1.0); words = uvec3(1u); }\n";
+        let p = program(
+            &[("composite.vsh", VSH_120), ("composite.fsh", fsh)],
+            Target::Buffers,
+        )
+        .unwrap_or_else(|e| panic!("{e:?}"));
+        assert_eq!(p.interface.outputs, [0, 1]);
+        let result = p.fragment.entry_points[0].function.result.as_ref().unwrap();
+        let naga::TypeInner::Struct { members, .. } = &p.fragment.types[result.ty].inner else {
+            panic!("two outputs are a struct");
+        };
+        let targets: Vec<_> = members
+            .iter()
+            .map(|m| (m.binding.clone(), p.fragment.types[m.ty].inner.clone()))
+            .collect();
+        assert_eq!(targets.len(), 2, "{targets:?}");
+        for (location, scalar) in [(0, naga::Scalar::F32), (1, naga::Scalar::U32)] {
+            assert!(
+                targets.iter().any(|(binding, ty)| matches!(
+                    binding,
+                    Some(naga::Binding::Location { location: l, .. }) if *l == location
+                ) && *ty
+                    == naga::TypeInner::Vector {
+                        size: naga::VectorSize::Quad,
+                        scalar
+                    }),
+                "{targets:?}"
+            );
+        }
+        for (outputs, name) in [
+            (
+                "layout(location = 0) out vec2 a; layout(location = 0, component = 1) out float b;",
+                "b",
+            ),
+            (
+                "layout(location = 0) out uint a; layout(location = 0, component = 1) out vec3 b;",
+                "b",
+            ),
+            ("layout(location = 0, component = 2) out vec3 a;", "a"),
+        ] {
+            let fsh = format!("#version 440\n{outputs}\nvoid main() {{}}\n");
+            let errors = program(
+                &[("composite.vsh", VSH_120), ("composite.fsh", &fsh)],
+                Target::Buffers,
+            )
+            .err()
+            .unwrap_or_else(|| panic!("{outputs} translated"));
+            assert!(
+                errors
+                    .iter()
+                    .any(|e| e.message.contains(&format!("`{name}`"))),
+                "{outputs}: {errors:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn texture_gather_offsets_translate() {
+        let fsh = "#version 430\nuniform sampler2D colortex0;\nuniform usampler2D colortex5;\n\
+                   uniform sampler2DShadow shadowtex0;\nout vec4 c;\n\
+                   const ivec2 ring[4] = ivec2[4](ivec2(-1, 0), ivec2(1, 0), ivec2(0, -1), ivec2(0, 1));\n\
+                   float edge(sampler2D s, vec2 uv) { return textureGatherOffsets(s, uv, ring, 3).x; }\n\
+                   void main() {\n    vec2 uv = gl_FragCoord.xy / 64.0;\n    \
+                   vec4 a = textureGatherOffsets(colortex0, uv, ring);\n    \
+                   uvec4 b = textureGatherOffsets(colortex5, uv,\n        \
+                   ivec2[4](ivec2(0), ivec2(2, 0), ivec2(0, 2), ivec2(2)), 1);\n    \
+                   vec4 d = textureGatherOffsets(shadowtex0, uv, 0.5, ring);\n    \
+                   c = a + vec4(b) + d + edge(colortex0, uv);\n}\n";
+        let p = program(
+            &[("composite.vsh", VSH_120), ("composite.fsh", fsh)],
+            Target::Buffers,
+        )
+        .unwrap_or_else(|e| panic!("{e:?}"));
+        let info = Validator::new(ValidationFlags::all(), Capabilities::all())
+            .validate(&p.fragment)
+            .unwrap();
+        let entry = &p.fragment.entry_points[0];
+        let pipeline = naga::back::spv::PipelineOptions {
+            shader_stage: entry.stage,
+            entry_point: entry.name.clone(),
+        };
+        naga::back::spv::write_vec(&p.fragment, &info, &Default::default(), Some(&pipeline))
+            .unwrap();
+        // A program that doesn't call it gets none of it.
+        let plain = program(
+            &[
+                ("composite.vsh", VSH_120),
+                (
+                    "composite.fsh",
+                    "#version 120\nvoid main() { gl_FragColor = vec4(1.0); }\n",
+                ),
+            ],
+            Target::Buffers,
+        )
+        .unwrap();
+        assert!(
+            !plain
+                .fragment
+                .functions
+                .iter()
+                .any(|(_, f)| f.name.as_deref() == Some("hz_textureGatherOffsets"))
+        );
+    }
+
+    /// `textureQueryLod` (GLSL 4.60, 8.9.1), which naga lacks, on 2D, 3D and integer samplers
+    /// and through a pack function that takes the sampler: every form reaches SPIR-V, and a
+    /// program that doesn't call it gets none of it.
+    #[test]
+    fn texture_query_lod_translates() {
+        let fsh = "#version 430\nuniform sampler2D colortex0;\nuniform sampler3D lut;\n\
+                   uniform usampler2D colortex5;\nout vec4 c;\n\
+                   float level(sampler2D s, vec2 uv) { return textureQueryLod(s, uv).x; }\n\
+                   void main() {\n    vec2 uv = gl_FragCoord.xy / 64.0;\n    \
+                   vec2 a = textureQueryLod(colortex0, uv);\n    \
+                   vec2 b = textureQueryLod(lut, vec3(uv, 0.5));\n    \
+                   vec2 d = textureQueryLod(colortex5, uv);\n    \
+                   c = vec4(a + b + d, level(colortex0, uv), 1.0);\n}\n";
+        let p = program(
+            &[("composite.vsh", VSH_120), ("composite.fsh", fsh)],
+            Target::Buffers,
+        )
+        .unwrap_or_else(|e| panic!("{e:?}"));
+        let info = Validator::new(ValidationFlags::all(), Capabilities::all())
+            .validate(&p.fragment)
+            .unwrap();
+        let entry = &p.fragment.entry_points[0];
+        let pipeline = naga::back::spv::PipelineOptions {
+            shader_stage: entry.stage,
+            entry_point: entry.name.clone(),
+        };
+        naga::back::spv::write_vec(&p.fragment, &info, &Default::default(), Some(&pipeline))
+            .unwrap();
+        let plain = program(
+            &[
+                ("composite.vsh", VSH_120),
+                (
+                    "composite.fsh",
+                    "#version 120\nvoid main() { gl_FragColor = vec4(1.0); }\n",
+                ),
+            ],
+            Target::Buffers,
+        )
+        .unwrap();
+        assert!(
+            !plain
+                .fragment
+                .functions
+                .iter()
+                .any(|(_, f)| f.name.as_deref() == Some("hz_textureQueryLod"))
+        );
+    }
+
+    /// A `return` with code after it in its block (Miniature's hand: `#ifdef GBUFFERS_HAND
+    /// return 0.5 * diffuse; #endif` and the rest of the function), which naga's frontend
+    /// leaves half-built.
+    #[test]
+    fn early_returns_with_values_translate() {
+        let fsh = "#version 120\nuniform sampler2D shadowtex1;\nuniform mat4 shadowModelView;\n\
+                   float len2(vec3 v) { return dot(v, v); }\n\
+                   float f(float d, vec3 p) {\n    d *= 2.0;\n    return 0.5 * d;\n    \
+                   vec3 q = p * len2(p);\n    vec4 v = shadowModelView * vec4(q, 1.0);\n    \
+                   if (dot(q, q) < 4.0 && d > 0.0 && v.z < 1.0) {\n        \
+                   float s = texture2D(shadowtex1, v.st).x;\n        return d * s / shadowModelView[2].z;\n    }\n    \
+                   return d;\n}\nvoid main() { gl_FragColor = vec4(f(0.5, vec3(1.0))); }\n";
+        program(
+            &[("composite.vsh", VSH_120), ("composite.fsh", fsh)],
+            Target::Buffers,
+        )
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    }
+
+    /// A non-void function whose only `return` has unreachable code after it and no trailing
+    /// return at the end of the block (which naga would otherwise end with `return;` without a value).
+    #[test]
+    fn early_return_without_trailing_return_translates() {
+        let fsh = "#version 120\n\
+                   vec3 exposure(vec3 color) {\n    return color * 3.5;\n    int x = 1;\n}\n\
+                   void main() { gl_FragColor = vec4(exposure(vec3(1.0)), 1.0); }\n";
+        program(
+            &[("composite.vsh", VSH_120), ("composite.fsh", fsh)],
+            Target::Buffers,
+        )
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    }
+
+    /// GLSL's `dot` and `normalize` take a `float` too (genType); naga's take vectors only. A
+    /// pack's own `dot` is kept.
+    #[test]
+    fn scalar_dot_and_normalize_translate() {
+        let fsh = "#version 330\nuniform float k;\nout vec4 c;\n\
+                   void main() { c = vec4(dot(k, 2.0), normalize(k - 0.5), dot(vec2(k), vec2(1.0)), 1.0); }\n";
+        let own = "#version 330\nuniform float k;\nout vec4 c;\nfloat dot(float a, float b) { return a + b; }\n\
+                   void main() { c = vec4(dot(k, 2.0)); }\n";
+        for fsh in [fsh, own] {
+            program(
+                &[("composite.vsh", VSH_120), ("composite.fsh", fsh)],
+                Target::Buffers,
+            )
+            .unwrap_or_else(|e| panic!("{fsh}: {e:?}"));
+        }
+    }
+
+    /// GL_AMD_shader_trinary_minmax adds `min3`, `max3` and `mid3` for genType, genIType and
+    /// genUType; naga has none of them. A pack's own `max3` is kept, with or without the
+    /// extension (glslangValidator takes both).
+    #[test]
+    fn trinary_min_max_translate() {
+        let ext = "#extension GL_AMD_shader_trinary_minmax : require\n";
+        let calls = "uniform float k;\nuniform int i;\nuniform uint u;\nout vec4 c;\n\
+                     void main() {\n    vec3 v = vec3(k, 0.5, 0.25);\n    \
+                     float f = min3(k, 0.5, 0.25) + max3(v.xy, v.yz, v.zx).y + mid3(v, v.yzx, v.zxy).z\n        \
+                     + mid3(vec4(k), vec4(0.5), vec4(1.0)).w;\n    \
+                     ivec2 n = max3(ivec2(i), ivec2(2), ivec2(-1)) + ivec2(mid3(i, 3, 7), min3(ivec4(i), ivec4(1), ivec4(2)).x);\n    \
+                     uvec3 m = min3(uvec3(u), uvec3(2u), uvec3(9u)) + mid3(u, 4u, 8u) + max3(uvec4(u), uvec4(1u), uvec4(5u)).xyz;\n    \
+                     c = vec4(f, float(n.x + n.y), float(m.x), mid3(1.0, 2.0, 3.0));\n}\n";
+        let own = "uniform float k;\nout vec4 c;\n\
+                   float max3(float a, float b, float c) { return max(a, max(b, c)); }\n\
+                   void main() { c = vec4(max3(k, 0.5, 0.25)); }\n";
+        for fsh in [
+            format!("#version 330\n{ext}{calls}"),
+            format!("#version 330\n{ext}{own}"),
+            format!("#version 330\n{own}"),
+        ] {
+            program(
+                &[("composite.vsh", VSH_120), ("composite.fsh", &fsh)],
+                Target::Buffers,
+            )
+            .unwrap_or_else(|e| panic!("{fsh}: {e:?}"));
+        }
+        let csh = format!(
+            "#version 430\n{ext}layout(local_size_x = 1) in;\n\
+             layout(std430, binding = 0) buffer B {{ uvec2 data; }} b;\n\
+             void main() {{ b.data = uvec2(max3(b.data.x, 2u, 3u), min3(b.data, uvec2(1u), uvec2(4u)).y); }}\n"
+        );
+        let pack = Pack::from_zip_bytes("P.zip", zip(&[("shaders/composite.csh", &csh)])).unwrap();
+        translate_compute(&preprocess(&pack, "composite.csh", &Macros::standard()))
+            .unwrap_or_else(|e| panic!("{e:?}"));
+    }
+
+    /// GLSL converts a returned value to the function's type (Kappa's `GetEmissionScale`):
+    /// `return 1;` in a `float` function, an `int` or `ivec2` returned as `float` or `vec2`.
+    #[test]
+    fn returns_convert_to_the_function_type() {
+        let fsh = "#version 330\nuniform int k;\nout vec4 c;\n\
+                   float one() { return 1; }\nfloat twice(int a) { return a * 2 + 1; }\n\
+                   vec2 cell() { ivec2 p = ivec2(k, 3); return p; }\n\
+                   float unsigned_value() { uint u = 3u; return u; }\n\
+                   float early(float x) {\n    if (x > 0.5) return 2;\n    return x;\n}\n\
+                   void main() { c = vec4(one() + twice(k), cell(), unsigned_value() + early(0.7)); }\n";
+        program(
+            &[("composite.vsh", VSH_120), ("composite.fsh", fsh)],
+            Target::Buffers,
+        )
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    }
+
+    /// Returns that are an `if`'s branches, last in a function that returns a value (TAA's
+    /// `ClipAABB` in BSL, Complementary and Solas): naga ends such tail blocks with a `return`
+    /// of its own, which must not land in a guard of ours.
+    #[test]
+    fn returns_as_branches_stay_plain() {
+        let fsh = "#version 120\nuniform float k;\n\
+                   vec3 clip(vec3 a, vec3 b) {\n    vec3 d = b - a;\n    \
+                   if (k > 1.0) return a + d / k;\n    else return b;\n}\n\
+                   float pick(float x) {\n    if (x > 0.5) { return 1.0; }\n    return x;\n}\n\
+                   void main() { gl_FragColor = vec4(clip(vec3(0.0), vec3(1.0)), pick(k)); }\n";
+        program(
+            &[("composite.vsh", VSH_120), ("composite.fsh", fsh)],
+            Target::Buffers,
+        )
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    }
+
+    /// A vertex stage that redeclares `gl_PerVertex` and whose block instance shares its name
+    /// with a function's parameter: it still writes the position, and the
+    /// block still reaches the fragment stage.
+    #[test]
+    fn a_per_vertex_redeclaration_and_a_parameter_named_like_the_instance() {
+        let vsh = "#version 460\nout gl_PerVertex { vec4 gl_Position; };\n\
+                   float luma(vec3 v) { return dot(v, vec3(0.3, 0.6, 0.1)); }\n\
+                   out VertexData {\n    layout(location = 1, component = 0) vec2 coord;\n} v;\n\
+                   void main() { v.coord = vec2(luma(vec3(1.0))); gl_Position = vec4(0.0, 0.0, 0.5, 1.0); }\n";
+        let fsh = "#version 460\nin VertexData {\n    layout(location = 1, component = 0) vec2 coord;\n} v;\n\
+                   /* RENDERTARGETS: 0 */\nlayout(location = 0) out vec4 c;\n\
+                   void main() { c = vec4(v.coord, 0.0, 1.0); }\n";
+        program(
+            &[("composite.vsh", vsh), ("composite.fsh", fsh)],
+            Target::Buffers,
+        )
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    }
+
+    /// Interface blocks between the stages may give members their own interpolation (GLSL 4.60,
+    /// 4.3.9; Shrimple's gbuffers programs): a `flat` member arrives flat.
+    #[test]
+    fn interface_block_members_keep_their_qualifiers() {
+        let vsh = "#version 330 compatibility\nout VertexData {\n    flat int id;\n    vec2 uv;\n} vOut;\n\
+                   void main() { gl_Position = ftransform(); vOut.id = 3; vOut.uv = vec2(0.5); }\n";
+        let fsh = "#version 330 compatibility\nin VertexData {\n    flat int id;\n    vec2 uv;\n} vIn;\n\
+                   void main() { gl_FragData[0] = vec4(float(vIn.id), vIn.uv, 1.0); }\n";
+        let p = program(
+            &[("composite.vsh", vsh), ("composite.fsh", fsh)],
+            Target::Buffers,
+        )
+        .unwrap_or_else(|e| panic!("{e:?}"));
+        let entry = &p.fragment.entry_points[0].function;
+        let mut flats = 0;
+        for arg in &entry.arguments {
+            let bindings: Vec<&naga::Binding> = match &p.fragment.types[arg.ty].inner {
+                naga::TypeInner::Struct { members, .. } => {
+                    members.iter().filter_map(|m| m.binding.as_ref()).collect()
+                }
+                _ => arg.binding.iter().collect(),
+            };
+            for b in bindings {
+                if let naga::Binding::Location {
+                    interpolation: Some(naga::Interpolation::Flat),
+                    ..
+                } = b
+                {
+                    flats += 1;
+                }
+            }
+        }
+        assert_eq!(flats, 1, "one flat input, `id`");
+    }
+
+    /// A function that returns a value may reach its end without a `return` (GLSL 4.60, 6.1:
+    /// the value is undefined): after a loop (Lux's `MaxIdx`), an `if` without `else`, a
+    /// `switch` without `default`; it returns zero there. A function ending in its own
+    /// `return` keeps it.
+    #[test]
+    fn functions_reaching_their_end_return_zero() {
+        let fsh = "#version 330\nuniform int k;\nout vec4 c;\n\
+                   struct S { float a; ivec2 b; };\n\
+                   float after_loop(float x) {\n    for (int i = 0; i < 4; i++) {\n        \
+                   if (x > float(i)) return float(i);\n    }\n}\n\
+                   vec3 after_if(float x) { if (x > 0.5) return vec3(x); }\n\
+                   int after_switch() { switch (k) { case 0: return 1; case 1: return 2; } }\n\
+                   S after_struct(float x) { if (x > 0.5) { return S(x, ivec2(k)); } }\n\
+                   float own(float x) { return x * 2.0; }\n\
+                   void main() {\n    float x = float(k) * 0.25;\n    \
+                   c = vec4(after_loop(x) + after_if(x).x, float(after_switch()), \
+                   after_struct(x).a, own(x));\n}\n";
+        let p = program(
+            &[("composite.vsh", VSH_120), ("composite.fsh", fsh)],
+            Target::Buffers,
+        )
+        .unwrap_or_else(|e| panic!("{e:?}"));
+        let zero_returns = |name: &str| {
+            let (_, f) = (p.fragment.functions.iter())
+                .find(|(_, f)| f.name.as_deref() == Some(name))
+                .unwrap_or_else(|| panic!("{name} missing"));
+            fn count(f: &naga::Function, b: &naga::Block) -> usize {
+                b.iter()
+                    .map(|s| match s {
+                        naga::Statement::Return { value: Some(v) } => matches!(
+                            f.expressions[*v],
+                            naga::Expression::ZeroValue(t) if Some(t) == f.result.as_ref().map(|r| r.ty)
+                        )
+                        .into(),
+                        naga::Statement::Block(b) => count(f, b),
+                        naga::Statement::If { accept, reject, .. } => {
+                            count(f, accept) + count(f, reject)
+                        }
+                        naga::Statement::Switch { cases, .. } => {
+                            cases.iter().map(|c| count(f, &c.body)).sum()
+                        }
+                        naga::Statement::Loop { body, continuing, .. } => {
+                            count(f, body) + count(f, continuing)
+                        }
+                        _ => 0,
+                    })
+                    .sum()
+            }
+            count(f, &f.body)
+        };
+        for name in ["after_loop", "after_if", "after_switch", "after_struct"] {
+            assert!(zero_returns(name) > 0, "{name}: its end returns no zero");
+        }
+        assert_eq!(zero_returns("own"), 0, "own: its own return was replaced");
+    }
+
+    /// A function may be declared again (GLSL 4.60, 6.1), before or after its definition: Bloop
+    /// includes the same helper's prototype from two files.
+    #[test]
+    fn functions_declared_again_translate() {
+        let fsh = "#version 330\nuniform float k;\nout vec4 c;\n\
+                   float f(float x);\nfloat f(float x);\nvec2 g(vec2 v, float s);\n\
+                   float f(float x) { return x * 2.0; }\nfloat f(float x);\n\
+                   vec2 g(vec2 v, float s) { return v * s; }\nvec2 g(vec2 v,\n       float s);\n\
+                   void main() { c = vec4(f(k), g(vec2(k), 3.0), 1.0); }\n";
+        let p = program(
+            &[("composite.vsh", VSH_120), ("composite.fsh", fsh)],
+            Target::Buffers,
+        )
+        .unwrap_or_else(|e| panic!("{e:?}"));
+        for name in ["f", "g"] {
+            assert!(
+                (p.fragment.functions.iter()).any(|(_, f)| f.name.as_deref() == Some(name)),
+                "{name} missing"
+            );
+        }
+    }
+
+    /// A prototype declared again leaves the lines after it where they were: an error below it
+    /// still names its own line.
+    #[test]
+    fn errors_after_a_prototype_declared_again_keep_their_line() {
+        let fsh = "#version 330\nout vec4 c;\nfloat f(float x);\nfloat f(float x\n);\n\
+                   float f(float x) { return x; }\nvoid main() { c = vec4(f(nowhere)); }\n";
+        let errors = program(
+            &[("composite.vsh", VSH_120), ("composite.fsh", fsh)],
+            Target::Buffers,
+        )
+        .err()
+        .expect("`nowhere` is not declared");
+        assert!(
+            errors
+                .iter()
+                .all(|e| e.line == 7 && e.message.contains("nowhere")),
+            "{errors:?}"
+        );
+    }
+
+    /// `if (c) return; else ...` keeps its `else`: the statements the translation guards with
+    /// `if (true)` must not take an `else` that belongs to the pack's `if`.
+    #[test]
+    fn else_stays_with_its_if() {
+        let fsh = "#version 120\nuniform float k;\n\
+                   void g(inout float x) { if (k > 0.5) return; else x = 3.0; }\n\
+                   float h(float x) { if (k > 0.5) return 1.0; else x = 2.0; return x; }\n\
+                   void main() {\n    float x = 0.0;\n    g(x);\n    \
+                   if (k > 0.9) discard; else x += h(x);\n    gl_FragColor = vec4(x);\n}\n";
+        let p = program(
+            &[("composite.vsh", VSH_120), ("composite.fsh", fsh)],
+            Target::Buffers,
+        )
+        .unwrap_or_else(|e| panic!("{e:?}"));
+        // Our guards are `if (true)`: one with an `else` took the pack's.
+        fn guard_with_else(f: &naga::Function, body: &naga::Block) -> bool {
+            body.iter().any(|s| match s {
+                naga::Statement::If {
+                    condition,
+                    accept,
+                    reject,
+                } => {
+                    let ours = matches!(
+                        f.expressions[*condition],
+                        naga::Expression::Literal(naga::Literal::Bool(true))
+                    );
+                    // naga ends a void function's tail blocks with a `return` of its own.
+                    let pack_code = reject.iter().any(|s| {
+                        !matches!(s, naga::Statement::Return { .. } | naga::Statement::Emit(_))
+                    });
+                    (ours && pack_code) || guard_with_else(f, accept) || guard_with_else(f, reject)
+                }
+                naga::Statement::Block(b) => guard_with_else(f, b),
+                _ => false,
+            })
+        }
+        for name in ["g", "h", "hz_main"] {
+            let f = p
+                .fragment
+                .functions
+                .iter()
+                .find(|(_, f)| f.name.as_deref() == Some(name))
+                .map(|(_, f)| f)
+                .unwrap_or_else(|| panic!("{name} missing"));
+            assert!(
+                !guard_with_else(f, &f.body),
+                "{name}: the pack's else moved into our if (true)"
+            );
+        }
+    }
+
     #[test]
     fn a_pack_keeps_its_own_inverse() {
         let fsh = "#version 120\nuniform mat4 gbufferProjection;\n\
@@ -4065,8 +4934,6 @@ in VertexData {{ {member} }} vIn;
     /// A work group size given as a constant expression (GLSL 4.60, 4.4 and 4.4.1), kept within
     /// the implementation's: the program compiles with its value.
     #[test]
-<<<<<<< HEAD
-=======
     fn quad_swaps_translate() {
         let csh = "#version 460\n#extension GL_KHR_shader_subgroup_quad : enable\n\
                    layout(local_size_x = 64) in;\n\
@@ -4103,7 +4970,6 @@ in VertexData {{ {member} }} vIn;
     }
 
     #[test]
->>>>>>> c666da0c
     fn a_work_group_size_may_be_a_constant_expression() {
         let csh = "#version 460\nlayout(local_size_x = min(gl_MaxComputeWorkGroupSize.x, 256), \
                    local_size_y = 1, local_size_z = 1) in;\n\
@@ -4116,8 +4982,6 @@ in VertexData {{ {member} }} vIn;
         assert_eq!(entry.workgroup_size, [256, 1, 1]);
     }
 
-<<<<<<< HEAD
-=======
     #[test]
     fn subgroup_ids_in_a_two_dimensional_work_group() {
         let csh = "#version 460\n#extension GL_KHR_shader_subgroup_basic : enable\n\
@@ -4131,7 +4995,6 @@ in VertexData {{ {member} }} vIn;
         assert_eq!(c.module.entry_points[0].workgroup_size, [32, 16, 1]);
     }
 
->>>>>>> c666da0c
     #[test]
     fn compute_programs_translate() {
         let csh = "#version 430\nlayout(local_size_x = 64) in;\nconst ivec3 workGroups = ivec3(2, 1, 1);\n\
@@ -4525,41 +5388,6 @@ in VertexData {{ {member} }} vIn;
         );
         assert!(result.is_ok(), "{:?}", result.err());
     }
-<<<<<<< HEAD
-}
-
-#[cfg(test)]
-mod image_parameter_tests {
-    use crate::{Macros, Pack, preprocess, translate_compute};
-    #[test]
-    fn nested_image_helpers_specialize_multiple_storage_formats() {
-        let src = "#version 430\nlayout(local_size_x=1)in;layout(rgba16f) uniform image3D imageA;layout(r32f) uniform image3D imageB;void write_value(writeonly image3D img,ivec3 p){imageStore(img,p,vec4(0.5));}\nvoid nested(image3D img,ivec3 p){write_value(img,p);}\nvoid main(){nested(imageA,ivec3(0));nested(imageB,ivec3(0));}";
-        let pack = Pack::from_zip_bytes(
-            "formats.zip",
-            crate::pack::tests::zip(&[("shaders/setup.csh", src)]),
-        )
-        .unwrap();
-        let result = translate_compute(&preprocess(&pack, "setup.csh", &Macros::standard()));
-        assert!(result.is_ok(), "{:?}", result.err());
-    }
-}
-
-#[cfg(test)]
-mod mixed_integer_bounds_tests {
-    #[test]
-    fn compute_clamp_with_signed_index_and_unsigned_bounds_compiles() {
-        let source = "#version 430\nlayout(local_size_x=1) in; layout(std430,binding=0) buffer Data{uint result;};void main(){int index=int(gl_LocalInvocationID.x);result=clamp(index,0u,47u);}";
-        let pack = crate::Pack::from_zip_bytes(
-            "integer-bounds.zip",
-            crate::pack::tests::zip(&[("shaders/setup.csh", source)]),
-        )
-        .unwrap();
-        let stage = crate::preprocess(&pack, "setup.csh", &crate::Macros::standard());
-        let result = crate::translate_compute(&stage);
-        assert!(result.is_ok(), "{:?}", result.err());
-    }
-=======
->>>>>>> c666da0c
 }
 
 #[cfg(test)]

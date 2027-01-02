@@ -10,22 +10,6 @@ use horizon_world::registry::{BlockRegistry, BlockStateId};
 use serde_json::{Value, json};
 use std::path::Path;
 
-<<<<<<< HEAD
-static STANDALONE: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
-
-pub fn register_standalone(mut names: Vec<String>) -> bool {
-    names.retain(|n| {
-        n.split_once(':')
-            .is_some_and(|(ns, path)| !ns.is_empty() && !path.is_empty())
-    });
-    names.sort();
-    names.dedup();
-    STANDALONE.set(names).is_ok()
-}
-
-pub fn standalone() -> &'static [String] {
-    STANDALONE.get().map_or(&[], Vec::as_slice)
-=======
 /// The standalone models native mods asked for (`native_standalone_models`).
 static STANDALONE: std::sync::OnceLock<StandaloneModels> = std::sync::OnceLock::new();
 /// Test fixture shared with the resource-bake worker.
@@ -139,7 +123,6 @@ impl Drop for StandaloneFixture {
             }
         }
     }
->>>>>>> c666da0c
 }
 
 type Placement = (&'static str, &'static [(&'static str, &'static str)]);

@@ -869,7 +869,7 @@ impl Cull {
     pub fn features(adapter: &wgpu::Adapter) -> wgpu::Features {
         adapter.features() & wgpu::Features::SHADER_EARLY_DEPTH_TEST
     }
-<<<<<<< HEAD
+<<<<<<< OURS
     /// Where the device can run the test, if it can: Vulkan with early
     /// depth tests, or Metal, both drawing an indirect multi-draw's entries
     /// with the instance counts the GPU wrote, with fragment shaders that
@@ -878,6 +878,14 @@ impl Cull {
         if cfg!(target_os = "android") {
             return None;
         }
+        let depth_test = match adapter.get_info().backend {
+            wgpu::Backend::Vulkan
+||||||| BASE
+    /// Where the device can run the test, if it can: Vulkan with early
+    /// depth tests, or Metal, both drawing an indirect multi-draw's entries
+    /// with the instance counts the GPU wrote, with fragment shaders that
+    /// write storage.
+    pub fn supported(adapter: &wgpu::Adapter, device: &wgpu::Device) -> Option<DepthTest> {
         let depth_test = match adapter.get_info().backend {
             wgpu::Backend::Vulkan
 =======
@@ -901,7 +909,7 @@ impl Cull {
             // execution (#15633).
             wgpu::Backend::Gl if is_nouveau(&info) => return None,
             wgpu::Backend::Vulkan | wgpu::Backend::Gl
->>>>>>> c666da0c
+>>>>>>> THEIRS
                 if device
                     .features()
                     .contains(wgpu::Features::SHADER_EARLY_DEPTH_TEST) =>
@@ -1242,27 +1250,6 @@ impl Cull {
             }
             let mapped = r.buffer.slice(..r.slots.len() as u64 * 4);
             if let Ok(data) = mapped.get_mapped_range() {
-<<<<<<< HEAD
-                // The mapping isn't guaranteed to be 4-byte aligned (a Vega 11
-                // on Windows panicked in cast_slice), so decode without casting.
-                let results = readback_words(&data);
-                let (mut hidden, mut indices) = (0, 0u64);
-                for (result, &n) in results.clone().zip(&r.indices) {
-                    if result != r.stamp {
-                        hidden += 1;
-                        indices += u64::from(n);
-                    }
-                }
-                let share = indices as f32 / r.total.max(1) as f32;
-                self.hidden = ([hidden, results.len()], share);
-                for (&slot, result) in r.slots.iter().zip(results) {
-                    let slot = slot as usize;
-                    if slot >= self.seen.len() {
-                        self.seen.resize(slot + 1, false);
-                    }
-                    self.seen[slot] = result == r.stamp;
-                }
-=======
                 self.hidden = apply_readback(
                     &data,
                     &r.slots,
@@ -1272,7 +1259,6 @@ impl Cull {
                     &mut self.seen,
                     &mut self.seen_tiles,
                 );
->>>>>>> c666da0c
             }
             r.buffer.unmap();
             r.state.store(FREE, Ordering::Release);

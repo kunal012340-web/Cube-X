@@ -93,35 +93,6 @@ pub fn read(path: &Path) -> Result<JarInfo, String> {
 
 fn read_inner(path: &Path, strict: bool) -> Result<(JarInfo, Option<JarLoader>), String> {
     let file = fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-<<<<<<< HEAD
-    let mut zip = zip::ZipArchive::new(file).map_err(|e| format!("{}: {e}", path.display()))?;
-    // A metadata file larger than any real one refuses the jar (crate::entry); a missing or
-    // non-UTF-8 one reads as absent.
-    let text =
-        |zip: &mut zip::ZipArchive<fs::File>, name: &str| -> Result<Option<String>, String> {
-            let Ok(file) = zip.by_name(name) else {
-                return Ok(None);
-            };
-            let declared = file.size();
-            match crate::entry::read_text(file, declared, crate::entry::MAX_TEXT) {
-                Ok(s) => Ok(Some(s)),
-                Err(e) if crate::entry::is_too_big(&e) => {
-                    Err(format!("{}: {name}: {e}", path.display()))
-                }
-                Err(_) => Ok(None),
-            }
-        };
-    let mut tomls = Vec::new();
-    for n in ["META-INF/neoforge.mods.toml", "META-INF/mods.toml"] {
-        tomls.extend(text(&mut zip, n)?);
-    }
-    let mut info = if !tomls.is_empty() {
-        metadata(&tomls)?
-    } else if let Some(t) = text(&mut zip, "fabric.mod.json")? {
-        fabric(&t)?
-    } else if let Some(t) = text(&mut zip, "mcmod.info")? {
-        mcmod_info(&t)?
-=======
     let mut zip = zip_intake::open(file).map_err(|e| format!("{}: {e}", path.display()))?;
     let text = |zip: &mut Archive<fs::File>, name: &str| -> Result<Option<String>, String> {
         let entry = match zip.by_name(name) {
@@ -157,7 +128,6 @@ fn read_inner(path: &Path, strict: bool) -> Result<(JarInfo, Option<JarLoader>),
                 path.display()
             ));
         }
->>>>>>> c666da0c
     } else {
         let tomls: Vec<String> = neo
             .into_iter()
@@ -175,13 +145,9 @@ fn read_inner(path: &Path, strict: bool) -> Result<(JarInfo, Option<JarLoader>),
         (info, None)
     };
     // `version = "${file.jarVersion}"` is filled in from the manifest at load.
-<<<<<<< HEAD
-    if info.version.starts_with("${") {
-=======
     if (loader == Some(JarLoader::NeoForge) && info.version == "${file.jarVersion}")
         || (!strict && info.version.starts_with("${"))
     {
->>>>>>> c666da0c
         info.version = text(&mut zip, "META-INF/MANIFEST.MF")?
             .and_then(|m| manifest_value(&m, "Implementation-Version"))
             .unwrap_or_default();
@@ -777,8 +743,6 @@ mandatory = true
         assert_eq!(info.depends, ["geckolib", "curios"]);
     }
 
-<<<<<<< HEAD
-=======
     /// A jar whose only metadata file is an unfilled template (placeholder mod id and
     /// `[[dependencies.${id}]]`) is read line by line, not refused with the TOML error.
     #[test]
@@ -795,7 +759,6 @@ modId = \"neoforge\"
         assert!(metadata(&[String::new()]).is_err());
     }
 
->>>>>>> c666da0c
     /// Drip Sounds' Forge jar carries an unfilled NeoForge template beside its
     /// `mods.toml`; a file no parser reads still gives its id line by line.
     #[test]
@@ -821,13 +784,9 @@ modId = \"neoforge\"
             ),
             ("ruby", "Ruby", "MIT")
         );
-<<<<<<< HEAD
-        assert!(metadata(&[template.to_owned()]).is_err());
-=======
         // A lone template still names its placeholder id (see
         // `lone_placeholder_template_is_not_a_toml_error`).
         assert_eq!(metadata(&[template.to_owned()]).unwrap().mod_id, "${id}");
->>>>>>> c666da0c
     }
 
     #[test]

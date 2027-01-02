@@ -77,18 +77,11 @@ fn world_warp_point(p: vec3<f32>) -> vec3<f32> {
 // which then samples exactly as before.
 override SPRITE_ARRAYS: u32 = 1u;
 override SPRITE_SPLIT: u32 = 2048u;
-<<<<<<< HEAD
-// Specialize only when the renderer proves the matching frame state.
-// 3 keeps the ordinary runtime texture-filter setting.
-override TERRAIN_FILTERING: u32 = 3u;
-override TERRAIN_FULLY_VISIBLE: bool = false;
-=======
 // Whether the solid shaders carry HDR output's lighting (a pipeline constant): the
 // renderer builds its solid terrain without it for the frames HDR is off, since even a
 // branch never taken costs Apple GPUs ~15% of a solid pixel's time (gfx.rs's
 // `SolidPipeline`).
 override HDR_LIGHTING: bool = true;
->>>>>>> c666da0c
 // A sprite sampled with the given gradients, from whichever array holds its layer.
 fn sprite_grad(uv: vec2<f32>, layer: u32, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {
     let l = i32(layer % SPRITE_SPLIT);
@@ -128,11 +121,7 @@ fn sprite_level(uv: vec2<f32>, layer: u32, lod: f32) -> vec4<f32> {
 // `tiled`: a distant tile's face takes its sprite again per block, so its gradients span many
 // sprites while `uv` stays inside one (see `tile_uv` below).
 fn sample_nearest(uv: vec2<f32>, layer: u32, pixel: vec2<f32>, du: vec2<f32>, dv: vec2<f32>,
-<<<<<<< HEAD
-                  texel_screen: vec2<f32>) -> vec4<f32> {
-=======
                   texel_screen: vec2<f32>, tiled: bool) -> vec4<f32> {
->>>>>>> c666da0c
     let texel_coords = uv * globals.filtering.y;
     let center = round(texel_coords) - 0.5;
     var offset = texel_coords - center;
@@ -142,11 +131,6 @@ fn sample_nearest(uv: vec2<f32>, layer: u32, pixel: vec2<f32>, du: vec2<f32>, dv
         offset = (offset - 0.5) * pixel / max(texel_screen, vec2(1e-12)) + 0.5;
     }
     offset = clamp(offset, vec2(0.0), vec2(1.0));
-<<<<<<< HEAD
-    let du_safe = clamp(du, vec2(-0.5), vec2(0.5));
-    let dv_safe = clamp(dv, vec2(-0.5), vec2(0.5));
-    return sprite_grad((center + offset) * pixel, layer, du_safe, dv_safe);
-=======
     let at = (center + offset) * pixel;
     if tiled {
         // An anisotropic sampler lays its taps along those gradients, past the sprite's edge,
@@ -157,7 +141,6 @@ fn sample_nearest(uv: vec2<f32>, layer: u32, pixel: vec2<f32>, du: vec2<f32>, dv
             max(0.0, 0.5 * log2(max(max_grad_sq, 1e-36)) + globals.filtering.w));
     }
     return sprite_grad(at, layer, du, dv);
->>>>>>> c666da0c
 }
 // sampleRGSS: four rotated-grid samples of the two nearest mip levels, faded in as the texels
 // shrink below two screen pixels, over sample_nearest.
@@ -223,18 +206,9 @@ fn sprite_at(tiled: vec2<f32>, layer: u32, du: vec2<f32>, dv: vec2<f32>) -> vec4
     // block's (whose UVs stay inside its sprite).
     let tiled_face = any(tiled - uv >= vec2(0.5));
     let pixel = vec2(1.0 / globals.filtering.y);
-<<<<<<< HEAD
-    if TERRAIN_FILTERING == 0u {
-        return sample_nearest(uv, layer, pixel, du, dv, vec2(0.0));
-    }
-    let texel_screen = sqrt(du * du + dv * dv);
-    if TERRAIN_FILTERING == 1u || (TERRAIN_FILTERING == 3u && u32(globals.filtering.x) == 1u) {
-        return sample_rgss(uv, layer, pixel, du, dv, texel_screen);
-=======
     let sq = du * du + dv * dv;
     if u32(globals.filtering.x) == 1u {
         return sample_rgss(uv, layer, pixel, du, dv, sq, tiled_face);
->>>>>>> c666da0c
     }
     return sample_nearest(uv, layer, pixel, du, dv, sqrt(sq), tiled_face);
 }
@@ -809,19 +783,12 @@ fn terrain_vertex(position: vec3<f32>, uv: vec2<f32>, layer: u32, color: vec4<f3
     out.cylindrical = max(length(eye.xz), abs(eye.y));
     out.fade = fade_code(w);
     const CHUNK_FULLY_VISIBLE_RANGE: f32 = 16.0;
-<<<<<<< HEAD
-    out.visibility = 1.0;
-    if !TERRAIN_FULLY_VISIBLE {
-        out.visibility = mix(1.0, instance_visibility(w),
-            clamp((length(pos) - CHUNK_FULLY_VISIBLE_RANGE) / CHUNK_FULLY_VISIBLE_RANGE, 0.0, 1.0));
-=======
     let vis = instance_visibility(w);
     if vis < 1.0 {
         out.visibility = mix(1.0, vis,
             clamp((length(pos) - CHUNK_FULLY_VISIBLE_RANGE) / CHUNK_FULLY_VISIBLE_RANGE, 0.0, 1.0));
     } else {
         out.visibility = 1.0;
->>>>>>> c666da0c
     }
     return out;
 }
@@ -906,32 +873,6 @@ fn solid_uncut(in: TerrainOut) -> SolidUncut {
     let dx = dpdx(in.local);
     let dy = dpdy(in.local);
     if faded(in.fade, in.local, dx, dy) { discard; }
-<<<<<<< HEAD
-    // Bit 15 of the layer marks opaque leaves (forceOpaque): no alpha cutout.
-    let texel = sprite(in.uv, in.layer & 0x7fffu);
-    if texel.a * in.color.a < 0.5 && (in.layer & 0x8000u) == 0u { discard; }
-    var color = texel * in.color;
-    // terrain.fsh: the fade-in mixes toward the fog colour.
-    color = mix(globals.fog_color * vec4(1.0, 1.0, 1.0, color.a), color, in.visibility);
-    return solid_finish(in, texel, color);
-}
-// The non-discarding path is used only for proven opaque, non-dithered quads.
-@fragment fn fs_opaque(in: TerrainOut) -> @location(0) vec4<f32> {
-    let texel = sprite(in.uv, in.layer & 0x7fffu);
-    var color = texel * in.color;
-    if !TERRAIN_FULLY_VISIBLE {
-        color = mix(globals.fog_color * vec4(1.0, 1.0, 1.0, color.a), color, in.visibility);
-    }
-    return solid_finish(in, texel, color);
-}
-fn solid_finish(in: TerrainOut, texel: vec4<f32>, color: vec4<f32>) -> vec4<f32> {
-    // Below 0.75, alpha tells HDR output (hdr.wgsl) a light source's pixel may
-    // shine, and at which tier (mesher::hdr_tier): 0.525 at the lowest, 0 at the
-    // brightest. Only pixels as bright as their sprite's threshold may: its
-    // bright parts, or all of it. Nothing else reads the frame's alpha.
-    var emissive = 1.0;
-    if in.emission > 0u && globals.filtering.w > 0.0 {
-=======
     let du = dpdx(in.uv);
     let dv = dpdy(in.uv);
     let texel = sprite_at(in.uv, in.layer & 0x7fffu, du, dv);
@@ -968,7 +909,6 @@ fn solid_finish_at(in: TerrainOut, texel: vec4<f32>, color: vec4<f32>, du: vec2<
     var emissive = 1.0;
     var lit = color.rgb;
     if HDR_LIGHTING && HDR_WRITE_LIGHT && globals.hdr_light.w != 0.0 && in.emission > 0u {
->>>>>>> c666da0c
         let whole = in.emission > 4u;
         let tier = select(in.emission, in.emission - 4u, whole);
         let l = in.layer & 0x7fffu;

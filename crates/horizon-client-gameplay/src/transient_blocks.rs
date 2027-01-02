@@ -72,60 +72,6 @@ impl TransientBlocks {
 pub fn shows_block(created: u64, compile_start: Option<u64>, upload_pending: bool) -> bool {
     !upload_pending && compile_start.is_some_and(|start| created < start)
 }
-<<<<<<< HEAD:crates/horizon-client/src/game/transient_blocks.rs
-impl Game<'_> {
-    /// `ClientPacketListener.handleAddTransientBlockPacket`.
-    pub(super) fn add_transient_block(&mut self, pos: [i32; 3], state: i32) {
-        self.transient_blocks.queue(pos, BlockStateId(state as u32));
-    }
-
-    /// `LevelExtractor.drainTransientBlockQueue`, once a frame.
-    pub(super) fn drain_transient_block_queue(&mut self) {
-        self.transient_blocks
-            .drain(Instant::now(), self.streaming.sequence());
-    }
-
-    /// `LevelRenderer.submitTransientBlocks`: each block whose time has not
-    /// run out, drawn as a moving block at its position, camera-relative.
-    /// One whose section mesh has been rebuilt since it came is dropped
-    /// (`performTransientBlockRemovals`).
-    pub(super) fn transient_block_geometry(&mut self, camera: glam::DVec3, out: &mut Vec<Vertex>) {
-        if self.transient_blocks.shown.is_empty() {
-            return;
-        }
-        let now = Instant::now();
-        let mut shown = std::mem::take(&mut self.transient_blocks.shown);
-        shown.retain(|pos, block| {
-            if now >= block.live_until {
-                return false;
-            }
-            // performTransientBlockRemovals: the section's uploaded mesh began compiling
-            // at or after the block was created, so it shows the block.
-            !self.section_of(*pos).is_some_and(|section| {
-                shows_block(
-                    block.created,
-                    self.streaming.compile_start(section),
-                    self.section_upload_pending(section),
-                )
-            })
-        });
-        for (pos, block) in &shown {
-            let at = glam::DVec3::new(f64::from(pos[0]), f64::from(pos[1]), f64::from(pos[2]));
-            if !self.entity_in_view(camera, at, 64.0, at, at + glam::DVec3::ONE) {
-                continue;
-            }
-            self.moving_block_vertices(
-                block.state,
-                horizon_core::position::BlockPos::new(pos[0], pos[1], pos[2]),
-                at - camera,
-                out,
-            );
-        }
-        self.transient_blocks.shown = shown;
-    }
-}
-=======
->>>>>>> c666da0c:crates/horizon-client-gameplay/src/transient_blocks.rs
 
 #[cfg(test)]
 mod tests {

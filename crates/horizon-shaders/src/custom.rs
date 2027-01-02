@@ -426,14 +426,6 @@ impl Custom {
             Expr::Name(name, component) => {
                 let v = match name.as_str() {
                     "pi" => Some(Val::scalar(std::f64::consts::PI)),
-<<<<<<< HEAD
-                    "true" | "isRightHanded" | "is_on_ground" | "hasSkylight" => Some(Val::scalar(1.0)),
-                    "false" | "isNether" | "hasCeiling" => Some(Val::scalar(0.0)),
-                    "bedrockLevel" => Some(Val::scalar(-64.0)),
-                    "heightLimit" | "logicalHeightLimit" => Some(Val::scalar(384.0)),
-                    "lightningBoltPosition" => Some(Val::vector(&[0.0, 10000.0, 0.0, 0.0])),
-=======
->>>>>>> c666da0c
                     n => vars
                         .get(n)
                         .copied()
@@ -669,16 +661,11 @@ impl<'a> Parser<'a> {
         hit
     }
     fn expr_all(&mut self) -> Result<Expr, String> {
-<<<<<<< HEAD
-        while self.tokens.last().is_some_and(|t| t == ";") {
-            self.tokens.pop();
-=======
         if self.tokens.len() > TOKENS {
             return Err(format!(
                 "the expression is too long: {} tokens",
                 self.tokens.len()
             ));
->>>>>>> c666da0c
         }
         let e = self.binary(0)?;
         match self.peek() {

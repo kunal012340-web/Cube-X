@@ -13,13 +13,7 @@ impl Game<'_> {
         alpha: f64,
         out: &mut Vec<Vertex>,
     ) {
-<<<<<<< HEAD:crates/horizon-client/src/game/moving_pistons.rs
-        if self.world.moving_pistons.is_empty() && self.world.moving_piston_fallback.is_empty() {
-            return;
-        }
-=======
         let start = out.len();
->>>>>>> c666da0c:crates/horizon-client/src/game/blocks/moving_pistons.rs
         let partial = alpha as f32;
         let live = self
             .world
@@ -36,16 +30,6 @@ impl Game<'_> {
             .map(|&(p, s)| (p, s, true));
         let states: Vec<_> = live.chain(finished).collect();
         for (p, piston, placed) in states {
-            let corner = glam::DVec3::new(f64::from(p[0]), f64::from(p[1]), f64::from(p[2]));
-            if !self.entity_in_view(
-                camera,
-                corner,
-                64.0,
-                corner - glam::DVec3::ONE,
-                corner + glam::DVec3::splat(2.0),
-            ) {
-                continue;
-            }
             let Some((block, base)) = self.moving_piston_blocks(piston, partial) else {
                 continue;
             };
@@ -67,6 +51,7 @@ impl Game<'_> {
                 )
             };
             let offset = piston.interpolated_offset(partial);
+            let corner = glam::DVec3::new(f64::from(p[0]), f64::from(p[1]), f64::from(p[2]));
             let moved = corner + glam::Vec3::from_array(offset).as_dvec3();
             self.moving_block_vertices(block, from, moved - camera, out);
             if let Some(base) = base {
@@ -96,11 +81,7 @@ impl Game<'_> {
     }
     /// Whether a mesh of the section waits for its upload.
     pub(super) fn section_upload_pending(&self, section: (i32, i32, i32)) -> bool {
-<<<<<<< HEAD:crates/horizon-client/src/game/moving_pistons.rs
-        self.pending_upload_keys.contains(&section)
-=======
         self.pending_uploads.contains(&section)
->>>>>>> c666da0c:crates/horizon-client/src/game/blocks/moving_pistons.rs
     }
     /// The moved block and, for a retracting piston, its extended base.
     fn moving_piston_blocks(

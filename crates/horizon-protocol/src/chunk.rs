@@ -116,20 +116,12 @@ impl Paletted {
             vec![r.varint()?]
         } else {
             let n = r.count(1 << bits)?;
-<<<<<<< HEAD
-            let mut pal = Vec::with_capacity(n);
-            for _ in 0..n {
-                pal.push(r.varint()?);
-            }
-            pal
-=======
             let mut palette = r.vec_for(n)?;
             for _ in 0..n {
                 Reader::grow_charged(&mut palette, n);
                 palette.push(r.varint()?);
             }
             palette
->>>>>>> c666da0c
         };
         let n = storage_len(bits, strategy.entries());
         if prefixed && r.count(r.remaining() / 8)? != n {
@@ -217,16 +209,6 @@ impl Paletted {
                 max = v;
             }
         }
-<<<<<<< HEAD
-        let mut palette: Vec<i32> = Vec::new();
-        SCRATCH.with_borrow_mut(|(index, ids)| {
-            if index.len() <= max as usize {
-                index.resize(max as usize + 1, u32::MAX);
-            }
-            ids.clear();
-            ids.reserve(values.len());
-            let (mut last, mut last_id) = (-1i32, 0u32);
-=======
         INDEX.with_borrow_mut(|index| {
             if index.len() <= max as usize {
                 index.resize(max as usize + 1, u32::MAX);
@@ -236,7 +218,6 @@ impl Paletted {
             // vector is materialised.
             let mut palette: Vec<i32> = Vec::new();
             let mut last = -1i32;
->>>>>>> c666da0c
             for &v in values {
                 if v != last {
                     let slot = &mut index[v as usize];
@@ -283,9 +264,6 @@ impl Paletted {
             for &v in &palette {
                 index[v as usize] = u32::MAX;
             }
-<<<<<<< HEAD
-            Self::from_palette(palette, ids, strategy, global_bits)
-=======
             let data = data.unwrap_or_else(|payload| std::panic::resume_unwind(payload));
             if bits == 0 {
                 Self {
@@ -300,7 +278,6 @@ impl Paletted {
                     data,
                 }
             }
->>>>>>> c666da0c
         })
     }
 
@@ -418,16 +395,7 @@ packet!(
 pub struct Heightmaps;
 impl Codec<Vec<(i32, Vec<i64>)>> for Heightmaps {
     fn read(r: &mut Reader) -> Result<Vec<(i32, Vec<i64>)>> {
-<<<<<<< HEAD
-        let n = r.count(16)?;
-        let mut out = Vec::with_capacity(n);
-        for _ in 0..n {
-            out.push((r.varint()?, r.long_array()?));
-        }
-        Ok(out)
-=======
         r.collect(16, |r| Ok((r.varint()?, r.long_array()?)))
->>>>>>> c666da0c
     }
     fn write(v: &Vec<(i32, Vec<i64>)>, w: &mut Writer) {
         w.varint(v.len() as i32);
@@ -471,13 +439,6 @@ pub struct Layers;
 impl Codec<Vec<Vec<u8>>> for Layers {
     fn read(r: &mut Reader) -> Result<Vec<Vec<u8>>> {
         let n = r.count(r.remaining())?;
-<<<<<<< HEAD
-        let mut out = Vec::with_capacity(n.min(64));
-        for _ in 0..n {
-            out.push(r.byte_array(2048)?);
-        }
-        Ok(out)
-=======
         let mut layers = r.vec_for(n)?;
         for _ in 0..n {
             let layer = r.byte_array(2048)?;
@@ -491,7 +452,6 @@ impl Codec<Vec<Vec<u8>>> for Layers {
             layers.push(layer);
         }
         Ok(layers)
->>>>>>> c666da0c
     }
     fn write(v: &Vec<Vec<u8>>, w: &mut Writer) {
         w.varint(v.len() as i32);

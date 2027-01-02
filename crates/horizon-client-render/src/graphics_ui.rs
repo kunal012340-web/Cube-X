@@ -202,7 +202,7 @@ fn e(item: crate::extras::Item, cost: Cost) -> Setting {
 /// Every page's settings, in named groups of related rows.
 pub fn rows() -> Vec<(Page, Vec<(&'static str, Vec<Setting>)>)> {
     use Cost::*;
-<<<<<<< HEAD
+<<<<<<< OURS
     let render = v(
         Opt::RenderDistance,
         High,
@@ -468,6 +468,275 @@ pub fn rows() -> Vec<(Page, Vec<(&'static str, Vec<Setting>)>)> {
     };
     // Only Windows and Linux have more than one graphics API.
     if cfg!(any(target_os = "macos", target_os = "android")) {
+        rows.retain(
+            |row| !matches!(row, Row::Setting(s) if s.item == Item::Horizon(H::GraphicsApi)),
+        );
+||||||| BASE
+    let render = v(
+        Opt::RenderDistance,
+        High,
+        "Full-detail terrain range. LOD Distance can extend local worlds farther.",
+    );
+    let lod = h(
+        H::LodDistance,
+        Medium,
+        "Coarse distant terrain in local worlds. Integrated GPUs stop at 128 chunks.",
+    );
+    // Suggested, never switched on, where far terrain costs the GPU most.
+    let far = h(
+        H::FarDetail,
+        Medium,
+        if crate::graphics::reduced_far_detail_suggested() {
+            "Reduced draws far terrain coarser: faster on this integrated GPU."
+        } else {
+            "Reduced draws far terrain coarser, for GPUs it slows down."
+        },
+    );
+    let fov = v(
+        Opt::Fov,
+        Low,
+        "Field of view. Wider shows more terrain at once.",
+    );
+    let fps = v(
+        Opt::MaxFps,
+        None,
+        "Caps frames per second; a cap saves power and heat.",
+    );
+    let vsync = v(
+        Opt::Vsync,
+        None,
+        "Waits for the display's refresh: no tearing, a little latency.",
+    );
+    let gui = v(Opt::GuiScale, None, "Size of menus and the HUD.");
+    let preset = h(
+        H::Preset,
+        None,
+        "Sets the options below together. Changing one makes it Custom.",
+    );
+    let mut rows = match level {
+        Level::Simple => vec![preset, render, lod, far, fov, fps, vsync, gui],
+        Level::Hdr => vec![
+            Row::Header("HDR"),
+            h(
+                H::Hdr,
+                None,
+                "Lava, fire and sunlight shine brighter than white. Needs an HDR display.",
+            ),
+            h(
+                H::HdrCalibrate,
+                None,
+                "Sets the three below full screen, one test picture at a time.",
+            ),
+            h(
+                H::HdrBlackLevel,
+                None,
+                "Your display's darkest black. 0 for OLED; LCDs glow a little.",
+            ),
+            h(
+                H::HdrPeak,
+                None,
+                "How bright highlights get. Auto: the peak your system reports.",
+            ),
+            h(
+                H::HdrPaperWhite,
+                None,
+                "How bright white paper and menus look. Auto: your desktop's white.",
+            ),
+            h(
+                H::HdrUiBrightness,
+                None,
+                "How bright the HUD and menus are, against paper white.",
+            ),
+            h(
+                H::HdrKey,
+                None,
+                "A key that opens this screen from the game. Not bound at first.",
+            ),
+        ],
+        Level::Advanced => vec![
+            Row::Header("Rendering"),
+            render,
+            lod,
+            far,
+            v(
+                Opt::SimulationDistance,
+                Medium,
+                "How far mobs, crops and machines keep working. CPU time.",
+            ),
+            v(
+                Opt::EntityDistance,
+                Medium,
+                "How far away mobs and items are drawn, as a share of normal.",
+            ),
+            h(
+                H::CaveCulling,
+                Saves,
+                "Skips terrain hidden behind closed sections. Off costs a lot.",
+            ),
+            h(
+                H::EntityCulling,
+                None,
+                "Hides models behind opaque blocks. Entities update. Off with custom packs.",
+            ),
+            h(
+                H::ChunkUpdates,
+                Low,
+                "Meshed sections uploaded per frame. Lower is smoother while loading.",
+            ),
+            Row::Header("Quality"),
+            v(
+                Opt::SmoothLighting,
+                Low,
+                "Soft shadows in corners. Costs chunk building time only.",
+            ),
+            v(
+                Opt::Mipmaps,
+                None,
+                "Smaller copies of block textures for distant terrain: less shimmer.",
+            ),
+            v(
+                Opt::BiomeBlend,
+                Low,
+                "Blends grass and water colours across biomes when building chunks.",
+            ),
+            v(
+                Opt::Clouds,
+                Low,
+                "Cloud layer: off, flat (fast) or 3D (fancy).",
+            ),
+            v(Opt::CloudRange, Low, "How far clouds reach, in chunks."),
+            h(H::Sky, Low, "Draws the sky, sun, moon and stars."),
+            h(
+                H::Fog,
+                None,
+                "Distance fog. Off shows the edge of the loaded world.",
+            ),
+            h(H::Weather, High, "Draws rain and snow."),
+            v(
+                Opt::WeatherRadius,
+                Medium,
+                "How far rain and snow fall around you.",
+            ),
+            v(Opt::Particles, Medium, "How many particles effects spawn."),
+            v(
+                Opt::EntityShadows,
+                Low,
+                "Round shadows under mobs and items.",
+            ),
+            v(
+                Opt::CutoutLeaves,
+                Medium,
+                "Leaves with see-through gaps. Off draws them solid.",
+            ),
+            v(
+                Opt::ImprovedTransparency,
+                Medium,
+                "Sorts water and glass more exactly behind each other.",
+            ),
+            v(
+                Opt::ChunkBuilder,
+                Low,
+                "Which chunk rebuilds wait for the frame: none, nearby or yours.",
+            ),
+            h(
+                H::AnimatedTextures,
+                Low,
+                "Animates water, lava, fire and other moving textures.",
+            ),
+            h(
+                H::DitherCutoutMips,
+                Low,
+                "Keeps fine plants in high-res packs from fading far away.",
+            ),
+            Row::Header("Display"),
+            fov,
+            fps,
+            vsync,
+            h(
+                H::ResolutionScale,
+                High,
+                "World pixels per screen pixel. Below 100% is faster on the GPU.",
+            ),
+            h(
+                H::Antialiasing,
+                Medium,
+                "Smooths jagged edges. FXAA: softer. TAA: smoothest, moving things may trail.",
+            ),
+            h(
+                H::Upscaling,
+                High,
+                "Renders the world smaller and rebuilds it with TAA. Faster, softer.",
+            ),
+            h(
+                H::ScreenshotQuality,
+                None,
+                "F2 screenshots at this many times the game's resolution. Higher takes longer.",
+            ),
+            h(
+                H::HdrSettings,
+                None,
+                "HDR output on an HDR display: lava, fire and sunlight shine brighter.",
+            ),
+            h(
+                H::PresentMode,
+                None,
+                "How frames reach the screen while VSync is off.",
+            ),
+            h(
+                H::Pacing,
+                None,
+                "Efficient sleeps until the next frame; Precise spins, like vanilla.",
+            ),
+            v(Opt::Fullscreen, None, "Fills the screen (borderless)."),
+            gui,
+            v(Opt::Gamma, None, "Brightens dark places."),
+            v(
+                Opt::InactivityFps,
+                None,
+                "Lowers the frame rate when minimised, or idle too.",
+            ),
+            Row::Header("Preferences"),
+            v(Opt::ViewBobbing, None, "Sways the view while walking."),
+            v(Opt::ChunkFade, None, "Fades newly loaded chunks in."),
+            v(Opt::Vignette, None, "Darkens the screen's edges."),
+            v(Opt::Autosave, None, "Shows when the world saves."),
+            v(Opt::AttackIndicator, None, "Shows attack cooldown."),
+            Row::Header("Performance"),
+            h(
+                H::BatteryMode,
+                None,
+                "60 FPS cap (30 in menus or unfocused), half the workers: less power.",
+            ),
+            h(
+                H::ShadowCache,
+                Saves,
+                "Reuses the pack shadow map when sun, view and world match. Off by default.",
+            ),
+            h(
+                H::Workers,
+                None,
+                "Threads that generate, light and mesh chunks. Next start.",
+            ),
+            h(
+                H::GraphicsApi,
+                None,
+                "Vulkan, then DirectX 12 (Windows) or OpenGL (Linux) where it fails. Next start.",
+            ),
+            h(
+                H::UploadBudget,
+                Low,
+                "Mesh data sent to the GPU per frame. Lower is smoother while loading.",
+            ),
+            Row::Header("Overlay"),
+            h(
+                H::Overlay,
+                None,
+                "Frame rate and frame times over the game, with a graph.",
+            ),
+        ],
+    };
+    // Only Windows and Linux have more than one graphics API.
+    if cfg!(target_os = "macos") {
         rows.retain(
             |row| !matches!(row, Row::Setting(s) if s.item == Item::Horizon(H::GraphicsApi)),
         );
@@ -963,7 +1232,6 @@ pub fn rows() -> Vec<(Page, Vec<(&'static str, Vec<Setting>)>)> {
         for (_, rows) in groups {
             rows.retain(|r| !matches!(r.item, Item::Horizon(H::ParallelTick)));
         }
->>>>>>> c666da0c
     }
     // Only Windows and Linux have more than one graphics API, translucent batching (Metal
     // draws flat) and GPU culling (Metal draws no count the GPU wrote).
@@ -978,6 +1246,7 @@ pub fn rows() -> Vec<(Page, Vec<(&'static str, Vec<Setting>)>)> {
                 });
             }
         }
+>>>>>>> THEIRS
     }
     pages
 }
@@ -987,18 +1256,12 @@ const UPLOAD_STEPS: [u32; 8] = [0, 256, 512, 1024, 2048, 4096, 8192, 16384];
 /// for a short ring of far terrain past a small render distance (a phone or an
 /// integrated GPU at 8 chunks wants LOD to 12 or 16, not 64), then each doubling
 /// up to the whole world.
-<<<<<<< HEAD
-const LOD_STEPS: [u32; 19] = [
-    0,
-    32,
-=======
 const LOD_STEPS: [u32; 24] = [
     0,
     16,
     24,
     32,
     48,
->>>>>>> c666da0c
     64,
     96,
     128,
@@ -1504,7 +1767,7 @@ impl H {
             H::HdrLook => g.hdr_look = step(&HdrLook::ALL, g.hdr_look, back),
             H::BatteryMode => g.battery = !g.battery,
             H::ShadowCache => g.shadow_cache = !g.shadow_cache,
-<<<<<<< HEAD
+<<<<<<< OURS
             H::GraphicsApi => {
                 // Android selects the backend before creating the renderer in
                 // launcher Settings. Stale/programmatic menu actions must not
@@ -1513,6 +1776,8 @@ impl H {
                     g.api = step(GraphicsApi::choices(), g.api, back);
                 }
             }
+||||||| BASE
+            H::GraphicsApi => g.api = step(GraphicsApi::choices(), g.api, back),
 =======
             H::RayTracing => g.ray_tracing = step(&RayTracingMode::ALL, g.ray_tracing, back),
             H::GraphicsApi => {
@@ -1534,7 +1799,7 @@ impl H {
                 );
             }
             H::TranslucentBatching => g.translucent_batching = !g.translucent_batching,
->>>>>>> c666da0c
+>>>>>>> THEIRS
             H::Pacing => {
                 g.pacing = match g.pacing {
                     Pacing::Efficient => Pacing::Precise,
@@ -2237,197 +2502,7 @@ impl Screen for GraphicsScreen {
                 s.file.set(key, value.clone());
             }
         }
-<<<<<<< HEAD
-        let descriptions: Vec<(Cost, &'static str)> = extra_rows(level, s)
-            .into_iter()
-            .filter_map(|r| match r {
-                Row::Setting(s) => Some((s.cost, s.text)),
-                Row::Header(_) => None,
-            })
-            .collect();
-        let mut index = 0;
-        let mut tooltip = None;
-        for wd in &widgets {
-            let is_focused = self.focus == Some(wd.target);
-            let hover = (ui::hovered(cursor, wd.x, wd.y, wd.w, 20.0)
-                && (!wd.list || (cursor.1 >= top && cursor.1 < bottom)))
-                || is_focused;
-            match wd.target {
-                Target::Item(item) => {
-                    let (cost, text) = descriptions[index];
-                    index += 1;
-                    if !shown(wd.y, 20.0) {
-                        continue;
-                    }
-                    let mut label = item.label(s);
-                    if item == Item::Horizon(H::HdrKey) && self.binding.is_some() {
-                        // KeyBindsScreen: "> key <" while it waits.
-                        label = Text::literal("Shortcut: > ")
-                            .append(crate::keybinds::display_name(&s.horizon.hdr_key))
-                            .append(" <");
-                    }
-                    let blocked = item.blocked(s);
-                    let live = blocked.is_none();
-                    if hover && let Some(why) = blocked {
-                        tooltip = Some(atlas.font.split(&Text::literal(lang::get(why)), 200.0));
-                    }
-                    match item.slider(s) {
-                        Some(value) => STYLE.slider_ext(
-                            batch,
-                            atlas,
-                            (wd.x, wd.y, wd.w),
-                            &label,
-                            value,
-                            hover || self.dragging == Some(item),
-                            is_focused,
-                            self.can_change_value && is_focused,
-                            live,
-                            self.dragging == Some(item),
-                        ),
-                        None => STYLE.button(
-                            batch,
-                            atlas,
-                            (wd.x, wd.y, wd.w),
-                            &label,
-                            hover && live,
-                            live,
-                        ),
-                    }
-                    STYLE.description(
-                        batch,
-                        atlas,
-                        wd.x + wd.w + STYLE.gap,
-                        wd.y + 1.0,
-                        cost,
-                        description(item, s, text),
-                    );
-                }
-                Target::Button(action) => {
-                    let label = match action {
-                        Action::OpenAdvanced => "Advanced...",
-                        Action::OpenSimple => "Simple...",
-                        _ => "Done",
-                    };
-                    STYLE.button(
-                        batch,
-                        atlas,
-                        (wd.x, wd.y, wd.w),
-                        &Text::literal(lang::get(label)),
-                        hover,
-                        true,
-                    );
-                }
-            }
-        }
-        STYLE.frame(batch, atlas, top, bottom, in_world);
-        ui::scrollbar(
-            batch,
-            atlas,
-            Self::scrollbar_x(w),
-            top,
-            bottom,
-            content,
-            self.scroll.amount,
-        );
-        let title = match level {
-            Level::Simple => "Graphics",
-            Level::Advanced => "Graphics: Advanced",
-            Level::Hdr => "Graphics: HDR",
-        };
-        STYLE.title(batch, atlas, &Text::literal(lang::get(title)));
-        if let Some(lines) = tooltip {
-            ui::tooltip(batch, atlas, &lines, cursor);
-        }
-    }
-    /// A press (or a drag with `drag`) at `(x, y)`.
-    pub fn click(
-        &mut self,
-        level: Level,
-        s: &mut Settings,
-        (x, y): (f32, f32),
-        (w, h): (f32, f32),
-        framebuffer: [i32; 2],
-        drag: bool,
-        right: bool,
-    ) -> Vec<Action> {
-        let (widgets, _, content) = self.layout(level, s, w, h);
-        let (top, bottom) = Self::bounds(h);
-        if drag {
-            // AbstractScrollArea.mouseDragged: the held scrollbar follows the pointer.
-            if self.scroll.held() {
-                self.scroll.drag(y, top, bottom, content);
-                return Vec::new();
-            }
-            if let Some(item) = self.dragging
-                && let Some(wd) = widgets
-                    .iter()
-                    .find(|wd| matches!(wd.target, Target::Item(i) if i == item))
-            {
-                item.set_slider(s, ui::slider_value(wd.x, wd.w, x));
-                return vec![Action::SliderDrag];
-            }
-            return Vec::new();
-        }
-        if right {
-            return Vec::new();
-        }
-        // AbstractScrollArea.updateScrolling: a press on the scrollbar holds it, silently.
-        if self
-            .scroll
-            .press((x, y), Self::scrollbar_x(w), top, bottom, content)
-        {
-            return Vec::new();
-        }
-        for wd in widgets {
-            if !ui::hovered((x, y), wd.x, wd.y, wd.w, 20.0) {
-                continue;
-            }
-            if wd.list && (y < top || y >= bottom || wd.y < top || wd.y + 20.0 > bottom) {
-                continue;
-            }
-            self.focus = Some(wd.target);
-            return match wd.target {
-                Target::Button(action) => {
-                    self.can_change_value = false;
-                    vec![Action::ButtonClick, action]
-                }
-                // A disabled control does nothing: no sound, no preset change.
-                Target::Item(item) if item.blocked(s).is_some() => Vec::new(),
-                Target::Item(Item::Horizon(H::HdrSettings)) => {
-                    self.can_change_value = false;
-                    vec![Action::ButtonClick, Action::OpenHdr]
-                }
-                Target::Item(Item::Horizon(H::HdrCalibrate)) if setup(s) == Setup::Changed => {
-                    s.horizon.hdr_peak = 0;
-                    s.horizon.hdr_paper_white = 0;
-                    vec![Action::ButtonClick, Action::Changed]
-                }
-                Target::Item(Item::Horizon(H::HdrCalibrate)) => {
-                    vec![Action::ButtonClick, Action::Calibrate]
-                }
-                Target::Item(Item::Horizon(H::HdrKey)) => {
-                    vec![
-                        Action::ButtonClick,
-                        Action::BindKey(crate::graphics::HDR_KEY),
-                    ]
-                }
-                Target::Item(item) => {
-                    if item.slider(s).is_some() {
-                        self.can_change_value = true;
-                        self.dragging = Some(item);
-                        item.set_slider(s, ui::slider_value(wd.x, wd.w, x));
-                        vec![Action::SliderDrag]
-                    } else {
-                        self.can_change_value = false;
-                        item.cycle(s, right, framebuffer);
-                        vec![Action::ButtonClick, Action::Changed]
-                    }
-                }
-            };
-        }
-=======
         s.file.fullscreen_resolution = b.file.fullscreen_resolution.clone();
->>>>>>> c666da0c
         Vec::new()
     }
     /// Calibration can change what Undo puts back, as a row does.
@@ -3047,14 +3122,7 @@ mod tests {
             item.label(&s, &NONE).plain(),
             format!("LOD Distance: {} chunks", crate::lod::MAX_CHUNKS)
         );
-<<<<<<< HEAD
-        let max_idx = (LOD_STEPS.len() - 1) as f32;
-        let idx_1024 = LOD_STEPS.iter().position(|&d| d == 1024).unwrap() as f32;
-        let idx_4096 = LOD_STEPS.iter().position(|&d| d == 4096).unwrap() as f32;
-        item.set_slider(&mut s, idx_1024 / max_idx);
-=======
         item.set_slider(&mut s, 11.0 / 23.0, &NONE);
->>>>>>> c666da0c
         assert_eq!(s.horizon.lod_distance, 1024);
         assert_eq!(item.label(&s, &NONE).plain(), "LOD Distance: 1024 chunks");
         // The fine stops: a ring of far terrain just past a small render
@@ -3066,13 +3134,6 @@ mod tests {
         assert_eq!(s.horizon.lod_distance, 24);
         // A distance between stops (from the file) sits on the next one.
         s.horizon.lod_distance = 3000;
-<<<<<<< HEAD
-        assert_eq!(item.slider(&s), Some(idx_4096 / max_idx));
-        assert_eq!(
-            Item::Vanilla(Opt::RenderDistance).label(&s).plain(),
-            format!("Full Detail Distance: {near} chunks")
-        );
-=======
         assert_eq!(item.slider(&s), Some(13.0 / 23.0));
         s.horizon.lod_distance = 12;
         assert_eq!(item.slider(&s), Some(1.0 / 23.0));
@@ -3106,7 +3167,6 @@ mod tests {
         });
         assert_eq!(off, format!("Render Distance: {near} Chunks"));
         assert_eq!(on, format!("Full Detail Distance: {near} Chunks"));
->>>>>>> c666da0c
     }
 
     #[test]

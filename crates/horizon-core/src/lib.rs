@@ -39,10 +39,7 @@ pub mod paletted;
 pub mod player_texture;
 pub mod position;
 pub mod prepared_files;
-<<<<<<< HEAD
-=======
 pub mod provenance;
->>>>>>> c666da0c
 pub mod random;
 pub mod release;
 pub mod run;

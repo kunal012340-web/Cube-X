@@ -241,15 +241,6 @@ impl Uploads {
         let alignment = NonZeroU64::new(TEXTURE_COPY_OFFSET_ALIGNMENT).expect("non-zero alignment");
         let slice = self.allocate(size, alignment);
         {
-<<<<<<< HEAD
-            let Ok(mut view) = slice.get_mapped_range_mut() else {
-                log::warn!("Skipping texture upload on unmapped or destroyed staging buffer");
-                return;
-            };
-            for (i, src) in pixels.chunks(row).enumerate() {
-                view.slice(i * padded..i * padded + row)
-                    .copy_from_slice(src);
-=======
             let mut view = slice
                 .get_mapped_range_mut()
                 .expect("staging belt slices are mapped");
@@ -260,7 +251,6 @@ impl Uploads {
                     view.slice(i * padded..i * padded + src.len())
                         .copy_from_slice(src);
                 }
->>>>>>> c666da0c
             }
         }
         encoder.copy_buffer_to_texture(
@@ -312,17 +302,6 @@ impl Uploads {
             "buffer upload at {offset} of {size} bytes must be 4-byte aligned"
         );
         let alignment = NonZeroU64::new(wgpu::COPY_BUFFER_ALIGNMENT).expect("non-zero alignment");
-<<<<<<< HEAD
-        let slice = self.allocate(size, alignment).slice(..size.get());
-        {
-            let Ok(mut view) = slice.get_mapped_range_mut() else {
-                log::warn!("Skipping buffer upload on unmapped or destroyed staging buffer");
-                return;
-            };
-            view.slice(..).copy_from_slice(bytes);
-        }
-        encoder.copy_buffer_to_buffer(slice.buffer(), slice.offset(), target, offset, size.get());
-=======
         let slice = self.allocate(size, alignment);
         encoder.copy_buffer_to_buffer(slice.buffer(), slice.offset(), target, offset, size.get());
         write(
@@ -330,7 +309,6 @@ impl Uploads {
                 .get_mapped_range_mut()
                 .expect("staging belt slices are mapped"),
         );
->>>>>>> c666da0c
     }
     /// Close this frame's staging buffers: they come back for reuse once the
     /// encoder's submission finishes on the GPU, and stale burst chunks are

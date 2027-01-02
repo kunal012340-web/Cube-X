@@ -8,11 +8,6 @@ pub mod allocator_stats;
 /// The game window's boot screen, before wgpu's first frame paints over it.
 #[cfg(target_os = "windows")]
 pub mod boot_paint;
-<<<<<<< HEAD
-pub mod heap_census;
-pub mod jobs;
-pub mod process_memory;
-=======
 pub mod callgrind;
 #[cfg(target_os = "macos")]
 pub mod file_acl;
@@ -41,7 +36,6 @@ pub mod system_menu;
 pub mod test_game_dir;
 pub mod unwind;
 pub mod work;
->>>>>>> c666da0c
 
 use std::sync::{
     OnceLock,
@@ -60,16 +54,6 @@ pub fn worker_count() -> usize {
     static COUNT: OnceLock<usize> = OnceLock::new();
     *COUNT.get_or_init(|| {
         parse_worker_count(std::env::var("HORIZON_WORKER_THREADS").ok())
-<<<<<<< HEAD
-            .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()))
-    })
-}
-
-/// `HORIZON_SERIAL_TICK=all`: every [`par_chunks_mut`] keeps its chunks on the
-/// calling thread, in order — the serial reference a parallel phase of the
-/// tick is checked against, tick by tick (#8158).
-fn serial_tick_all() -> bool {
-=======
             .unwrap_or_else(|| available_parallelism().map_or(1, |n| n.get()))
     })
 }
@@ -86,109 +70,12 @@ pub fn available_parallelism() -> std::io::Result<std::num::NonZeroUsize> {
 /// the calling thread, in order — the serial reference a parallel phase of the
 /// tick is checked against, tick by tick (#8158).
 pub fn serial_tick_all() -> bool {
->>>>>>> c666da0c
     static ALL: OnceLock<bool> = OnceLock::new();
     *ALL.get_or_init(|| {
         std::env::var("HORIZON_SERIAL_TICK").is_ok_and(|v| v.eq_ignore_ascii_case("all"))
     })
 }
 
-<<<<<<< HEAD
-/// Runs `f` over `items` in chunks of `chunk`, in place. Helper threads take
-/// the next chunk as they finish one under a scope, the calling thread working
-/// too; a helper the system refuses to start leaves its chunks to the others,
-/// and the calling thread does all of it at worst (the region writer's
-/// `share_out` shape). A chunk runs on whatever thread takes it, so `f` must
-/// not depend on the order; nothing is shared out while one chunk is the
-/// whole slice, or while [`serial_tick_all`] holds the tick serial. The
-/// thread-locals the tick relies on do not follow a helper: set them in `f`,
-/// as `block_contact::in_level` wraps a level's own.
-pub fn par_chunks_mut<T: Send>(items: &mut [T], chunk: usize, f: impl Fn(&mut [T]) + Send + Sync) {
-    par_chunks_mut_with(items, chunk, f, !serial_tick_all());
-}
-
-/// [`par_chunks_mut`] with whether the work is shared out (its test).
-pub fn par_chunks_mut_with<T: Send>(
-    items: &mut [T],
-    chunk: usize,
-    f: impl Fn(&mut [T]) + Send + Sync,
-    parallel: bool,
-) {
-    let chunk = chunk.max(1);
-    let count = items.len().div_ceil(chunk);
-    if !parallel || count < 2 {
-        for slice in items.chunks_mut(chunk) {
-            f(slice);
-        }
-        return;
-    }
-    // A helper takes a chunk whole, so no thread sees another's half of one;
-    // the lock is only held while a chunk is taken, never while it runs.
-    let pending: std::sync::Mutex<Vec<&mut [T]>> =
-        std::sync::Mutex::new(items.chunks_mut(chunk).collect());
-    let work = || {
-        while let Some(slice) = pending.lock().unwrap_or_else(|e| e.into_inner()).pop() {
-            f(slice);
-        }
-    };
-    std::thread::scope(|scope| {
-        let helpers = worker_count().saturating_sub(1).clamp(1, count - 1);
-        let threads: Vec<_> = (0..helpers)
-            .filter_map(|_| std::thread::Builder::new().spawn_scoped(scope, work).ok())
-            .collect();
-        work();
-        for t in threads {
-            t.join().unwrap_or_else(|e| std::panic::resume_unwind(e));
-        }
-    });
-}
-
-#[cfg(test)]
-mod par_chunks_tests {
-    use super::par_chunks_mut_with;
-
-    /// Every item is visited exactly once, in parallel and on the caller
-    /// alone: each adds one to itself, whatever thread its chunk ran on.
-    #[test]
-    fn every_item_runs_once_shared_out_or_not() {
-        for parallel in [true, false] {
-            let mut items: Vec<usize> = (0..10_000).collect();
-            par_chunks_mut_with(
-                &mut items,
-                16,
-                |chunk| {
-                    for i in chunk {
-                        *i += 1;
-                    }
-                },
-                parallel,
-            );
-            assert_eq!(items, (1..=10_000).collect::<Vec<_>>(), "{parallel}");
-        }
-    }
-
-    /// A slice one chunk long never starts a helper, whichever way it is
-    /// asked for.
-    #[test]
-    fn one_chunk_stays_whole() {
-        let mut items = vec![0usize; 3];
-        par_chunks_mut_with(
-            &mut items,
-            16,
-            |chunk| {
-                assert_eq!(chunk.len(), 3);
-                for i in chunk {
-                    *i = 7;
-                }
-            },
-            true,
-        );
-        assert_eq!(items, vec![7, 7, 7]);
-    }
-}
-
-=======
->>>>>>> c666da0c
 /// The chunk worker pool's automatic size (`jobs::default_threads`, Graphics > Worker
 /// threads on Auto): every core but one, as vanilla's `Util.maxAllowedExecutorThreads`,
 /// counting on Apple silicon only its performance cores. Its efficiency cores are slower,
@@ -199,8 +86,6 @@ pub fn default_workers() -> usize {
     workers_for(worker_count(), performance_cores)
 }
 
-<<<<<<< HEAD
-=======
 /// The cores this process has for its pools: [`worker_count`]'s share, narrowed to
 /// the performance cores where the machine tells them apart (its efficiency cores
 /// don't carry a worker, see [`default_workers`]).
@@ -215,19 +100,10 @@ fn usable_cores_for(cores: usize, performance: impl FnOnce() -> Option<usize>) -
     cores.min(fast)
 }
 
->>>>>>> c666da0c
 /// [`default_workers`] for `cores` cores, of which `performance` (asked only here, the
 /// sysctl) are performance cores where the machine tells them apart (`None` elsewhere):
 /// one less than the smaller count, at least 1.
 fn workers_for(cores: usize, performance: impl FnOnce() -> Option<usize>) -> usize {
-<<<<<<< HEAD
-    let fast = performance().filter(|&n| n > 0).unwrap_or(cores);
-    cores.min(fast).saturating_sub(1).max(1)
-}
-
-/// The machine's performance cores (`hw.perflevel0.physicalcpu`), where it has more than one
-/// kind of core: Apple silicon. `None` where the OS doesn't say (an Intel Mac).
-=======
     usable_cores_for(cores, performance)
         .saturating_sub(1)
         .max(1)
@@ -237,7 +113,6 @@ fn workers_for(cores: usize, performance: impl FnOnce() -> Option<usize>) -> usi
 /// - on Apple silicon via `hw.perflevel0.physicalcpu`
 /// - on Linux by comparing max frequencies in `/sys/devices/system/cpu/cpu*/cpufreq/cpuinfo_max_freq`
 ///   (Intel Alder Lake, Raptor Lake, Meteor Lake, big.LITTLE ARM)
->>>>>>> c666da0c
 #[cfg(target_vendor = "apple")]
 fn performance_cores() -> Option<usize> {
     let mut count: libc::c_int = 0;
@@ -255,9 +130,6 @@ fn performance_cores() -> Option<usize> {
     (read == 0 && count > 0).then_some(count as usize)
 }
 
-<<<<<<< HEAD
-#[cfg(not(target_vendor = "apple"))]
-=======
 #[cfg(target_os = "linux")]
 fn performance_cores() -> Option<usize> {
     // Read max frequencies across CPUs from sysfs
@@ -369,7 +241,6 @@ fn performance_cores() -> Option<usize> {
 }
 
 #[cfg(not(any(target_vendor = "apple", target_os = "linux", windows)))]
->>>>>>> c666da0c
 fn performance_cores() -> Option<usize> {
     None
 }
@@ -379,15 +250,12 @@ fn performance_cores() -> Option<usize> {
 fn parse_worker_count(value: Option<String>) -> Option<usize> {
     value?.trim().parse().ok().filter(|&n| n > 0)
 }
-<<<<<<< HEAD
-=======
 
 /// `true` only for `1` (`" 1 "` counts): `HORIZON_DECODER_PRIORITY` off where
 /// a run doesn't ask for it, and off for a value someone mistyped.
 fn parse_decoder_priority(value: Option<String>) -> bool {
     value.is_some_and(|v| v.trim() == "1")
 }
->>>>>>> c666da0c
 
 /// Ask the OS to run the calling thread ahead of the process's other
 /// threads, as vanilla's `MinecraftServer.spin` does for its server thread
@@ -944,11 +812,6 @@ pub fn catch_stop_signals() {}
 /// World generation, meshing and the tick allocate and free small blocks on
 /// every worker at once; the system heaps serialise them (Windows' heap was
 /// 16% of a chunk's generation time), mimalloc keeps a heap per thread.
-<<<<<<< HEAD
-pub use mimalloc::MiMalloc as Allocator;
-/// The game's mimalloc allocator.
-pub const ALLOCATOR: Allocator = mimalloc::MiMalloc;
-=======
 /// On Linux it samples allocations while a capture runs (`heap_sample`).
 #[cfg(all(target_os = "linux", not(feature = "test-allocation-count")))]
 pub type Allocator = heap_sample::SamplingAllocator;
@@ -982,18 +845,14 @@ pub const GAME_ALLOCATOR: GameAllocator = GameAllocator {};
 pub mod allocation_count;
 #[cfg(feature = "test-allocation-count")]
 pub use allocation_count::{ALLOCATOR, Allocator};
->>>>>>> c666da0c
 
 /// The global allocator of a build with the `alloc-census` feature: live
 /// heap bytes by startup step and thread, for `horizon-ctl memory`.
 pub use heap_census::CensusAllocator;
 /// Whether this build counts the heap by tag (feature `alloc-census`).
 pub const HEAP_CENSUS: bool = cfg!(feature = "alloc-census");
-<<<<<<< HEAD
-=======
 /// Whether this build records which thread made each mimalloc heap (feature `heap-owner`).
 pub const HEAP_OWNER: bool = cfg!(feature = "heap-owner");
->>>>>>> c666da0c
 /// Tag the calling thread's allocations `name` while the guard lives, in a
 /// build that counts the heap ([`HEAP_CENSUS`]); nothing otherwise.
 #[inline]
@@ -1292,36 +1151,6 @@ pub fn release_answered_count(name_prefix: &str) -> (usize, usize) {
     (total, answered)
 }
 
-/// The bytes the allocator has committed now and at its peak (mimalloc's
-/// process info), for `horizon-ctl memory`.
-pub fn allocator_commit() -> (usize, usize) {
-    let mut info = [0usize; 8];
-    let [
-        elapsed,
-        user,
-        system,
-        rss,
-        peak_rss,
-        commit,
-        peak_commit,
-        faults,
-    ] = &mut info;
-    // SAFETY: writes eight integers through pointers to them.
-    unsafe {
-        libmimalloc_sys::mi_process_info(
-            elapsed,
-            user,
-            system,
-            rss,
-            peak_rss,
-            commit,
-            peak_commit,
-            faults,
-        );
-    }
-    (info[5], info[6])
-}
-
 /// Give back to the OS the memory the allocator holds free, after something
 /// large was dropped: mimalloc's free pages, then the system heap's, which
 /// native libraries still use: glibc keeps freed pages in the arena of the
@@ -1465,16 +1294,6 @@ pub fn keep_stdio_from_children() {
 
 #[cfg(test)]
 mod tests {
-<<<<<<< HEAD
-    /// Without `HORIZON_WORKER_THREADS`, the count is the machine's.
-    #[test]
-    fn worker_count_defaults_to_the_machine() {
-        if std::env::var_os("HORIZON_WORKER_THREADS").is_some() {
-            return;
-        }
-        let machine = std::thread::available_parallelism().map_or(1, |n| n.get());
-        assert_eq!(super::worker_count(), machine);
-=======
     /// A thread answers an ask once, and only when it looks: the first look registers it and answers
     /// nothing, and an ask it already answered is not answered again. Asks are passed in, not read
     /// from the process-wide counter, which other tests in this binary bump. A thread that exits is
@@ -1579,7 +1398,6 @@ mod tests {
         })
         .join()
         .unwrap()
->>>>>>> c666da0c
     }
 
     /// The pool leaves a core, counting only the performance cores where the machine has them.
@@ -1600,20 +1418,12 @@ mod tests {
         assert_eq!(workers_for(2, || Some(1)), 1);
     }
 
-<<<<<<< HEAD
-    /// Off Apple the machine is never asked: the count is the one the pool always had.
-    #[test]
-    fn default_workers_are_unchanged_off_apple() {
-        let before = super::worker_count().saturating_sub(1).max(1);
-        if cfg!(target_vendor = "apple") {
-=======
     /// Platforms without asymmetric core detection are unchanged: the count is the one the pool always had.
     /// Windows has detection too (hybrid CPUs report `Some`), so it goes with Apple/Linux above.
     #[test]
     fn default_workers_are_unchanged_on_uniform_systems() {
         let before = super::worker_count().saturating_sub(1).max(1);
         if cfg!(any(target_vendor = "apple", target_os = "linux", windows)) {
->>>>>>> c666da0c
             assert!((1..=before).contains(&super::default_workers()));
         } else {
             assert_eq!(super::performance_cores(), None);

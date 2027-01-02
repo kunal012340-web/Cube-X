@@ -65,11 +65,7 @@ fn slot(name: &'static str) -> u32 {
 
 /// The OS name of the calling thread, read without allocating.
 #[cfg(all(not(miri), any(target_vendor = "apple", target_os = "linux")))]
-<<<<<<< HEAD
-fn thread_name(buf: &mut [u8; 64]) -> &[u8] {
-=======
 pub(crate) fn thread_name(buf: &mut [u8; 64]) -> &[u8] {
->>>>>>> c666da0c
     // SAFETY: writes at most `buf.len()` bytes, NUL included, into `buf`.
     let ok = unsafe {
         libc::pthread_getname_np(libc::pthread_self(), buf.as_mut_ptr().cast(), buf.len())
@@ -89,11 +85,7 @@ pub(crate) fn thread_name(buf: &mut [u8; 64]) -> &[u8] {
 /// `BUSY` guard in [`thread_tag`] answers the nested call `UNTAGGED` rather
 /// than recursing, as the module's note on naming allocations says.
 #[cfg(any(miri, not(any(target_vendor = "apple", target_os = "linux"))))]
-<<<<<<< HEAD
-fn thread_name(buf: &mut [u8; 64]) -> &[u8] {
-=======
 pub(crate) fn thread_name(buf: &mut [u8; 64]) -> &[u8] {
->>>>>>> c666da0c
     let current = std::thread::current();
     let Some(name) = current.name() else {
         return &[];
@@ -222,10 +214,7 @@ unsafe impl GlobalAlloc for CensusAllocator {
         }
         let tag = current();
         LIVE[tag as usize].fetch_add(layout.size() as isize, Relaxed);
-<<<<<<< HEAD
-=======
         crate::alloc_count::on_alloc(layout.size());
->>>>>>> c666da0c
         // SAFETY: `h` bytes precede the caller's block inside the allocation.
         unsafe {
             let block = base.add(h);
@@ -239,10 +228,7 @@ unsafe impl GlobalAlloc for CensusAllocator {
         unsafe {
             let tag = block.sub(4).cast::<u32>().read_unaligned();
             LIVE[tag as usize].fetch_sub(layout.size() as isize, Relaxed);
-<<<<<<< HEAD
-=======
             crate::alloc_count::on_free(layout.size());
->>>>>>> c666da0c
             let outer =
                 Layout::from_size_align_unchecked(layout.size() + h, layout.align().max(16));
             BackingAlloc.dealloc(block.sub(h), outer);
@@ -266,11 +252,8 @@ unsafe impl GlobalAlloc for CensusAllocator {
                 return base;
             }
             LIVE[tag as usize].fetch_add(new_size as isize - layout.size() as isize, Relaxed);
-<<<<<<< HEAD
-=======
             crate::alloc_count::on_free(layout.size());
             crate::alloc_count::on_alloc(new_size);
->>>>>>> c666da0c
             base.add(h)
         }
     }
@@ -310,8 +293,6 @@ mod tests {
     }
 
     #[test]
-<<<<<<< HEAD
-=======
     fn the_census_counts_allocations_like_the_counting_allocator() {
         use crate::alloc_count::{Counts, here};
         let layout = Layout::from_size_align(1000, 8).unwrap();
@@ -332,7 +313,6 @@ mod tests {
     }
 
     #[test]
->>>>>>> c666da0c
     fn without_a_step_a_block_counts_for_its_thread() {
         let layout = Layout::from_size_align(4096, 8).unwrap();
         let (name, block) = std::thread::Builder::new()

@@ -75,11 +75,6 @@ pub fn geometry(
     stage: CrackSprite,
     out: &mut Vec<Vertex>,
 ) {
-<<<<<<< HEAD
-    let layer = if translucent { 12 } else { 11 };
-    let light = stage_light(stage);
-    out.reserve(model.faces.len() * 4);
-=======
     // The sprite's origin in the light bytes (`stage_light`), its size in `glint_uv`, which cracks
     // don't otherwise use.
     let [u0, v0, w, h] = if translucent {
@@ -87,7 +82,6 @@ pub fn geometry(
     } else {
         stage.solid
     };
->>>>>>> c666da0c
     // Vanilla visits all six cull groups and then the unculled faces, even beside solid neighbours.
     for cull in Direction::ALL.map(Some).into_iter().chain([None]) {
         for face in model.faces.iter().filter(|face| face.quad.cull == cull) {
@@ -97,11 +91,7 @@ pub fn geometry(
                     uv: decal_uv(pos, face.quad.facing),
                     layer,
                     color: 0xffff_ffff,
-<<<<<<< HEAD
-                    light,
-=======
                     light: stage_light([u0, v0]),
->>>>>>> c666da0c
                     normal: [0; 4],
                     glint_uv: [w, h],
                 });
@@ -110,16 +100,10 @@ pub fn geometry(
     }
 }
 
-<<<<<<< HEAD
-/// Project a block entity's transformed quads onto the same destroy-stage pass.
-pub fn entity_geometry(vertices: &mut [Vertex], origin: glam::Vec3, stage: [f32; 2]) {
-    let light = stage_light(stage);
-=======
 /// Project a block entity's transformed quads onto the same destroy-stage pass, as a solid crack
 /// (`submitCrumblingOverlay`: their render types don't blend).
 pub fn entity_geometry(vertices: &mut [Vertex], origin: glam::Vec3, stage: CrackSprite) {
     let [u0, v0, w, h] = stage.solid;
->>>>>>> c666da0c
     for quad in vertices.as_chunks_mut::<4>().0 {
         let positions = [0, 1, 2].map(|i| glam::Vec3::from(quad[i].pos));
         let normal = (positions[1] - positions[0]).cross(positions[2] - positions[0]);
@@ -142,12 +126,8 @@ pub fn entity_geometry(vertices: &mut [Vertex], origin: glam::Vec3, stage: Crack
             vertex.uv = decal_uv((glam::Vec3::from(vertex.pos) - origin).to_array(), facing);
             vertex.layer = 11;
             vertex.color = 0xffff_ffff;
-<<<<<<< HEAD
-            vertex.light = light;
-=======
             vertex.light = stage_light([u0, v0]);
             vertex.glint_uv = [w, h];
->>>>>>> c666da0c
         }
     }
 }

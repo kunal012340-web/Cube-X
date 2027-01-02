@@ -34,24 +34,18 @@ fn hud(index: &Index) -> Project {
     project_of(index, index.project("coords_hud").unwrap()).unwrap()
 }
 
-<<<<<<< HEAD
-=======
 /// Installs the sample's checked content mod, as a modpack does.
 fn put(index: &Index, files: &Files, home: &Path) -> Result<Vec<installed::Entry>, String> {
     let p = index.project("coords_hud").unwrap();
     install_version(index, files, p, &p.versions[0], home, &|_, _| {}).map(|e| vec![e])
 }
 
->>>>>>> c666da0c
 #[test]
 fn native_registry_entries_are_mods_that_say_they_run_native_code() {
     assert_eq!(kind_of(&index::Kind::NativeMod), Some(Kind::Mod));
     let mut index = sample();
     index.projects[0].kind = index::Kind::NativeMod;
-<<<<<<< HEAD
-=======
     index.projects[0].versions[0].file.name = "coords_hud-0.1.0.hmod".into();
->>>>>>> c666da0c
     let found = search(&index, &Query::new("", Kind::Mod));
     assert!(found.iter().any(|p| p.id == index.projects[0].id));
     let entry = |file: &str| {
@@ -203,11 +197,8 @@ fn searches_by_kind_and_words() {
     assert_eq!(found("", Kind::Shader), ["glow"]);
     // The index's download counts, most downloaded first.
     let mut counted = index.clone();
-<<<<<<< HEAD
-=======
     counted.projects[0].kind = index::Kind::NativeMod;
     counted.projects[0].versions[0].file.name = "coords_hud-0.1.0.hmod".into();
->>>>>>> c666da0c
     counted.projects.push(index::Project {
         id: "zoom".into(),
         name: "Zoom".into(),
@@ -678,14 +669,9 @@ fn installs_checked_turns_on_and_removes() {
     let index = sample();
     let home = scratch("install");
     let p = hud(&index);
-<<<<<<< HEAD
-    let done = install_from(&index, true, None, &p, &home, &|_, _| {}).unwrap();
-    assert_eq!(done[0].file, "horizon-mods/coords_hud.hmod");
-=======
     let done = install_from(&index, &Files::LOCAL, &p, &home, &|_, _| {}).unwrap();
     assert_eq!(done[0].file, "horizon-mods/coords_hud.hmod");
     assert!(done[0].skipped.is_empty());
->>>>>>> c666da0c
     assert_eq!(done[0].verdict.as_deref(), Some("Verified"));
     assert_eq!(
         done[0].checksum,
@@ -701,11 +687,7 @@ fn installs_checked_turns_on_and_removes() {
         0
     );
     // Installed already: nothing to do.
-<<<<<<< HEAD
-    let again = install_from(&index, true, None, &p, &home, &|_, _| {}).unwrap();
-=======
     let again = put(&index, &Files::LOCAL, &home).unwrap();
->>>>>>> c666da0c
     assert_eq!(again, done);
 
     let mut revoked = index.clone();
@@ -732,23 +714,6 @@ fn installs_checked_turns_on_and_removes() {
 }
 
 #[test]
-<<<<<<< HEAD
-fn a_mod_that_turned_native_keeps_its_hmod_until_removed() {
-    assert!(stays(true, "horizon-mods/coords_hud.hmod"));
-    assert!(!stays(false, "horizon-mods/coords_hud.hmod"));
-    assert!(!stays(true, "horizon-native-mods/coords_hud.hnmod"));
-    let index = sample();
-    let home = scratch("turned-native");
-    install_from(&index, true, None, &hud(&index), &home, &|_, _| {}).unwrap();
-    // As install_version leaves it after the native update.
-    let mut list = installed::Installed::load(&home);
-    list.entries[0].file = "horizon-native-mods/coords_hud.hnmod".into();
-    list.save(&home).unwrap();
-    fs::create_dir_all(home.join("horizon-native-mods")).unwrap();
-    fs::write(home.join("horizon-native-mods/coords_hud.hnmod"), "").unwrap();
-    installed::remove(&home, "coords_hud").unwrap();
-    assert!(!home.join("horizon-native-mods/coords_hud.hnmod").exists());
-=======
 fn executable_content_is_refused_without_installing_or_skipping_code() {
     use std::io::Write;
     let home = scratch("executable");
@@ -774,7 +739,6 @@ fn executable_content_is_refused_without_installing_or_skipping_code() {
     v.file.signature = None;
     let e = put(&index, &Files::LOCAL, &home).unwrap_err();
     assert_eq!(e, "mod.wasm needs a [wasm] section");
->>>>>>> c666da0c
     assert!(!home.join("horizon-mods/coords_hud.hmod").exists());
     assert!(installed::Installed::load(&home)
         .unwrap()
@@ -1204,17 +1168,6 @@ fn refuses_a_changed_file_a_taken_id_and_local_files_from_the_real_registry() {
     let mut tampered = index.clone();
     let cozy = tampered.projects[1].versions[0].file.url.clone();
     tampered.projects[0].versions[0].file.url = cozy;
-<<<<<<< HEAD
-    let e = install_from(&tampered, true, None, &p, &home, &|_, _| {}).unwrap_err();
-    assert!(e.contains("larger than its source says"), "{e}");
-    assert!(!home.join("horizon-mods").exists());
-
-    let e = install_from(&index, false, None, &p, &home, &|_, _| {}).unwrap_err();
-    assert!(e.contains("file servers"), "{e}");
-
-    fs::create_dir_all(home.join("horizon-mods/coords_hud")).unwrap();
-    let e = install_from(&index, true, None, &p, &home, &|_, _| {}).unwrap_err();
-=======
     let e = put(&tampered, &Files::LOCAL, &home).unwrap_err();
     assert!(e.contains("larger than its source says"), "{e}");
     assert!(!home.join("horizon-mods").exists());
@@ -1224,7 +1177,6 @@ fn refuses_a_changed_file_a_taken_id_and_local_files_from_the_real_registry() {
 
     fs::create_dir_all(home.join("horizon-mods/coords_hud")).unwrap();
     let e = put(&index, &Files::LOCAL, &home).unwrap_err();
->>>>>>> c666da0c
     assert!(e.contains("already in horizon-mods"), "{e}");
 
     let mut taken_down = index.clone();
@@ -1234,11 +1186,7 @@ fn refuses_a_changed_file_a_taken_id_and_local_files_from_the_real_registry() {
         reason: "Test.".into(),
         date: String::new(),
     });
-<<<<<<< HEAD
-    let e = install_from(&taken_down, true, None, &p, &home, &|_, _| {}).unwrap_err();
-=======
     let e = put(&taken_down, &Files::LOCAL, &home).unwrap_err();
->>>>>>> c666da0c
     assert_eq!(e, "Coordinates HUD was taken down: Test.");
     fs::remove_dir_all(&home).unwrap();
 }
@@ -1251,15 +1199,6 @@ fn registry_versions_run_when_made_for_this_game() {
     assert_eq!(support(Kind::Mod, &v(GAME), &horizon), Support::Works);
     assert!(!support(Kind::Mod, &v("26.2"), &horizon).installable());
     let index = sample();
-<<<<<<< HEAD
-    let p = index.project("coords_hud").unwrap();
-    let versions: Vec<Version> = p
-        .versions
-        .iter()
-        .map(|x| version_of(&index, p, x, None))
-        .collect();
-    assert_eq!(pick(Kind::Mod, &versions, false).unwrap().number, "0.1.0");
-=======
     let versions = |id: &str| -> Vec<Version> {
         let p = index.project(id).unwrap();
         p.versions
@@ -1335,7 +1274,6 @@ fn a_summary_the_registry_cut_mid_word_ends_on_a_whole_word() {
     let whole = format!("{}.", "x ".repeat(SUMMARY_CUT / 2));
     assert_eq!(summary(&whole), whole);
     assert_eq!(summary("A short one"), "A short one");
->>>>>>> c666da0c
 }
 
 #[test]
@@ -1357,27 +1295,6 @@ fn owner_links_only_take_github_logins() {
     }
 }
 
-<<<<<<< HEAD
-/// A version that calls mod API functions the game doesn't have is marked and skipped.
-#[test]
-fn versions_for_a_newer_horizon_are_not_installed() {
-    let mut index = sample();
-    index.projects[0].versions[0].api_level = Some(1);
-    let p = index.project("coords_hud").unwrap();
-    let e = newest(&index, p, Some(0)).unwrap_err();
-    assert_eq!(
-        e,
-        "Coordinates HUD needs a newer Horizon than the game you play: update it first."
-    );
-    assert!(newest(&index, p, Some(1)).is_ok());
-    assert!(newest(&index, p, None).is_ok());
-    let v = version_of(&index, p, &p.versions[0], Some(0));
-    assert_eq!(v.blocked.as_deref(), Some(NEEDS_NEWER));
-    assert_eq!(version_of(&index, p, &p.versions[0], Some(1)).blocked, None);
-}
-
-=======
->>>>>>> c666da0c
 #[test]
 fn ratings_keep_only_what_is_well_formed() {
     let text = r#"{"projects": {

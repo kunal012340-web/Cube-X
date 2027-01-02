@@ -160,9 +160,6 @@ pub fn is_enabled_in(list: &str, id: &str) -> bool {
 
 /// Turns mod `id` on (or off) in `horizon-mods.txt`, keeping the other lines.
 pub fn set_enabled(home: &Path, id: &str, on: bool) -> Result<(), String> {
-<<<<<<< HEAD
-    let _lock = super::lock_home(home);
-=======
     set_all_enabled(home, &[id], on)
 }
 
@@ -170,7 +167,6 @@ pub fn set_enabled(home: &Path, id: &str, on: bool) -> Result<(), String> {
 /// of them change or, when the write fails, none do.
 pub fn set_all_enabled(home: &Path, ids: &[&str], on: bool) -> Result<(), String> {
     let _lock = super::lock_home(home).map_err(|e| e.to_string())?;
->>>>>>> c666da0c
     let path = home.join(MODS_LIST);
     // Rewriting through a rename would replace a linked list with a plain
     // file and strand the linked one, as the transaction path refuses to
@@ -252,11 +248,7 @@ pub fn install(
     home: &Path,
     progress: &dyn Fn(&str, f32),
 ) -> Result<Vec<Entry>, String> {
-<<<<<<< HEAD
-    let _lock = super::lock_home(home);
-=======
     let _lock = super::lock_home(home).map_err(|e| e.to_string())?;
->>>>>>> c666da0c
     let job = Job {
         source,
         everything,
@@ -408,21 +400,6 @@ impl Job<'_> {
                 "{relative} is already there and wasn't installed by the browser: move it away first."
             ));
         }
-<<<<<<< HEAD
-        progress(&format!("Installing {}", project.title), 1.);
-        let part = home.join(MODS_DIR).join(format!(".{}.part", check.mod_id));
-        let _ = fs::remove_dir_all(&part);
-        copy_dir(&carry, &part).inspect_err(|_| {
-            let _ = fs::remove_dir_all(&part);
-        })?;
-        if let Some(old) = &old {
-            if let Some(dir) = old.path(home) {
-                let _ = fs::remove_dir_all(dir);
-            }
-            if old.file != relative {
-                let _ = set_enabled(home, old.file.trim_start_matches("horizon-mods/"), false);
-            }
-=======
         // A Fabric id's `-` is `_` here: `a-b` would take the id of an installed `a_b.hmod`, which
         // the game refuses twice and whose `mod.a_b` setting removing this mod would clear.
         if let Some(other) = id_in_use(home, &check.mod_id, &target) {
@@ -432,29 +409,11 @@ impl Job<'_> {
                 other.display(),
                 project.title
             ));
->>>>>>> c666da0c
         }
         Ok(old)
     }
 }
 
-<<<<<<< HEAD
-/// Removes an installed mod's folder and turns it off.
-pub fn remove(home: &Path, entry: &Entry) -> Result<(), String> {
-    let _lock = super::lock_home(home);
-    let Some(id) = entry.file.strip_prefix("horizon-mods/") else {
-        return Err(format!("{} isn't in {MODS_DIR}/.", entry.file));
-    };
-    match entry.path(home).map_or(Ok(()), fs::remove_dir_all) {
-        Ok(()) => {}
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-        Err(e) => return Err(format!("{}: {e}", entry.file)),
-    }
-    set_enabled(home, id, false)
-}
-
-=======
->>>>>>> c666da0c
 #[cfg(test)]
 mod tests {
     use super::*;

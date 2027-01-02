@@ -5,51 +5,11 @@ use serde::Deserialize;
 pub const MANIFEST: &str = "horizon-shaders.toml";
 /// The manifest schema this build reads.
 pub const SCHEMA: u32 = 1;
-<<<<<<< HEAD
-/// The shader API line packs are written for unless they opt into a newer one: what the
-/// templates write, and what the game and the registry take.
-pub const API: &str = Api::V0_1.as_str();
-
-/// A shader API line: the stages, their signatures and the inputs a pack's WGSL may read.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Api {
-    /// Vanilla's gamma values.
-    V0_1,
-    /// Linear light (docs/design/hdr-linear-light.md). Experimental: checked, not yet drawn.
-    V0_2,
-}
-
-impl Api {
-    /// Every line this build reads and checks, oldest first.
-    pub const SERVED: [Api; 2] = [Api::V0_1, Api::V0_2];
-
-    /// The manifest's `api` value.
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Api::V0_1 => "0.1",
-            Api::V0_2 => "0.2",
-        }
-    }
-
-    pub fn parse(line: &str) -> Option<Api> {
-        Self::SERVED.into_iter().find(|a| a.as_str() == line)
-    }
-}
-
-impl std::fmt::Display for Api {
-    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
-
-/// `[frame] blend` (0.2): what the frame stores, and so how see-through draws blend.
-=======
 /// The shader API line this build serves: what a manifest's `api` names, the templates write,
 /// and the game and the registry take (docs/api/stability.md).
 pub const API: &str = "0.2";
 
 /// `[frame] blend`: what the frame stores, and so how see-through draws blend.
->>>>>>> c666da0c
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Blend {
     /// Vanilla's gamma, values above 1 kept: Horizon encodes a stage's result before it is
@@ -59,12 +19,6 @@ pub enum Blend {
     /// Linear light: glass, water and smoke blend as light does.
     Linear,
 }
-<<<<<<< HEAD
-/// Full-screen passes a pack may chain.
-pub const MAX_POST_PASSES: usize = 12;
-/// Options a pack may declare.
-pub const MAX_OPTIONS: usize = 64;
-=======
 
 /// `[frame] primaries`: the primaries of every colour a stage reads or returns.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -149,7 +103,6 @@ pub const MAX_POST_PASSES: usize = 40;
 /// Options a pack may declare: a ray-traced pack with pages for water, clouds, sky, lights and
 /// materials declares about 80.
 pub const MAX_OPTIONS: usize = 128;
->>>>>>> c666da0c
 /// Settings pages a pack may declare, and the items one page may hold.
 pub const MAX_PAGES: usize = 32;
 pub const MAX_PAGE_ITEMS: usize = 64;
@@ -166,8 +119,6 @@ pub const MAX_TEXTURE_3D_SIZE: u32 = 256;
 pub const MAX_TEXTURE_3D_BYTES: u64 = 16 << 20;
 /// `[[lights]]` entries a manifest may declare.
 pub const MAX_LIGHTS: usize = 256;
-<<<<<<< HEAD
-=======
 /// `[[entity_materials]]` entries a manifest may declare.
 pub const MAX_ENTITY_MATERIALS: usize = 64;
 /// The highest `[[entity_materials]]` id: the 16 bits the entity entries keep it in (from bit 16
@@ -177,7 +128,6 @@ pub const MAX_ENTITY_MATERIAL_ID: u32 = 65535;
 pub const MAX_BIOMES: usize = 64;
 /// The highest `[[biomes]]` key: 0 is `frame.biome_key` when no entry names the biome.
 pub const MAX_BIOME_KEY: u32 = 65535;
->>>>>>> c666da0c
 /// `[[particle_lights]]` entries a manifest may declare.
 pub const MAX_PARTICLE_LIGHTS: usize = 32;
 /// Sprite tags a pack may declare: the bits of `MaterialInput.tags`.
@@ -190,11 +140,6 @@ pub struct Manifest {
     pub id: String,
     pub name: String,
     pub version: String,
-<<<<<<< HEAD
-    /// The API line the pack is written for.
-    pub api: Api,
-=======
->>>>>>> c666da0c
     pub description: String,
     pub authors: Vec<String>,
     pub license: Option<String>,
@@ -208,12 +153,6 @@ pub struct Manifest {
     pub weather: Option<Stage>,
     /// Full-screen passes, in the order they run.
     pub post: Vec<Stage>,
-<<<<<<< HEAD
-    /// 0.2: the picture for the display, after the post chain (Horizon's tone curve when absent).
-    pub tonemap: Option<Stage>,
-    /// 0.2: `[frame] blend`.
-    pub blend: Blend,
-=======
     /// The picture for the display, after the post chain (Horizon's tone curve when absent).
     pub tonemap: Option<Stage>,
     /// The lit colour of entities, block entities, items and particles (Horizon's own when
@@ -244,7 +183,6 @@ pub struct Manifest {
     pub fog: Fog,
     /// `[frame] jitter`.
     pub jitter: Jitter,
->>>>>>> c666da0c
     pub options: Vec<PackOption>,
     /// How the settings page lays the options out; the first page is the one it opens on.
     /// Empty: one page with every option.
@@ -261,15 +199,12 @@ pub struct Manifest {
     /// Particles that join the frame's coloured lights (`MaterialInput.colored_light`): the first
     /// entry naming a particle wins.
     pub particle_lights: Vec<ParticleLight>,
-<<<<<<< HEAD
-=======
     /// `EntityInput.entity_material` by the entity's type, block entity's block, or item id: the
     /// first entry with a matching pattern wins (`entity_material`).
     pub entity_materials: Vec<EntityMaterial>,
     /// `frame.biome_key` by the camera's biome: the first entry with a matching pattern wins
     /// (`biome_key`).
     pub biomes: Vec<BiomeEntry>,
->>>>>>> c666da0c
     pub budget: Budget,
     /// When the material stage's water mirror (`reflection`) is drawn.
     pub reflection: Option<Reflection>,
@@ -277,10 +212,6 @@ pub struct Manifest {
     pub shadow: Option<Shadow>,
     /// Relief as geometry near the camera, if the pack asks for it; needs `[material]`.
     pub displacement: Option<Displacement>,
-<<<<<<< HEAD
-}
-
-=======
     /// 0.2: the scene that tracing stages read, if the pack asks for it; needs `[[post]]`,
     /// `[[before_world]]`, `[material]` or `[entity]`.
     pub ray_tracing: Option<RayTracing>,
@@ -318,7 +249,6 @@ pub struct RayTracing {
 #[serde(deny_unknown_fields)]
 pub struct Motion {}
 
->>>>>>> c666da0c
 /// `[displacement]`: within `distance` of the camera, the faces of solid terrain whose
 /// resource pack textures have LabPBR heights are drawn as a grid of `cells` by `cells`, each
 /// corner moved along the face's normal by the material stage's
@@ -372,13 +302,10 @@ pub struct Shadow {
     /// replaces `distance`.
     #[serde(default)]
     pub distance_option: Option<String>,
-<<<<<<< HEAD
-=======
     /// A `bool` option entities cast into the map while it is on, if any: while it is off only
     /// the terrain is drawn, and entities keep vanilla's round shadows as without a map.
     #[serde(default)]
     pub entities_option: Option<String>,
->>>>>>> c666da0c
 }
 
 impl Default for Shadow {
@@ -391,10 +318,7 @@ impl Default for Shadow {
             option: None,
             resolution_option: None,
             distance_option: None,
-<<<<<<< HEAD
-=======
             entities_option: None,
->>>>>>> c666da0c
         }
     }
 }
@@ -828,10 +752,7 @@ struct Raw {
     #[serde(default)]
     post: Vec<Stage>,
     tonemap: Option<Stage>,
-<<<<<<< HEAD
-=======
     entity: Option<Stage>,
->>>>>>> c666da0c
     frame: Option<RawFrame>,
     #[serde(default)]
     options: Vec<RawOption>,
@@ -848,19 +769,14 @@ struct Raw {
     #[serde(default)]
     particle_lights: Vec<ParticleLight>,
     #[serde(default)]
-<<<<<<< HEAD
-=======
     entity_materials: Vec<EntityMaterial>,
     #[serde(default)]
     biomes: Vec<BiomeEntry>,
     #[serde(default)]
->>>>>>> c666da0c
     budget: RawBudget,
     reflection: Option<Reflection>,
     shadow: Option<Shadow>,
     displacement: Option<RawDisplacement>,
-<<<<<<< HEAD
-=======
     ray_tracing: Option<RayTracing>,
     motion: Option<Motion>,
     #[serde(default)]
@@ -870,7 +786,6 @@ struct Raw {
     resource: Vec<crate::kept::RawResource>,
     #[serde(default)]
     before_world: Vec<Stage>,
->>>>>>> c666da0c
 }
 
 #[derive(Deserialize)]
@@ -1084,11 +999,7 @@ impl Manifest {
         }
         let Some(api) = Api::parse(&raw.api) else {
             return Err(err(format!(
-<<<<<<< HEAD
-                "written for shader API {}; this Horizon serves 0.1 and 0.2",
-=======
                 "needs shader API {}; this Horizon serves {API}",
->>>>>>> c666da0c
                 raw.api
             )));
         };
@@ -1109,8 +1020,6 @@ impl Manifest {
             Some("linear") => Blend::Linear,
             Some(b) => return Err(err(format!("frame.blend {b:?}: gamma or linear"))),
         };
-<<<<<<< HEAD
-=======
         let primaries = match raw.frame.as_ref().and_then(|f| f.primaries.as_deref()) {
             None | Some("bt709") => Primaries::Bt709,
             Some("bt2020") if blend == Blend::Linear => Primaries::Bt2020,
@@ -1136,7 +1045,6 @@ impl Manifest {
             Some(RawJitter::On(true)) => Jitter::On,
             Some(RawJitter::While(id)) => Jitter::While(id.clone()),
         };
->>>>>>> c666da0c
         let id_ok = (1..=64).contains(&raw.id.len())
             && raw
                 .id
@@ -1153,10 +1061,7 @@ impl Manifest {
             && raw.weather.is_none()
             && raw.post.is_empty()
             && raw.tonemap.is_none()
-<<<<<<< HEAD
-=======
             && raw.entity.is_none()
->>>>>>> c666da0c
         {
             return Err(err(match api {
                 Api::V0_1 => "no stage: give it a [sky], a [material], a [weather] or a [[post]]",
@@ -1168,11 +1073,6 @@ impl Manifest {
         }
         if raw.vertex.is_some() && raw.material.is_none() {
             return Err(err(
-<<<<<<< HEAD
-                "[vertex] needs a [material]: they draw terrain together".into(),
-            ));
-        }
-=======
                 "no stage: give it a [sky], a [material], a [weather], a [[post]], an [entity] or a [tonemap]"
                     .into(),
             ));
@@ -1182,18 +1082,10 @@ impl Manifest {
                 "[vertex] needs a [material]: they draw terrain together".into(),
             ));
         }
->>>>>>> c666da0c
         if raw
             .sky
             .iter()
             .chain(&raw.vertex)
-<<<<<<< HEAD
-            .chain(&raw.post)
-            .chain(&raw.tonemap)
-            .any(|s| s.fog.is_some())
-        {
-            return Err(err("`fog` is a key of [material] only".into()));
-=======
             .chain(&raw.material)
             .chain(&raw.weather)
             .chain(&raw.post)
@@ -1220,23 +1112,17 @@ impl Manifest {
             return Err(err(
                 "`coverage` is a key of [material] and [entity] only".into()
             ));
->>>>>>> c666da0c
         }
         if raw
             .sky
             .iter()
             .chain(&raw.material)
             .chain(&raw.vertex)
-<<<<<<< HEAD
-            .chain(&raw.tonemap)
-            .any(|s| s.scale.is_some() || s.output.is_some())
-=======
             .chain(&raw.weather)
             .chain(&raw.post)
             .chain(&raw.tonemap)
             .chain(&raw.before_world)
             .any(|s| s.surface.is_some())
->>>>>>> c666da0c
         {
             return Err(err("`surface` is a key of [entity] only".into()));
         }
@@ -1395,13 +1281,9 @@ impl Manifest {
             .chain(&raw.vertex)
             .chain(&raw.weather)
             .chain(&raw.post)
-<<<<<<< HEAD
-            .chain(&raw.tonemap);
-=======
             .chain(&raw.tonemap)
             .chain(&raw.entity)
             .chain(&kept.before_world);
->>>>>>> c666da0c
         for file in raw
             .shared
             .iter()
@@ -1411,14 +1293,6 @@ impl Manifest {
                 return Err(err(format!("{file:?} is not a plain path to a .wgsl file")));
             }
         }
-<<<<<<< HEAD
-        let sky_only = |s: &Stage| s.clouds.is_some() || s.sun.is_some() || s.stars.is_some();
-        if raw
-            .material
-            .iter()
-            .chain(&raw.post)
-            .chain(&raw.tonemap)
-=======
         let sky_only = |s: &Stage| {
             s.clouds.is_some()
                 || s.sun.is_some()
@@ -1438,7 +1312,6 @@ impl Manifest {
             .chain(&raw.tonemap)
             .chain(&raw.entity)
             .chain(&kept.before_world)
->>>>>>> c666da0c
             .any(sky_only)
         {
             return Err(err(
@@ -1552,8 +1425,6 @@ impl Manifest {
             if m.sprites.is_empty() && m.blocks.is_empty() || listed.clone().any(String::is_empty) {
                 return Err(err(format!("material {}: needs sprites or blocks", m.id)));
             }
-<<<<<<< HEAD
-=======
             if let Some(tag) = m
                 .blocks
                 .iter()
@@ -1564,7 +1435,6 @@ impl Manifest {
                     m.id
                 )));
             }
->>>>>>> c666da0c
             if let Some(block) = m.blocks.iter().find(|b| b.contains(char::is_whitespace)) {
                 return Err(err(format!(
                     "material {}: the block {block:?} has a space in it",
@@ -1812,8 +1682,6 @@ impl Manifest {
             {
                 return Err(err(format!("shadow.option: `{id}` is no option")));
             }
-<<<<<<< HEAD
-=======
             if let Some(id) = &s.entities_option
                 && !options
                     .iter()
@@ -1823,7 +1691,6 @@ impl Manifest {
                     "shadow.entities_option: `{id}` is no bool option"
                 )));
             }
->>>>>>> c666da0c
             let resolution = |v: f64| v.fract() == 0.0 && SHADOW_RESOLUTIONS.contains(&(v as u32));
             if let Some(id) = &s.resolution_option
                 && !numbers_in(&options, id, resolution)
@@ -1843,8 +1710,6 @@ impl Manifest {
                 )));
             }
         }
-<<<<<<< HEAD
-=======
         if let Some(sky) = &raw.sky {
             let tilt = |v: f64| SUN_PATH_ROTATIONS.contains(&(v as f32));
             if let Some(id) = &sky.sun_path_rotation_option
@@ -1872,7 +1737,6 @@ impl Manifest {
                 }
             }
         }
->>>>>>> c666da0c
         let displacement = match raw.displacement {
             Some(_) if raw.material.is_none() => {
                 return Err(err("[displacement] needs [material]".into()));
@@ -1935,10 +1799,6 @@ impl Manifest {
             id: raw.id,
             name: raw.name,
             version: raw.version,
-<<<<<<< HEAD
-            api,
-=======
->>>>>>> c666da0c
             description: raw.description,
             authors: raw.authors,
             license: raw.license,
@@ -1949,9 +1809,6 @@ impl Manifest {
             weather: raw.weather,
             post: raw.post,
             tonemap: raw.tonemap,
-<<<<<<< HEAD
-            blend,
-=======
             entity: raw.entity,
             blend,
             primaries,
@@ -1963,7 +1820,6 @@ impl Manifest {
             surface_albedo,
             fog,
             jitter,
->>>>>>> c666da0c
             options,
             pages,
             tags: raw.tags,
@@ -1971,22 +1827,16 @@ impl Manifest {
             textures,
             lights: raw.lights,
             particle_lights: raw.particle_lights,
-<<<<<<< HEAD
-=======
             entity_materials: raw.entity_materials,
             biomes: raw.biomes,
->>>>>>> c666da0c
             budget: Budget { gpu_ms },
             reflection: raw.reflection,
             shadow: raw.shadow,
             displacement,
-<<<<<<< HEAD
-=======
             ray_tracing: raw.ray_tracing,
             motion: raw.motion,
             post_opaque: raw.post_opaque,
             kept,
->>>>>>> c666da0c
         })
     }
 
@@ -2034,18 +1884,6 @@ impl Manifest {
             .collect()
     }
 
-<<<<<<< HEAD
-    /// The `blocks` lists in `block.properties`' form, for matching them against block states.
-    /// Empty without any.
-    pub fn material_blocks(&self) -> String {
-        self.materials
-            .iter()
-            .filter(|m| !m.blocks.is_empty())
-            .map(|m| format!("block.{}={}\n", m.id, m.blocks.join(" ")))
-            .collect()
-    }
-
-=======
     /// The `blocks` lists in `block.properties`' form, for matching them against block states,
     /// a block tag (`#logs`) as `%logs`. Empty without any.
     pub fn material_blocks(&self) -> String {
@@ -2074,7 +1912,6 @@ impl Manifest {
             .any(|b| b.starts_with('#'))
     }
 
->>>>>>> c666da0c
     /// Which of `layers` sprite layers draw in the translucent pass, by `materials` as
     /// `sprite_materials` gives them: empty when none does.
     pub fn translucent_layers(&self, materials: &[(u32, u32)], layers: usize) -> Vec<bool> {
@@ -2127,13 +1964,9 @@ impl Manifest {
             .chain(&self.vertex)
             .chain(&self.weather)
             .chain(&self.post)
-<<<<<<< HEAD
-            .chain(&self.tonemap);
-=======
             .chain(&self.tonemap)
             .chain(&self.entity)
             .chain(&self.kept.before_world);
->>>>>>> c666da0c
         for file in self
             .shared
             .iter()
@@ -2164,8 +1997,6 @@ fn numbers_in(options: &[PackOption], id: &str, valid: impl Fn(f64) -> bool) -> 
     })
 }
 
-<<<<<<< HEAD
-=======
 /// Whether `tag`, a `[[materials]] blocks` tag after its `#`, is `name` or `namespace:name` in a
 /// resource location's characters, as the world's tags are named: `logs`, `c:ores`,
 /// `minecraft:mineable/axe`, not `#logs`, `:logs` or `a:b:c`.
@@ -2179,7 +2010,6 @@ fn tag_name(tag: &str) -> bool {
     part(namespace, false) && part(path, true)
 }
 
->>>>>>> c666da0c
 /// A WGSL identifier the renderer leaves to packs: ASCII, not starting
 /// with a digit, `_` or the renderer's own `horizon_` prefix.
 pub fn pack_identifier(name: &str) -> bool {

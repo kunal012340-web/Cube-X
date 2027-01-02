@@ -29,20 +29,11 @@ pub(super) fn show(looked_in: &std::path::Path, settings: &Settings) -> Result<(
         window: None,
         renderer: None,
         gui: UiResources {
-<<<<<<< HEAD:crates/horizon-client/src/game/no_resources.rs
-            atlas: HudAtlas::build(looked_in)?,
-            panorama: Arc::new(horizon_client::gfx::panorama::Faces {
-                size: 1,
-                pixels: [0u8; 4].repeat(6),
-            }),
-            sounds: None,
-=======
             atlas: HudAtlas::build(&horizon_assets::resource_source::ResourceSource::directory(
                 looked_in.to_path_buf(),
             ))?,
             panorama: Arc::new(horizon_client::gfx::panorama::Faces::colour([0; 4])),
             splashes: Arc::from(""),
->>>>>>> c666da0c:crates/horizon-client/src/game/runtime/no_resources.rs
         },
         screen: NoResources::new(looked_in, horizon_hooks::engine::get_the_game()),
         pointer: (0.0, 0.0),

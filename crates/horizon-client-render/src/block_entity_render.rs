@@ -229,21 +229,6 @@ fn draw_part_inner(
 ) {
     let mut p = part.pose;
     adjust(name, &mut p);
-<<<<<<< HEAD
-    let m = parent
-        * Mat4::from_scale_rotation_translation(
-            Vec3::new(p[6], p[7], p[8]),
-            Quat::from_euler(glam::EulerRot::ZYX, p[5], p[4], p[3]),
-            Vec3::new(p[0], p[1], p[2]) * (1.0 / 16.0),
-        );
-    out.reserve(part.polygons.len() * 4);
-    let Paint {
-        sprite: r,
-        tint,
-        light,
-        lights,
-    } = paint;
-=======
     let m = part_transform(parent, p);
     if !part.polygons.is_empty() {
         let Paint {
@@ -372,7 +357,6 @@ fn collect_part_quads(
     let mut p = part.pose;
     adjust(name, &mut p);
     let m = part_transform(parent, p);
->>>>>>> c666da0c
     for poly in &part.polygons {
         let pos = poly.map(|v| m.transform_point3(Vec3::new(v[0], v[1], v[2]) * (1.0 / 16.0)));
         let normal = (pos[1] - pos[0]).cross(pos[2] - pos[0]).normalize_or_zero();
@@ -1314,19 +1298,6 @@ pub struct BlockEntityRenderer {
     /// What draws: `vanilla`, or the packs' custom entity models over it.
     shapes: RwLock<Arc<BlockEntityShapes>>,
     kinds: Vec<Kind>,
-<<<<<<< HEAD
-    // Closed chest geometry: dimension lighting, chest part, horizontal facing.
-    closed_chests: [[[Vec<Vertex>; 4]; 3]; 2],
-    // Closed shulker box geometry (progress == 0): dimension lighting, 6 facings.
-    closed_shulkers: [[Vec<Vertex>; 6]; 2],
-    // Static lectern book geometry: dimension lighting, horizontal facing.
-    lecterns: [[Vec<Vertex>; 4]; 2],
-    // Idle bell geometry (bell_shake == None): dimension lighting.
-    idle_bells: [Vec<Vertex>; 2],
-    // Static copper golem statue geometry: dimension lighting, 4 poses, 4 horizontal facings.
-    copper_golems: [[[Vec<Vertex>; 4]; 4]; 2],
-=======
->>>>>>> c666da0c
     /// Item id to its `PROVIDES_POTTERY_PATTERN` side texture (`Sheets.DECORATED_POT_MAPPER`).
     pot_patterns: std::sync::RwLock<HashMap<String, String>>,
     /// `Block.shouldRenderFace` for End gateway faces (its occlusion pair cache needs a lock).
@@ -1516,60 +1487,6 @@ fn closed_shulker(model: &ModelPart) -> [[Vec<Vertex>; 6]; 2] {
             vertices
         })
     })
-}
-
-const SHULKER_FACINGS: [&str; 6] = ["down", "up", "north", "south", "west", "east"];
-const HORIZONTAL_FACINGS: [&str; 4] = ["south", "west", "north", "east"];
-const COPPER_GOLEM_POSES: [&str; 4] = ["standing", "running", "sitting", "star"];
-
-fn shulker_facing_index(facing: &str) -> usize {
-    match facing {
-        "down" => 0,
-        "up" => 1,
-        "north" => 2,
-        "south" => 3,
-        "west" => 4,
-        _ => 5,
-    }
-}
-
-fn horizontal_facing_index(facing: &str) -> usize {
-    match facing {
-        "south" => 0,
-        "west" => 1,
-        "north" => 2,
-        _ => 3,
-    }
-}
-
-fn copper_golem_pose_index(pose: &str) -> usize {
-    match pose {
-        "running" => 1,
-        "sitting" => 2,
-        "star" => 3,
-        _ => 0,
-    }
-}
-
-fn emit_cached(vertices: &[Vertex], origin: Vec3, paint: Paint, out: &mut Vec<Vertex>) {
-    let du = paint.sprite.u1 - paint.sprite.u0;
-    let dv = paint.sprite.v1 - paint.sprite.v0;
-    out.reserve(vertices.len());
-    for v in vertices {
-        out.push(Vertex {
-            pos: [
-                v.pos[0] + origin.x,
-                v.pos[1] + origin.y,
-                v.pos[2] + origin.z,
-            ],
-            uv: [
-                paint.sprite.u0 + du * v.uv[0],
-                paint.sprite.v0 + dv * v.uv[1],
-            ],
-            light: paint.light,
-            ..*v
-        });
-    }
 }
 /// Laid-out sign text by position. `AbstractSignRenderer` lays the text out
 /// again each frame, glyph by glyph; its vertices only change with what is
@@ -1973,10 +1890,7 @@ impl BlockEntityRenderer {
         Ok(renderer)
     }
     fn new(models: HashMap<&'static str, ModelPart>, registry: &BlockRegistry) -> Self {
-<<<<<<< HEAD
-=======
         let vanilla = Arc::new(BlockEntityShapes::new(models, HashMap::new()));
->>>>>>> c666da0c
         let kinds = (0..registry.len() as u32)
             .map(|id| {
                 registry.state(BlockStateId(id)).map_or(Kind::None, |s| {
@@ -1984,164 +1898,15 @@ impl BlockEntityRenderer {
                     match classify(&s.name, &prop) {
                         Kind::EndGateway { .. } => Kind::EndGateway { state: id },
                         kind => kind,
-<<<<<<< HEAD
                     }
                 })
             })
             .collect();
-        Self::from_models(models, kinds)
-    }
-    fn from_models(models: HashMap<&'static str, ModelPart>, kinds: Vec<Kind>) -> Self {
-        let closed_chests = [false, true].map(|nether| {
-            ["chest", "double_chest_left", "double_chest_right"].map(|name| {
-                [0.0f32, 90.0, 180.0, 270.0].map(|y_rot| {
-                    let mut vertices = Vec::new();
-                    if let Some(model) = models.get(name) {
-                        draw_part(
-                            model,
-                            "root",
-                            around(
-                                Mat4::from_rotation_y((-y_rot).to_radians()),
-                                Vec3::new(0.5, 0.0, 0.5),
-                            ),
-                            &|name, p| {
-                                if name == "lid" || name == "lock" {
-                                    p[3] = crate::block_entity_anim::chest_lid_x_rot(0.0);
-                                }
-                            },
-                            Paint {
-                                sprite: Rect {
-                                    u0: 0.0,
-                                    v0: 0.0,
-                                    u1: 1.0,
-                                    v1: 1.0,
-                                    w: 16,
-                                    h: 16,
-                                },
-                                tint: 0xFFFFFF,
-                                light: 0,
-                                lights: diffuse_lights(nether),
-                            },
-                            &mut vertices,
-                        );
-                    }
-                    vertices
-                })
-            })
-        });
-        let unit_paint = |nether: bool| Paint {
-            sprite: Rect {
-                u0: 0.0,
-                v0: 0.0,
-                u1: 1.0,
-                v1: 1.0,
-                w: 16,
-                h: 16,
-            },
-            tint: 0xFFFFFF,
-            light: 0,
-            lights: diffuse_lights(nether),
-        };
-        let closed_shulkers = [false, true].map(|nether| {
-            let paint = unit_paint(nether);
-            SHULKER_FACINGS.map(|facing| {
-                let mut vertices = Vec::new();
-                if let Some(model) = models.get("shulker_box") {
-                    let m = Mat4::from_translation(Vec3::splat(0.5))
-                        * Mat4::from_scale(Vec3::splat(0.9995))
-                        * Mat4::from_quat(direction_rotation(facing))
-                        * Mat4::from_scale(Vec3::new(1.0, -1.0, -1.0))
-                        * Mat4::from_translation(Vec3::new(0.0, -1.0, 0.0));
-                    let lid = |name: &str, p: &mut [f32; 9]| {
-                        if name == "lid" {
-                            p[0] = 0.0;
-                            p[1] = 24.0;
-                            p[2] = 0.0;
-                            p[4] = 0.0;
-                        }
-                    };
-                    draw_part(model, "root", m, &lid, paint, &mut vertices);
-                }
-                vertices
-            })
-        });
-        let lecterns = [false, true].map(|nether| {
-            let paint = unit_paint(nether);
-            [0.0f32, 90.0, 180.0, 270.0].map(|y_rot| {
-                let mut vertices = Vec::new();
-                if let Some(model) = models.get("book") {
-                    let m = Mat4::from_translation(Vec3::new(0.5, 1.0625, 0.5))
-                        * Mat4::from_rotation_y((-y_rot).to_radians())
-                        * Mat4::from_rotation_z(67.5f32.to_radians())
-                        * Mat4::from_translation(Vec3::new(0.0, -0.125, 0.0));
-                    draw_part(
-                        model,
-                        "root",
-                        m,
-                        &book_pose(1.25 * 1.2, 0.1, 0.9),
-                        paint,
-                        &mut vertices,
-                    );
-                }
-                vertices
-            })
-        });
-        let idle_bells = [false, true].map(|nether| {
-            let paint = unit_paint(nether);
-            let mut vertices = Vec::new();
-            if let Some(model) = models.get("bell") {
-                let idle = |name: &str, p: &mut [f32; 9]| {
-                    if name == "bell_body" {
-                        p[3] = 0.0;
-                        p[5] = 0.0;
-=======
->>>>>>> c666da0c
-                    }
-                };
-                draw_part(model, "root", Mat4::IDENTITY, &idle, paint, &mut vertices);
-            }
-            vertices
-        });
-        let copper_golems = [false, true].map(|nether| {
-            let paint = unit_paint(nether);
-            COPPER_GOLEM_POSES.map(|pose| {
-                let key = match pose {
-                    "running" => "copper_golem_running",
-                    "sitting" => "copper_golem_sitting",
-                    "star" => "copper_golem_star",
-                    _ => "copper_golem",
-                };
-                HORIZONTAL_FACINGS.map(|facing| {
-                    let mut vertices = Vec::new();
-                    if let Some(model) = models.get(key) {
-                        let m = Mat4::from_translation(Vec3::new(0.5, 0.0, 0.5))
-                            * Mat4::from_rotation_y((-y_rot(opposite(facing))).to_radians());
-                        let statue = |name: &str, p: &mut [f32; 9]| {
-                            if name == "root" {
-                                p[1] = 0.0;
-                                p[5] = PI;
-                            }
-                        };
-                        draw_part(model, "root", m, &statue, paint, &mut vertices);
-                    }
-                    vertices
-                })
-            })
-        });
         Self {
             shapes: RwLock::new(vanilla.clone()),
             vanilla,
             kinds,
-<<<<<<< HEAD
-            closed_chests,
-            closed_shulkers,
-            lecterns,
-            idle_bells,
-            copper_golems,
-            pot_patterns: HashMap::new(),
-=======
             pot_patterns: Default::default(),
->>>>>>> c666da0c
             visibility: None,
             sign_texts: Mutex::default(),
             static_geometry: Mutex::default(),
@@ -2459,23 +2224,6 @@ impl BlockEntityRenderer {
         blocks: impl Iterator<Item = &'a ([i32; 3], u32)>,
         out: &mut Vec<Vertex>,
     ) {
-<<<<<<< HEAD
-        let lights = diffuse_lights(scene.nether);
-        let mut sign_cache: Option<std::sync::MutexGuard<'_, SignTexts>> = None;
-        for (pos, state) in blocks {
-            let kind = self.kind(*state);
-            if matches!(kind, Kind::None) {
-                continue;
-            }
-            let center = DVec3::new(
-                f64::from(pos[0]) + 0.5,
-                f64::from(pos[1]) + 0.5,
-                f64::from(pos[2]) + 0.5,
-            );
-            // BlockEntityRenderer.getViewDistance: 256 for End gateways.
-            let distance = if matches!(kind, Kind::EndGateway { .. }) {
-                256.0
-=======
         let shapes = self.shapes();
         let _ = self.render_inner(
             &shapes,
@@ -2561,7 +2309,6 @@ impl BlockEntityRenderer {
                 self.empty_snapshot_revision
                     .store(cache.published_revision, Ordering::Relaxed);
                 cache.published_revision
->>>>>>> c666da0c
             } else {
                 self.empty_snapshot_revision.load(Ordering::Relaxed)
             };
@@ -2726,24 +2473,6 @@ impl BlockEntityRenderer {
                 cache.options = Some(options);
                 cache.published_dirty = true;
             }
-<<<<<<< HEAD
-            let origin = (DVec3::new(f64::from(pos[0]), f64::from(pos[1]), f64::from(pos[2]))
-                - scene.camera)
-                .as_vec3();
-            let packed = scene.world.light(pos[0], pos[1], pos[2]);
-            if matches!(kind, Kind::Sign { .. }) && scene.texts.is_none() {
-                self.sign_text(
-                    scene,
-                    *pos,
-                    *state,
-                    origin,
-                    packed,
-                    lights,
-                    &mut sign_cache,
-                    out,
-                );
-                continue;
-=======
             cache.sweep(scene.game_time);
             if let (Some(revision), Some(membership_revision)) =
                 (section_revision, membership_revision)
@@ -2751,7 +2480,6 @@ impl BlockEntityRenderer {
             {
                 cache.reconcile_sections(revision);
                 cache.reconciled_membership_revision = Some(membership_revision);
->>>>>>> c666da0c
             }
         }
         // Lazily acquire the sign-text cache lock once for the entire pass (zero locks
@@ -3343,82 +3071,28 @@ impl BlockEntityRenderer {
         })
     }
     /// A sign's text from the cache, laid out again when its data, light,
-<<<<<<< HEAD
-    /// state, outline or font changed. Reuses the caller's `sign_cache` guard
-    /// across all visible signs in a frame to avoid per-sign mutex lock/unlock overhead.
-    #[allow(clippy::too_many_arguments)]
-    fn sign_text<'a>(
-        &'a self,
-=======
     /// state, outline, font, or atlas changed.
     fn sign_text(
         &self,
         shapes: &BlockEntityShapes,
         cache: &mut SignTexts,
->>>>>>> c666da0c
         scene: &Scene,
         pos: [i32; 3],
         state: u32,
         origin: Vec3,
         packed: u8,
         lights: (Vec3, Vec3),
-<<<<<<< HEAD
-        sign_cache: &mut Option<std::sync::MutexGuard<'a, SignTexts>>,
-=======
->>>>>>> c666da0c
         out: &mut Vec<Vertex>,
     ) {
         let Some(data) = (scene.sign)(pos) else {
             return;
         };
-<<<<<<< HEAD
-        let near = (data.front.glowing || data.back.glowing) && sign_text_near(pos, scene.camera);
-        let now = scene.game_time;
-        let cache = match sign_cache.as_mut() {
-            Some(guard) => guard,
-            None => {
-                let Ok(mut guard) = self.sign_texts.lock() else {
-                    return;
-                };
-                if (now - guard.swept).abs() >= SIGN_TEXT_KEEP {
-                    guard.swept = now;
-                    guard
-                        .signs
-                        .retain(|_, e| (now - SIGN_TEXT_KEEP..=now).contains(&e.used));
-                }
-                sign_cache.insert(guard)
-            }
-        };
-=======
         let near = (data.front.glowing || data.back.glowing) && sign_text_near(scene, pos);
         let now = scene.game_time;
->>>>>>> c666da0c
         let glyphs = scene.glyphs;
         let atlas_revision = scene.atlas_revision;
         let sign_revision = scene.sign_revision;
         let signs = &mut cache.signs;
-<<<<<<< HEAD
-        if !signs.get(&pos).is_some_and(|e| {
-            (e.state, e.packed, e.near, e.glyphs) == (state, packed, near, glyphs)
-                && e.data == *data
-        }) {
-            let mut vertices = signs.remove(&pos).map_or_else(Vec::new, |e| e.vertices);
-            vertices.clear();
-            self.render_one(
-                scene,
-                pos,
-                self.kind(state),
-                Mat4::IDENTITY,
-                packed,
-                lights,
-                false,
-                true,
-                &mut vertices,
-            );
-            signs.insert(
-                pos,
-                SignTextEntry {
-=======
         let entry = match signs.entry(pos) {
             std::collections::hash_map::Entry::Occupied(mut occupied) => {
                 let entry = occupied.get_mut();
@@ -3477,7 +3151,6 @@ impl BlockEntityRenderer {
                 );
                 vacant.insert(SignTextEntry {
                     animated: sign_text_animated(data),
->>>>>>> c666da0c
                     state,
                     data: data.clone(),
                     packed,
@@ -3845,13 +3518,6 @@ impl BlockEntityRenderer {
                     let l = scene.world.light(other[0], other[1], other[2]);
                     packed = (packed >> 4).max(l >> 4) << 4 | (packed & 15).max(l & 15);
                 }
-<<<<<<< HEAD
-                if world_chests && open == 0.0 {
-                    if let Some(paint) = paint(texture, 0xFFFFFF, packed) {
-                        let vertices = &self.closed_chests[usize::from(scene.nether)]
-                            [*part as usize][*y_rot as usize / 90];
-                        emit_cached(vertices, base.w_axis.truncate(), paint, out);
-=======
                 if world_aligned && open == 0.0 {
                     if let (Some(paint), Some(closed)) = (
                         paint(texture, 0xFFFFFF, packed),
@@ -3872,7 +3538,6 @@ impl BlockEntityRenderer {
                                 ..*v
                             }));
                         }
->>>>>>> c666da0c
                     }
                     return;
                 }
@@ -3892,23 +3557,6 @@ impl BlockEntityRenderer {
                 }
             }
             Kind::Shulker { texture, facing } => {
-<<<<<<< HEAD
-                let Some(paint) = paint(texture, 0xFFFFFF, packed) else {
-                    return;
-                };
-                // ShulkerBoxModel.setupAnim(getProgress(partial)): the lid rises and turns.
-                let (progress, old) = (scene.anim)(pos).shulker;
-                let progress = old + scene.partial * (progress - old);
-                if world_chests && progress == 0.0 {
-                    let vertices = &self.closed_shulkers[usize::from(scene.nether)]
-                        [shulker_facing_index(facing)];
-                    if !vertices.is_empty() {
-                        emit_cached(vertices, base.w_axis.truncate(), paint, out);
-                        return;
-                    }
-                }
-                let Some(model) = self.models.get("shulker_box") else {
-=======
                 let (Some(model), Some(paint)) = (
                     shapes.models.get("shulker_box"),
                     paint(
@@ -3917,7 +3565,6 @@ impl BlockEntityRenderer {
                         packed,
                     ),
                 ) else {
->>>>>>> c666da0c
                     return;
                 };
                 // ShulkerBoxModel.setupAnim(getProgress(partial)): the lid rises and turns.
@@ -4061,23 +3708,6 @@ impl BlockEntityRenderer {
                 }
             }
             Kind::Bell => {
-<<<<<<< HEAD
-                let Some(paint) = paint("entity/bell/bell_body", 0xFFFFFF, packed) else {
-                    return;
-                };
-                // BellModel.setupAnim(State(ticks + partial, shakeDirection)).
-                let a = (scene.anim)(pos);
-                if world_chests && a.bell_shake.is_none() {
-                    let vertices = &self.idle_bells[usize::from(scene.nether)];
-                    if !vertices.is_empty() {
-                        emit_cached(vertices, base.w_axis.truncate(), paint, out);
-                        return;
-                    }
-                }
-                let Some(model) = self.models.get("bell") else {
-                    return;
-                };
-=======
                 let (Some(model), Some(paint)) = (
                     shapes.models.get("bell"),
                     paint(
@@ -4090,7 +3720,6 @@ impl BlockEntityRenderer {
                 };
                 // BellModel.setupAnim(State(ticks + partial, shakeDirection)).
                 let a = (scene.anim)(pos, AnimKind::Bell);
->>>>>>> c666da0c
                 let ticks = a.bell_ticks as f32 + scene.partial;
                 let (mut x_rot, mut z_rot) = (0.0, 0.0);
                 if let Some(dir) = a.bell_shake {
@@ -4322,22 +3951,6 @@ impl BlockEntityRenderer {
                 draw_part(model, "root", m, &book_pose(openness, ff1, ff2), paint, out);
             }
             Kind::Lectern { y_rot } => {
-<<<<<<< HEAD
-                let Some(paint) =
-                    paint("entity/enchantment/enchanting_table_book", 0xFFFFFF, packed)
-                else {
-                    return;
-                };
-                if world_chests {
-                    let vertices =
-                        &self.lecterns[usize::from(scene.nether)][*y_rot as usize / 90];
-                    if !vertices.is_empty() {
-                        emit_cached(vertices, base.w_axis.truncate(), paint, out);
-                        return;
-                    }
-                }
-                let Some(model) = self.models.get("book") else {
-=======
                 // Its own `.jem`'s book, else the enchanting table's.
                 let key = if shapes.models.contains_key("lectern_book") {
                     "lectern_book"
@@ -4349,7 +3962,6 @@ impl BlockEntityRenderer {
                     shapes.models.get(key),
                     paint(shapes.texture(key, book, scene.sprites), 0xFFFFFF, packed),
                 ) else {
->>>>>>> c666da0c
                     return;
                 };
                 let m = base
@@ -4372,30 +3984,15 @@ impl BlockEntityRenderer {
                 pose,
                 facing,
             } => {
-                let Some(paint) = paint(texture, 0xFFFFFF, packed) else {
-                    return;
-                };
-                if world_chests {
-                    let vertices = &self.copper_golems[usize::from(scene.nether)]
-                        [copper_golem_pose_index(pose)][horizontal_facing_index(facing)];
-                    if !vertices.is_empty() {
-                        emit_cached(vertices, base.w_axis.truncate(), paint, out);
-                        return;
-                    }
-                }
                 let key = match *pose {
                     "running" => "copper_golem_running",
                     "sitting" => "copper_golem_sitting",
                     "star" => "copper_golem_star",
                     _ => "copper_golem",
                 };
-<<<<<<< HEAD
-                let Some(model) = self.models.get(key) else {
-=======
                 let (Some(model), Some(paint)) =
                     (shapes.models.get(key), paint(texture, 0xFFFFFF, packed))
                 else {
->>>>>>> c666da0c
                     return;
                 };
                 let m = base
@@ -5715,16 +5312,7 @@ mod tests {
                     angle: 90.0,
                 },
             ],
-<<<<<<< HEAD
-            closed_chests: Default::default(),
-            closed_shulkers: Default::default(),
-            lecterns: Default::default(),
-            idle_bells: Default::default(),
-            copper_golems: Default::default(),
-            pot_patterns: HashMap::new(),
-=======
             pot_patterns: Default::default(),
->>>>>>> c666da0c
             visibility: None,
             sign_texts: Mutex::default(),
             static_geometry: Mutex::default(),
@@ -6019,102 +5607,6 @@ mod tests {
     }
 
     #[test]
-<<<<<<< HEAD
-    fn cached_shulker_lectern_and_bell_match_uncached_draw_part() {
-        let unit_poly = [
-            [0.0, 0.0, 0.0, 0.0, 0.0],
-            [16.0, 0.0, 0.0, 1.0, 0.0],
-            [16.0, 16.0, 0.0, 1.0, 1.0],
-            [0.0, 16.0, 0.0, 0.0, 1.0],
-        ];
-        let model = ModelPart {
-            pose: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0],
-            polygons: vec![unit_poly],
-            children: vec![(
-                "lid".into(),
-                ModelPart {
-                    pose: [0.0, 12.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0],
-                    polygons: vec![unit_poly],
-                    children: Vec::new(),
-                },
-            )],
-        };
-        let mut models = HashMap::new();
-        models.insert("shulker_box", model.clone());
-        models.insert("book", model.clone());
-        models.insert("bell", model);
-        let renderer = BlockEntityRenderer::from_models(
-            models,
-            vec![
-                Kind::Shulker {
-                    texture: "entity/shulker/shulker".into(),
-                    facing: "north",
-                },
-                Kind::Lectern { y_rot: 90.0 },
-                Kind::Bell,
-            ],
-        );
-        let world = World::new(BlockStateId(0), 1);
-        let mut sprites = HashMap::new();
-        let rect = Rect {
-            u0: 0.1,
-            v0: 0.2,
-            u1: 0.5,
-            v1: 0.6,
-            w: 16,
-            h: 16,
-        };
-        sprites.insert("entity/shulker/shulker".into(), rect);
-        sprites.insert("entity/enchantment/enchanting_table_book".into(), rect);
-        sprites.insert("entity/bell/bell_body".into(), rect);
-        let anim = BlockAnim::default();
-        let scene = Scene {
-            world: &world,
-            sprites: &sprites,
-            camera: DVec3::new(1.5, 64.0, 2.5),
-            orientation: Quat::IDENTITY,
-            game_time: 10,
-            partial: 0.25,
-            max_y: 320,
-            nether: false,
-            lid: &|_| 0.0,
-            anim: &|_| anim.clone(),
-            banner: &|_| Vec::new(),
-            sign: &|_| None,
-            texts: None,
-            skull: &|_| None,
-            glyph: &|_| (None, 0.0),
-            glyphs: 0,
-        };
-        let pos = [4, 64, 5];
-        let origin = (DVec3::new(4.0, 64.0, 5.0) - scene.camera).as_vec3();
-        let packed = world.light(pos[0], pos[1], pos[2]);
-        for state in 0..3u32 {
-            let mut cached = Vec::new();
-            let mut uncached = Vec::new();
-            renderer.render(&scene, [(pos, state)].iter(), &mut cached);
-            renderer.render_block(
-                &scene,
-                pos,
-                state,
-                Mat4::from_translation(origin),
-                packed,
-                &mut uncached,
-            );
-            assert!(!cached.is_empty());
-            assert_eq!(cached.len(), uncached.len());
-            for (a, b) in cached.iter().zip(&uncached) {
-                for axis in 0..3 {
-                    assert!((a.pos[axis] - b.pos[axis]).abs() < 1e-4);
-                }
-                for axis in 0..2 {
-                    assert!((a.uv[axis] - b.uv[axis]).abs() < 1e-5);
-                }
-                assert_eq!(a.color, b.color);
-                assert_eq!(a.light, b.light);
-            }
-        }
-=======
     fn a_chest_jem_reshapes_the_closed_chest_and_paints_its_texture() {
         use crate::block_entity_cem::tests::{BOX, chest, pack};
         let vanilla = Arc::new(BlockEntityShapes::new(
@@ -6521,7 +6013,6 @@ mod tests {
         let mut gateway_verts = Vec::new();
         renderer.render_state(&scene, 3, Mat4::IDENTITY, 0xFF, &mut gateway_verts);
         assert_eq!(gateway_verts.len(), 24);
->>>>>>> c666da0c
     }
 }
 

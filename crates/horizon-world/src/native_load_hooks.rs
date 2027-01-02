@@ -1,27 +1,19 @@
 //! Callbacks into the executable for data-loading native trait mods.
-<<<<<<< HEAD
-=======
 use crate::{
     loot::{LootContext, LootStack, LootTags},
     native_load_context::LoadContext,
 };
->>>>>>> c666da0c
 use serde_json::{Map, Value};
 use std::sync::OnceLock;
 
 /// Data-loading hooks, installed before any data loads. Earlier loads see no mods.
 pub struct NativeLoadHooks {
-<<<<<<< HEAD
-    pub loot_table_load: fn(&str, &mut Value),
-    pub modify_default_components: fn(&str, &mut Map<String, Value>),
-=======
     pub item_ability_default: fn(&str, &str, &dyn LootTags) -> bool,
     pub loot_ability: fn(&crate::loot::LootStack, &str, &mut bool),
     pub loot_table_load: fn(&LoadContext, &str, &mut Value),
     pub modify_default_components: fn(&LoadContext, &str, &mut Map<String, Value>),
     pub loot_function: fn(&str, &Value, &LootContext<'_>, &mut LootStack, &dyn LootTags),
     pub loot_condition: fn(&str, &Value, &LootContext<'_>, &mut bool, &dyn LootTags),
->>>>>>> c666da0c
 }
 
 static HOOKS: OnceLock<NativeLoadHooks> = OnceLock::new();
@@ -31,19 +23,6 @@ pub fn install(hooks: NativeLoadHooks) -> Result<(), NativeLoadHooks> {
     HOOKS.set(hooks)
 }
 
-<<<<<<< HEAD
-pub(crate) fn loot_table_load(id: &str, table: &mut Value) {
-    if let Some(hooks) = HOOKS.get() {
-        (hooks.loot_table_load)(id, table);
-    }
-}
-
-pub(crate) fn modify_default_components(item: &str, components: &mut Map<String, Value>) {
-    if let Some(hooks) = HOOKS.get() {
-        (hooks.modify_default_components)(item, components);
-    }
-}
-=======
 pub(crate) fn loot_table_load(context: &LoadContext, id: &str, table: &mut Value) {
     if let Some(hooks) = HOOKS.get() {
         (hooks.loot_table_load)(context, id, table);
@@ -100,4 +79,3 @@ pub fn item_ability_default(item: &str, ability: &str, tags: &dyn LootTags) -> b
 #[cfg(test)]
 #[path = "native_load_hook_fixtures.rs"]
 pub(crate) mod testing;
->>>>>>> c666da0c

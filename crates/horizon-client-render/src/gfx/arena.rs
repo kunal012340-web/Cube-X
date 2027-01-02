@@ -20,13 +20,6 @@ pub const PAGE_BYTES: u64 = 256 << 20;
 /// wgpu-core adds to vertex buffers; the device's own limit still applies.
 pub const LARGE_PAGE_BYTES: u64 = (1 << 31) - (1 << 20);
 
-<<<<<<< HEAD
-/// Free vertex ranges: start -> length, never adjacent, with O(1) total free count.
-#[derive(Debug, PartialEq)]
-struct FreeList {
-    ranges: BTreeMap<u64, u64>,
-    total: u64,
-=======
 /// Free vertex ranges: start -> length, never adjacent.
 #[derive(Debug)]
 struct FreeList {
@@ -42,7 +35,6 @@ impl PartialEq for FreeList {
     fn eq(&self, other: &Self) -> bool {
         self.ranges == other.ranges && self.total == other.total
     }
->>>>>>> c666da0c
 }
 
 impl FreeList {
@@ -50,8 +42,6 @@ impl FreeList {
         Self {
             ranges: BTreeMap::from([(0, capacity)]),
             total: capacity,
-<<<<<<< HEAD
-=======
             max_bound: capacity,
         }
     }
@@ -85,18 +75,6 @@ impl FreeList {
             self.max_bound = self.total;
         } else {
             self.max_bound = self.max_bound.min(self.total);
->>>>>>> c666da0c
-        }
-    }
-    /// First fit, short-circuiting in O(1) when the page does not have `len` free vertices.
-    fn take(&mut self, len: u64) -> Option<u64> {
-        if self.total < len {
-            return None;
-        }
-        let (&start, &free) = self.ranges.iter().find(|(_, l)| **l >= len)?;
-        self.ranges.remove(&start);
-        if free > len {
-            self.ranges.insert(start + len, free - len);
         }
         self.total -= len;
         Some(start)
@@ -114,10 +92,7 @@ impl FreeList {
         if let Some(next_len) = self.ranges.remove(&(start + len)) {
             len += next_len;
         }
-<<<<<<< HEAD
-=======
         self.max_bound = self.max_bound.max(len);
->>>>>>> c666da0c
         self.ranges.insert(start, len);
     }
     /// `give` for many ranges: one merge of the sorted ranges into the list,
@@ -158,9 +133,6 @@ impl FreeList {
         self.max_bound = max_bound;
         // Sorted: the tree is built in one pass.
         self.ranges = merged.into_iter().collect();
-<<<<<<< HEAD
-        self.total = total;
-=======
     }
     /// End of the last range in use (excludes any trailing free range up to `capacity`).
     fn last_used_end(&self, capacity: u64) -> u64 {
@@ -172,7 +144,6 @@ impl FreeList {
     /// Whether the entire `0..capacity` span is free.
     fn is_all_free(&self, capacity: u64) -> bool {
         self.total == capacity
->>>>>>> c666da0c
     }
 }
 
@@ -313,21 +284,27 @@ impl Arena {
         usage: wgpu::BufferUsages,
         page_bytes: u64,
     ) -> Self {
-<<<<<<< HEAD
+<<<<<<< OURS
         // 256 MiB pages, or less where the device's buffers are smaller.
         let limits = device.limits();
         let mut bytes = limits.max_buffer_size.min(PAGE_BYTES);
         // A storage arena binds the whole page. Mobile Vulkan devices commonly
         // allow 1 GiB buffers but only 128 MiB per shader storage binding.
+        if usage.contains(wgpu::BufferUsages::STORAGE) {
+            bytes = bytes.min(limits.max_storage_buffer_binding_size);
+        }
+||||||| BASE
+        // 256 MiB pages, or less where the device's buffers are smaller.
+        let bytes = device.limits().max_buffer_size.min(PAGE_BYTES);
 =======
         // Pages of `page_bytes`, or less where the device's buffers (or the
         // storage bindings that read them whole) are smaller.
         let limits = device.limits();
         let mut bytes = limits.max_buffer_size.min(page_bytes);
->>>>>>> c666da0c
         if usage.contains(wgpu::BufferUsages::STORAGE) {
             bytes = bytes.min(limits.max_storage_buffer_binding_size);
         }
+>>>>>>> THEIRS
         let page_limit = (bytes / stride) / GRAIN * GRAIN;
         let growth_limit = if cfg!(all(target_os = "android", target_pointer_width = "64")) {
             ((32 * 1024 * 1024 / stride) / GRAIN * GRAIN)
@@ -363,39 +340,6 @@ impl Arena {
             look_memory: None,
         }
     }
-<<<<<<< HEAD
-    /// A buffer of `capacity` vertices in video memory or, when that is full
-    /// and the device allows it, in system memory: Vulkan drivers fail an
-    /// allocation rather than page like OpenGL ones, and wgpu's default error
-    /// handler panics. `None` when neither has room.
-    /// Pre-allocates a spare page buffer during loading so the first chunk upload in-world
-    /// does not stall the render thread in `vkCreateBuffer`.
-    pub fn prewarm(&mut self, device: &wgpu::Device) {
-        if self.pages.is_empty() && self.spare.is_empty() {
-            let cap = self
-                .initial_capacity
-                .min(self.growth_limit)
-                .min(self.page_limit);
-            if let Some((buffer, host)) = self.create(device, cap) {
-                self.spare.push((buffer, cap, host));
-            }
-        }
-    }
-    fn create(&mut self, device: &wgpu::Device, capacity: u64) -> Option<(wgpu::Buffer, bool)> {
-        #[cfg(test)]
-        let allow_local = !self.video_memory_full;
-        #[cfg(not(test))]
-        let allow_local = true;
-        if allow_local
-            && let Some(idx) = self
-                .spare
-                .iter()
-                .position(|(_, cap, host)| !*host && *cap == capacity)
-        {
-            let (buffer, _, host) = self.spare.swap_remove(idx);
-            return Some((buffer, host));
-        }
-=======
     /// A buffer of `capacity` vertices in video memory or, when that is full,
     /// `spill` allows it and so does the device, in system memory: Vulkan
     /// drivers fail an allocation rather than page like OpenGL ones, and
@@ -406,7 +350,6 @@ impl Arena {
         capacity: u64,
         spill: bool,
     ) -> Option<(wgpu::Buffer, bool)> {
->>>>>>> c666da0c
         let usage = self.usage | wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::COPY_SRC;
         let (label, bytes) = ("Section buffer arena", capacity * self.stride);
         #[cfg(test)]
@@ -713,18 +656,6 @@ impl Arena {
         if let Some(found) = self.alloc_existing(len) {
             return Some(found);
         }
-<<<<<<< HEAD
-        let last = self.pages.len().saturating_sub(1);
-        if let Some(page) = self.pages.last().and_then(Option::as_ref)
-            && page.capacity < self.growth_limit
-            && self.closing != Some(last as u32)
-        {
-            let current = page.capacity;
-            let grown = (current * 2).max(current + len).min(self.growth_limit);
-            if (grown - current >= len || grown == self.growth_limit)
-                && self.grow(device, encoder, last, grown)
-                && let Some(start) = self.pages[last].as_mut().unwrap().free.take(len)
-=======
         if let Some((index, current)) = self.pages.iter().enumerate().rev().find_map(|(i, p)| {
             let p = p.as_ref()?;
             (p.capacity < self.page_limit && self.closing != Some(i as u32))
@@ -734,7 +665,6 @@ impl Arena {
             if (grown - current >= len || grown == self.page_limit)
                 && self.grow(device, encoder, index, grown)
                 && let Some(start) = self.pages[index].as_mut().unwrap().free.take(len)
->>>>>>> c666da0c
             {
                 return Some((index as u32, start));
             }
@@ -817,11 +747,13 @@ impl Arena {
     /// ranges can take. `None` when the arena is dense enough or already
     /// emptying a page.
     pub fn sparsest(&self) -> Option<u32> {
-<<<<<<< HEAD
+<<<<<<< OURS
         // Scale the compaction floor with `growth_limit` so mobile arenas (8-32 MiB pages)
         // compact fragmented pages instead of waiting for desktop's 128 MiB threshold.
         let min_free = COMPACT_MIN_FREE.min((self.growth_limit * self.stride / 2).max(4 << 20));
         self.sparsest_from(min_free)
+||||||| BASE
+        self.sparsest_from(COMPACT_MIN_FREE)
 =======
         self.sparsest_from(self.compact_min_free)
     }
@@ -830,7 +762,7 @@ impl Arena {
     /// other pages.
     pub fn sparsest_after_settle(&self) -> Option<u32> {
         self.sparsest_after_settle_from(self.compact_min_free)
->>>>>>> c666da0c
+>>>>>>> THEIRS
     }
     /// `sparsest` for an arena with at least `min_free` bytes in free ranges.
     fn sparsest_from(&self, min_free: u64) -> Option<u32> {
@@ -1094,12 +1026,6 @@ impl Arena {
         };
         let stride = self.source_stride();
         let old = self.pages[page].as_mut().expect("live arena page");
-<<<<<<< HEAD
-        // Copies recorded for the old buffer run before this one.
-        crate::spans::time("arena_grow_copy", || {
-            encoder.copy_buffer_to_buffer(&old.buffer, 0, &buffer, 0, old.capacity * self.stride);
-        });
-=======
         let used_end = old.free.last_used_end(old.capacity);
         // Copies recorded for the old buffer run before this one; trailing free
         // space past `used_end` holds no live ranges and need not be copied.
@@ -1118,7 +1044,6 @@ impl Arena {
         }
         old.sources = sources;
         old.looks = looks;
->>>>>>> c666da0c
         let previous = old.capacity;
         old.buffer = buffer;
         old.host = host;
@@ -1131,20 +1056,6 @@ impl Arena {
     pub fn trim(&mut self) -> Vec<wgpu::Buffer> {
         let mut released = Vec::new();
         for page in &mut self.pages {
-<<<<<<< HEAD
-            if let Some(p) = page
-                && p.free.total == p.capacity
-                && p.free.ranges.len() == 1
-                && p.free.ranges.get(&0) == Some(&p.capacity)
-            {
-                if let Some(removed) = page.take()
-                    && !removed.host
-                    && self.spare.len() < 2
-                {
-                    self.spare
-                        .push((removed.buffer, removed.capacity, removed.host));
-                }
-=======
             if page
                 .as_ref()
                 .is_some_and(|p| p.free.is_all_free(p.capacity))
@@ -1153,7 +1064,6 @@ impl Arena {
                 released.push(p.buffer);
                 released.extend(p.sources);
                 released.extend(p.looks);
->>>>>>> c666da0c
             }
         }
         if self.closing.is_some_and(|page| !self.has_page(page)) {
@@ -1165,14 +1075,8 @@ impl Arena {
         }
         released
     }
-<<<<<<< HEAD
-    pub fn clear(&mut self) {
-        self.pages.clear();
-        self.spare.clear();
-=======
     /// Drops every page; gives back their buffers, for a [`Graveyard`].
     pub fn clear(&mut self) -> Vec<wgpu::Buffer> {
->>>>>>> c666da0c
         self.closing = None;
         self.sources_enabled = false;
         let mut released = Vec::new();
@@ -1267,21 +1171,11 @@ pub(super) fn try_create(
     usage: wgpu::BufferUsages,
 ) -> Option<wgpu::Buffer> {
     let scope = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
-<<<<<<< HEAD
-    let buffer = crate::spans::time("arena_buffer_create", || {
-        device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Section buffer arena"),
-            size,
-            usage,
-            mapped_at_creation: false,
-        })
-=======
     let buffer = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some(label),
         size,
         usage,
         mapped_at_creation: false,
->>>>>>> c666da0c
     });
     // Native error scopes resolve at once.
     crate::spans::time("arena_error_scope", || pollster::block_on(scope.pop()))

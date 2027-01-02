@@ -155,14 +155,8 @@ pub struct Flat {
     /// Segments of `range_data` by index source: (source, first range,
     /// ranges).
     segments: Vec<(Source, u64, u64)>,
-<<<<<<< HEAD
-    /// Reusable scratch for `add` block-id uploads and `prepare` compute bind groups.
-    id_scratch: Vec<u32>,
-    segment_groups: Vec<(wgpu::BindGroup, u32)>,
-=======
     /// Reusable per-source range buckets for `plan`.
     by_source_scratch: Vec<(Source, Vec<Range>)>,
->>>>>>> c666da0c
     empty: wgpu::Buffer,
     /// This frame's draw calls: solid ones (phase 1's, then phase 2's when
     /// culling), then translucent ones.
@@ -232,13 +226,15 @@ pub fn wanted(adapter: &wgpu::Adapter, device: &wgpu::Device) -> bool {
 
 /// Whether frames without a shader pack's terrain draw flat: where the backend
 /// emulates multi-draw (Metal, past `MIN_SECTIONS`), on Intel Gen11/Gen12's Vulkan
-<<<<<<< HEAD
+<<<<<<< OURS
 /// driver, or with `HORIZON_FLAT_DRAWS=1`. On Android Vulkan, direct per-page
 /// batched draws are preserved by default to prevent chunk displacement.
+||||||| BASE
+/// driver, or with `HORIZON_FLAT_DRAWS=1`. Elsewhere per-section draws stay.
 =======
 /// driver, on Qualcomm's Adreno under DirectX 12, or with `HORIZON_FLAT_DRAWS=1`.
 /// Elsewhere per-section draws stay.
->>>>>>> c666da0c
+>>>>>>> THEIRS
 pub fn for_vanilla(info: &wgpu::AdapterInfo) -> bool {
     std::env::var("HORIZON_FLAT_DRAWS").as_deref() == Ok("1")
         || info.backend == wgpu::Backend::Metal
@@ -746,12 +742,7 @@ impl Flat {
             range_capacity: 1,
             range_data: Vec::new(),
             segments: Vec::new(),
-<<<<<<< HEAD
-            id_scratch: Vec::new(),
-            segment_groups: Vec::new(),
-=======
             by_source_scratch: Vec::new(),
->>>>>>> c666da0c
             empty: buffer(device, "No sorted indices", 16, storage_usage),
             calls: Vec::new(),
             mirror_calls: Vec::new(),
@@ -821,22 +812,12 @@ impl Flat {
         });
         table.generation = next_block_table_generation();
         let first = start / GRAIN;
-<<<<<<< HEAD
-        let blocks = vertices.div_ceil(GRAIN) as usize;
-        self.id_scratch.clear();
-        self.id_scratch.resize(blocks, id);
-=======
         fill_block_ids(&mut self.block_ids_scratch, id, vertices);
->>>>>>> c666da0c
         uploads.buffer(
             encoder,
             &table.blocks,
             first * 4,
-<<<<<<< HEAD
-            bytemuck::cast_slice(&self.id_scratch),
-=======
             bytemuck::cast_slice(&self.block_ids_scratch),
->>>>>>> c666da0c
         );
     }
     /// The block table of the page keyed `page`, for tests that read it back.
@@ -1215,39 +1196,13 @@ impl Flat {
         } else {
             self.phase2_group = None;
         }
-<<<<<<< HEAD
-        self.segment_groups.clear();
-=======
         let mut groups = 0;
->>>>>>> c666da0c
         for &(source, first, count) in &self.segments {
             let sorted = match source {
                 Source::Quads => None,
                 Source::Seen => continue,
                 Source::Sorted(page) => Some(sorted_page(page)),
             };
-<<<<<<< HEAD
-            let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("Flatten section draws"),
-                layout: &self.compute_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: ranges_at(first, count),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: sorted.as_ref().unwrap_or(&self.empty).as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: self.indices.as_entire_binding(),
-                    },
-                ],
-            });
-            self.segment_groups.push((group, count as u32));
-        }
-=======
             let buffers = [
                 &self.ranges,
                 sorted.as_ref().unwrap_or(&self.empty),
@@ -1293,48 +1248,17 @@ impl Flat {
             groups += 1;
         }
         self.groups.truncate(groups);
->>>>>>> c666da0c
         let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("Flatten section draws"),
             timestamp_writes: timing.and_then(|t| t.compute_writes("Flatten")),
         });
         pass.set_pipeline(&self.flatten);
-<<<<<<< HEAD
-        for (group, count) in &self.segment_groups {
-            pass.set_bind_group(0, group, &[]);
-            pass.dispatch_workgroups((*count).min(GROUP_LIMIT), count.div_ceil(GROUP_LIMIT), 1);
-        }
-        drop(pass);
-        self.segment_groups.clear();
-        for page in self.calls.iter().map(|c| c.page) {
-            let table = self.pages[page as usize]
-                .as_mut()
-                .expect("a drawn page has its block table");
-            if table.group.is_none() {
-                table.group = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("Flat section draws"),
-                    layout: &self.draw_layout,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: table.blocks.as_entire_binding(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 1,
-                            resource: self.origins.as_entire_binding(),
-                        },
-                    ],
-                }));
-            }
-        }
-=======
         for cached in &self.groups {
             let count = cached.key.count as u32;
             pass.set_bind_group(0, &cached.group, &[]);
             pass.dispatch_workgroups(count.min(GROUP_LIMIT), count.div_ceil(GROUP_LIMIT), 1);
         }
         drop(pass);
->>>>>>> c666da0c
         true
     }
     /// Gives every page table its bind group (`bind_page`): its blocks, the origins and, for

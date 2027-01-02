@@ -704,11 +704,8 @@ impl VoxelShape {
         }
         result
     }
-<<<<<<< HEAD
-=======
 
     #[inline]
->>>>>>> c666da0c
     pub fn coordinates(&self, axis: Axis) -> &[f64] {
         match &self.repr {
             ShapeRepr::SingleBox { coords, .. } => &coords[axis as usize],

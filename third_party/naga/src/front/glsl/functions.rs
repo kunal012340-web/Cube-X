@@ -685,45 +685,10 @@ impl Frontend {
                     }
 
                     // The images satisfy the conditions to be considered as an exact match
-<<<<<<< HEAD
-                    new_conversions[i] = Conversion::Exact;
-                    continue;
-                } else if overload_param_ty == call_arg_ty
-                    || array_types_compatible(&ctx.module.types, overload_param_ty, call_arg_ty)
-                {
-                    // If the types match (or are arrays differing only in std140/std430 stride)
-                    // there's no need to check for conversions so continue
-                    new_conversions[i] = Conversion::Exact;
-                    continue;
-                }
-
-                // Glsl defines that inout follows both the conversions for input parameters and
-                // output parameters, this means that the type must have a conversion from both the
-                // call argument to the function parameter and the function parameter to the call
-                // argument, the only way this is possible is for the conversion to be an identity
-                // (i.e. call argument = function parameter)
-                if let ParameterQualifier::InOut = parameter_info.qualifier {
-                    continue 'outer;
-                }
-
-                // The function call argument and the function definition
-                // parameter are not equal at this point, so we need to try
-                // implicit conversions.
-                //
-                // Now there are two cases, the argument is defined as a normal
-                // parameter (`in` or `const`), in this case an implicit
-                // conversion is made from the calling argument to the
-                // definition argument. If the parameter is `out` the
-                // opposite needs to be done, so the implicit conversion is made
-                // from the definition argument to the calling argument.
-                let maybe_conversion = if parameter_info.qualifier.is_lhs() {
-                    conversion(call_arg_ty, overload_param_ty)
-=======
                     Conversion::Exact
                 } else if overload_param_ty == call_arg_ty {
                     // If the types match there's no need to check for conversions
                     Conversion::Exact
->>>>>>> c666da0c
                 } else {
                     // Glsl defines that inout follows both the conversions for input parameters and
                     // output parameters, this means that the type must have a conversion from both the

@@ -78,11 +78,6 @@ pub struct Extras {
     pub zoom_smooth: bool,
     /// Divide mouse turning by the zoom.
     pub zoom_sensitivity: bool,
-<<<<<<< HEAD
-    /// The FPS counter and keystrokes extras are official mods now
-    /// (`moved_extras`): their old settings stay here until the game has
-    /// installed the mod for a player who had one on.
-=======
     /// Keep a scoped look's sideways screen speed near the poles: the yaw of a spyglass turn
     /// is scaled by `1/cos(pitch)`, capped at 8× (`spyglass_polar_look::yaw_scale`). Off by
     /// default: vanilla turns both axes at the same rate, and the maintainer decides whether
@@ -97,7 +92,6 @@ pub struct Extras {
     pub lod_zoom_detail: bool,
     /// The FPS counter and keystrokes extras are official mods now: their
     /// old settings stay here, kept as they were.
->>>>>>> c666da0c
     pub fps: bool,
     pub fps_corner: Corner,
     /// Also show the minimum and 1% low.

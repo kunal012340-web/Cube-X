@@ -197,47 +197,15 @@ pub fn draw(
     if state.is_empty() {
         return;
     }
-<<<<<<< HEAD
+<<<<<<< OURS
     // An item drawn where it was drawn before gives the same base vertices (and
     // for foil items, the same clipped glint triangles with updated scroll UVs):
     // reuse them instead of submitting, sorting and clipping its quads again.
     let key = DrawnKey::of(state, renderer, sprites, x, y);
-    if let Some(key) = &key
-        && let Some(cached) = renderer
-            .gui_drawn
-            .lock()
-            .ok()
-            .and_then(|d| d.get(key).cloned())
-    {
-        let base = batch.vertices.len();
-        batch.vertices.extend_from_slice(&cached.vertices);
-        if !cached.glint_quads.is_empty() {
-            let glint = Glint {
-                speed: glint_speed,
-                alpha: glint_alpha,
-                millis: time * 1000.0,
-                scale: 8.0,
-            };
-            batch.glint_alpha = glint_alpha;
-            for &(rel_start, model_uvs) in cached.glint_quads.iter() {
-                let uvs = model_uvs.map(|uv| glint.uv(uv));
-                for (k, &i) in [0usize, 1, 2, 0, 2, 3].iter().enumerate() {
-                    batch.vertices[base + rel_start + k].glint_uv = uvs[i];
-                }
-            }
-            for r in cached.glint_blends.iter() {
-                let range = base as u32 + r.start..base as u32 + r.end;
-                match batch.blends.last_mut() {
-                    Some((last, b))
-                        if last.end == range.start && *b == crate::hud::Blend::Additive =>
-                    {
-                        last.end = range.end;
-                    }
-                    _ => batch.blends.push((range, crate::hud::Blend::Additive)),
-                }
-            }
-        }
-        return;
+||||||| BASE
+    // A static item drawn where it was drawn before gives the same vertices:
+    // take them instead of submitting, sorting and clipping its quads again.
+    let key = DrawnKey::of(state, renderer, sprites, x, y);
 =======
     // A static item drawn where it was drawn before gives the same vertices:
     // take them instead of submitting, sorting and clipping its quads again.
@@ -245,6 +213,7 @@ pub fn draw(
     let key = (!renderer.core_gui_enabled())
         .then(|| DrawnKey::of(state, sprites, x, y))
         .flatten();
+>>>>>>> THEIRS
     if let Some(key) = &key
         && let Ok(drawn) = renderer.gui_drawn.lock()
     {
@@ -255,7 +224,6 @@ pub fn draw(
             batch.vertices.extend_from_slice(verts);
             return;
         }
->>>>>>> c666da0c
     }
     let start = batch.vertices.len();
     let blends_start = batch.blends.len();
@@ -282,33 +250,12 @@ pub fn draw(
             drawn.entries.clear();
             drawn.epoch = epoch;
         }
-<<<<<<< HEAD
-        let mut glint_blends = Vec::new();
-        for (r, b) in &batch.blends[blends_start..] {
-            if *b == crate::hud::Blend::Additive && r.end > start as u32 {
-                let s = r.start.max(start as u32) - start as u32;
-                let e = r.end - start as u32;
-                if s < e {
-                    glint_blends.push(s..e);
-                }
-            }
-        }
-        drawn.insert(
-            key,
-            Arc::new(GuiCachedItem {
-                vertices: batch.vertices[start..].into(),
-                glint_quads: glint_quads.into(),
-                glint_blends: glint_blends.into(),
-            }),
-        );
-=======
         // GUI positions and items share the atlas-derived cache budget so a long scroll
         // through creative tabs or inventories stays bounded.
         if drawn.entries.len() >= renderer.cache_capacity {
             drawn.entries.clear();
         }
         drawn.entries.insert(key, batch.vertices[start..].into());
->>>>>>> c666da0c
     }
 }
 
@@ -373,24 +320,6 @@ impl GuiDrawnCache {
     }
 }
 
-<<<<<<< HEAD
-pub(crate) struct GuiCachedItem {
-    pub vertices: Arc<[crate::hud::HudVertex]>,
-    pub glint_quads: Arc<[(usize, [[f32; 2]; 4])]>,
-    pub glint_blends: Arc<[std::ops::Range<u32>]>,
-}
-
-/// What a GUI item's vertices depend on: its layers' baked models (kept for the
-/// renderer's life, so their addresses name them), tints, foil and transforms,
-/// the atlas, and the exact position. None for special model renderers.
-#[derive(Clone, PartialEq, Eq, Hash)]
-pub(crate) struct DrawnKey {
-    renderer: usize,
-    sprites: (usize, usize, bool),
-    at: [u32; 2],
-    oversized: bool,
-    layers: Vec<(usize, Vec<i32>, [u32; 16], bool, u8)>,
-=======
 /// Tint values for one cached GUI item layer: up to 2 tints inline without heap
 /// allocation (covering untinted, single-tint, and 2-tint items), spilling to a
 /// boxed slice only for 3+ tints.
@@ -478,7 +407,6 @@ pub(crate) struct DrawnKey {
     oversized: bool,
     uses_block_light: bool,
     layers: DrawnLayers,
->>>>>>> c666da0c
 }
 impl DrawnKey {
     fn of(
@@ -487,43 +415,12 @@ impl DrawnKey {
         x: f32,
         y: f32,
     ) -> Option<Self> {
-<<<<<<< HEAD
-        let layers = state
-            .layers
-            .iter()
-            .map(|layer| match &layer.geometry {
-                super::LayerGeometry::Quads(baked) => {
-                    let foil = match layer.foil {
-                        super::FoilType::None => 0u8,
-                        super::FoilType::Standard => 1u8,
-                        super::FoilType::Special => 2u8,
-                    };
-                    Some((
-                        Arc::as_ptr(baked) as usize,
-                        layer.tints.clone(),
-                        layer.matrix.to_cols_array().map(f32::to_bits),
-                        layer.uses_block_light,
-                        foil,
-                    ))
-                }
-                _ => None,
-            })
-            .collect::<Option<Vec<_>>>()?;
-        Some(Self {
-            renderer: std::ptr::from_ref(renderer) as usize,
-            sprites: (
-                std::ptr::from_ref(sprites) as usize,
-                sprites.len(),
-                sprites.contains_key("misc/enchanted_glint_item"),
-            ),
-=======
         if state.animated || state.cit_glint.is_some() {
             return None;
         }
         let layers = DrawnLayers::of(&state.layers)?;
         Some(Self {
             sprites: (std::ptr::from_ref(sprites) as usize, sprites.len()),
->>>>>>> c666da0c
             at: [x.to_bits(), y.to_bits()],
             oversized: state.oversized_in_gui,
             uses_block_light: state.uses_block_light(),
@@ -586,9 +483,6 @@ fn draw_now(
             scale: 8.0,
         });
     batch.glint_alpha = glint_alpha;
-<<<<<<< HEAD
-    draw_quads_recorded(&quads, lights, batch, rect, glint.as_ref(), glint_record);
-=======
     let cit = state.cit_glint.as_deref().zip(renderer.cit.as_ref());
     let cit = cit.map(|(glint, models)| CitDraw {
         glint,
@@ -605,7 +499,6 @@ fn draw_now(
         cit,
         renderer.core_gui_enabled().then_some(block_light),
     );
->>>>>>> c666da0c
 }
 
 /// Lights, culls, sorts far to near and clips `quads` (GUI positions) to
@@ -617,33 +510,21 @@ fn draw_quads(
     rect: [f32; 4],
     glint: Option<&Glint>,
 ) {
-<<<<<<< HEAD
-    draw_quads_recorded(quads, lights, batch, rect, glint, None);
-}
-
-fn draw_quads_recorded(
-=======
     draw_quads_with(quads, lights, batch, rect, glint, None, None);
 }
 
 /// [`draw_quads`], then a stack's CIT glint over its own faces only.
 fn draw_quads_with(
->>>>>>> c666da0c
     quads: &[ItemQuad],
     lights: (Vec3, Vec3),
     batch: &mut HudBatch,
     rect: [f32; 4],
     glint: Option<&Glint>,
-<<<<<<< HEAD
-    mut glint_record: Option<(usize, &mut Vec<(usize, [[f32; 2]; 4])>)>,
-) {
-=======
     cit: Option<CitDraw>,
     pack_light: Option<bool>,
 ) {
     // The faces the CIT layers go over once the item is drawn.
     let mut fans = Vec::new();
->>>>>>> c666da0c
     for face in depth::sort(quads) {
         let q = &quads[face.quad];
         let apply_cit = cit.is_some() && !q.nested;

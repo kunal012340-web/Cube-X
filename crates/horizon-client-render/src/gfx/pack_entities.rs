@@ -127,9 +127,6 @@ pub fn inputs() -> horizon_shaders::GbuffersInputs {
             op: ">",
             reference: 0.1,
         }),
-<<<<<<< HEAD
-        ..Default::default()
-=======
         parts: None,
         item_id_declared: false,
         far_depth: false,
@@ -163,7 +160,6 @@ pub fn geometry_inputs() -> horizon_shaders::GeometryInputs {
         index:
             "((@) / 6u * 4u + ((@) % 6u < 3u ? (@) % 6u : ((@) % 6u == 3u ? 0u : (@) % 6u - 2u)))"
                 .to_owned(),
->>>>>>> c666da0c
     }
 }
 
@@ -196,16 +192,12 @@ pub fn cloud_inputs() -> horizon_shaders::GbuffersInputs {
         attributes,
         after: String::new(),
         alpha_test: None,
-<<<<<<< HEAD
-        ..Default::default()
-=======
         parts: None,
         item_id_declared: false,
         far_depth: false,
         paged_maps: false,
         water_mask: false,
         water_patches: false,
->>>>>>> c666da0c
     }
 }
 

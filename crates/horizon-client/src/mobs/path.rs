@@ -740,13 +740,6 @@ impl Drop for Finder<'_, '_> {
 
 impl<'a, 'w> Finder<'a, 'w> {
     pub fn new(w: &'a MobWorld<'w>, mob: &'a PathMob, eval: Evaluator) -> Self {
-<<<<<<< HEAD
-        let scratch = PATH_SCRATCH
-            .try_with(|cell| cell.try_borrow_mut().ok().map(|mut s| std::mem::take(&mut *s)))
-            .ok()
-            .flatten()
-            .unwrap_or_default();
-=======
         let (nodes, index, heap, types, statics, collisions) = TLS_BUFFERS.with(|cell| {
             if let Ok(mut buf) = cell.try_borrow_mut() {
                 buf.clear();
@@ -769,26 +762,16 @@ impl<'a, 'w> Finder<'a, 'w> {
                 )
             }
         });
->>>>>>> c666da0c
         Self {
             w,
             mob,
             eval,
-<<<<<<< HEAD
-            nodes: scratch.nodes,
-            index: scratch.index,
-            heap: scratch.heap,
-            types: scratch.types,
-            statics: std::cell::RefCell::new(scratch.statics),
-            collisions: scratch.collisions,
-=======
             nodes,
             index,
             heap,
             types,
             statics,
             collisions,
->>>>>>> c666da0c
             entity_width: (mob.width + 1.0).floor() as i32,
             entity_height: (mob.height + 1.0).floor() as i32,
             entity_depth: (mob.width + 1.0).floor() as i32,
@@ -1664,16 +1647,6 @@ impl<'a, 'w> Finder<'a, 'w> {
         let open = |s: &Self, n: Option<u32>| n.is_some_and(|n| !s.nodes[n as usize].closed);
         let malus =
             |s: &Self, n: Option<u32>| n.is_some_and(|n| s.nodes[n as usize].cost_malus >= 0.0);
-<<<<<<< HEAD
-        // Direction.values(): down, up, north, south, west, east (stack-only, no HashMap).
-        let down = self.swim_accepted(px, py - 1, pz);
-        let up = self.swim_accepted(px, py + 1, pz);
-        let north = self.swim_accepted(px, py, pz - 1);
-        let south = self.swim_accepted(px, py, pz + 1);
-        let west = self.swim_accepted(px - 1, py, pz);
-        let east = self.swim_accepted(px + 1, py, pz);
-        for n in [down, up, north, south, west, east] {
-=======
         // Direction.values(): down, up, north, south, west, east.
         let dirs = [
             (0, -1, 0),
@@ -1687,21 +1660,10 @@ impl<'a, 'w> Finder<'a, 'w> {
         for (slot, (dx, dy, dz)) in by_dir.iter_mut().zip(dirs) {
             let n = self.swim_accepted(px + dx, py + dy, pz + dz);
             *slot = n;
->>>>>>> c666da0c
             if open(self, n) {
                 out.push(n.unwrap_or_default());
             }
         }
-<<<<<<< HEAD
-        for (a, b, dx, dz) in [
-            (north, east, 1, -1),
-            (east, south, 1, 1),
-            (south, west, -1, 1),
-            (west, north, -1, -1),
-        ] {
-            if malus(self, a) && malus(self, b) {
-                let d = self.swim_accepted(px + dx, py, pz + dz);
-=======
         for (a, b, dx, dz, cx, cz) in [
             (2usize, 5usize, 0i32, -1i32, 1i32, 0i32),
             (5usize, 3usize, 1i32, 0i32, 0i32, 1i32),
@@ -1710,7 +1672,6 @@ impl<'a, 'w> Finder<'a, 'w> {
         ] {
             if malus(self, by_dir[a]) && malus(self, by_dir[b]) {
                 let d = self.swim_accepted(px + dx + cx, py, pz + dz + cz);
->>>>>>> c666da0c
                 if open(self, d) {
                     out.push(d.unwrap_or_default());
                 }

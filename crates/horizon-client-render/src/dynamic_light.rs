@@ -22,40 +22,28 @@ pub fn select_colored(
     sources: impl Iterator<Item = ([f64; 3], u32, f32, f32)>,
     camera: DVec3,
 ) -> Vec<Colored> {
-    let mut top: [(f64, ([f64; 3], u32, f32, f32)); MAX] =
-        [(f64::INFINITY, ([0.0; 3], 0, 0.0, 0.0)); MAX];
-    let mut len = 0usize;
-    for item in sources {
-        let d2 = (DVec3::from(item.0) - camera).length_squared();
-        if len == MAX && d2.total_cmp(&top[MAX - 1].0).is_ge() {
-            continue;
-        }
-        let mut pos = if len < MAX {
-            len += 1;
-            len - 1
-        } else {
-            MAX - 1
-        };
-        while pos > 0 && d2.total_cmp(&top[pos - 1].0).is_lt() {
-            top[pos] = top[pos - 1];
-            pos -= 1;
-        }
-        top[pos] = (d2, item);
-    }
-    let mut out = Vec::with_capacity(len);
-    for &(_, (at, rgb, radius, intensity)) in &top[..len] {
-        let at = (DVec3::from(at) - camera).as_vec3();
-        out.push([
-            [at.x, at.y, at.z, radius],
+    let mut nearest: Vec<_> = sources.collect();
+    nearest.sort_by(|a, b| {
+        (DVec3::from(a.0) - camera)
+            .length_squared()
+            .total_cmp(&(DVec3::from(b.0) - camera).length_squared())
+    });
+    nearest
+        .into_iter()
+        .take(MAX)
+        .map(|(at, rgb, radius, intensity)| {
+            let at = (DVec3::from(at) - camera).as_vec3();
             [
-                ((rgb >> 16) & 255) as f32 / 255.0,
-                ((rgb >> 8) & 255) as f32 / 255.0,
-                (rgb & 255) as f32 / 255.0,
-                intensity,
-            ],
-        ]);
-    }
-    out
+                [at.x, at.y, at.z, radius],
+                [
+                    ((rgb >> 16) & 255) as f32 / 255.0,
+                    ((rgb >> 8) & 255) as f32 / 255.0,
+                    (rgb & 255) as f32 / 255.0,
+                    intensity,
+                ],
+            ]
+        })
+        .collect()
 }
 /// What an entity on fire gives off, as a lit campfire or fire block does.
 pub const BURNING: u8 = 15;
@@ -121,37 +109,6 @@ pub fn select_iter(
     out: &mut Vec<[f32; 4]>,
 ) {
     out.clear();
-<<<<<<< HEAD
-    let max_dist_sq = REACH * REACH;
-    let mut top: [(f64, usize); MAX] = [(f64::INFINITY, 0); MAX];
-    let mut len = 0usize;
-    for (idx, s) in sources.iter().enumerate() {
-        if s.level == 0 {
-            continue;
-        }
-        let d2 = s.at.distance_squared(camera);
-        if d2 > max_dist_sq {
-            continue;
-        }
-        if len == MAX && d2.total_cmp(&top[MAX - 1].0).is_ge() {
-            continue;
-        }
-        let mut pos = if len < MAX {
-            len += 1;
-            len - 1
-        } else {
-            MAX - 1
-        };
-        while pos > 0 && d2.total_cmp(&top[pos - 1].0).is_lt() {
-            top[pos] = top[pos - 1];
-            pos -= 1;
-        }
-        top[pos] = (d2, idx);
-    }
-    out.reserve(len);
-    for &(_, idx) in &top[..len] {
-        let s = &sources[idx];
-=======
     let mut near = [(
         0.0_f64,
         Source {
@@ -177,10 +134,9 @@ pub fn select_iter(
         len = (len + 1).min(MAX);
     }
     out.extend(near[..len].iter().map(|(_, s)| {
->>>>>>> c666da0c
         let p = (s.at - camera).as_vec3();
-        out.push([p.x, p.y, p.z, f32::from(s.level.min(15))]);
-    }
+        [p.x, p.y, p.z, f32::from(s.level.min(15))]
+    }));
 }
 
 /// The block light a vertex at `pos` (camera-relative) gets from `lights`, 0 to 15: the WGSL

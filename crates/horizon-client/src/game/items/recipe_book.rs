@@ -332,17 +332,6 @@ impl Game<'_> {
             s.reset_blink();
         }
     }
-    #[cfg(target_os = "android")]
-    pub(super) fn recipe_search_value(&mut self) -> String {
-        if let Some(edit) = self.recipe_ui.search.as_mut() {
-            edit.move_cursor_to_end(false);
-        }
-        self.recipe_ui
-            .search
-            .as_ref()
-            .map(|s| s.value.clone())
-            .unwrap_or_default()
-    }
     /// Text typed (or one backspace) into the search box.
     pub(super) fn recipe_text(&mut self, text: Option<&str>, backspace: bool) {
         let Some(search) = self.recipe_ui.search.as_mut() else {
@@ -548,7 +537,7 @@ impl Game<'_> {
         // sync that changed it.
         self.recipe_book_changed_now();
     }
-    /// Every entry of the book, in its order (capability `recipes`).
+    /// Every entry of the book, in its order (`native_recipes`).
     pub(super) fn recipe_book_entries(&mut self) -> Vec<Entry> {
         self.ensure_book();
         self.recipe_ui
@@ -557,11 +546,7 @@ impl Game<'_> {
             .map_or_else(Vec::new, |b| b.entries.clone())
     }
     /// The display ids the player's book holds, and a number that changes
-<<<<<<< HEAD:crates/horizon-client/src/game/recipe_book.rs
-    /// whenever they do (capability `recipes`).
-=======
     /// whenever they do (`known_recipes`).
->>>>>>> c666da0c:crates/horizon-client/src/game/items/recipe_book.rs
     pub(super) fn recipe_book_displays(&mut self) -> (u64, Vec<i32>) {
         self.sync_client_book();
         (
@@ -640,32 +625,25 @@ impl Game<'_> {
         for s in self.inventory.iter().flatten() {
             (&s.item, s.count, s.damage).hash(&mut h);
         }
-        let crafting = self.active_book() == Some(BookType::Crafting);
         for slot in [
             100usize, 101, 102, 103, 104, 105, 106, 107, 108, 300, 301, 302,
         ] {
-            if (slot < 109 && crafting) || slot >= 300 {
-                if let Some(s) = self.slot_mut(slot).as_ref() {
-                    (true, &*s.item, s.count, s.damage).hash(&mut h);
+            let stack =
+                if slot < 109 && self.active_book() == Some(BookType::Crafting) || slot >= 300 {
+                    self.slot_mut(slot).clone()
                 } else {
-                    false.hash(&mut h);
-                }
-            } else {
-                false.hash(&mut h);
-            }
+                    None
+                };
+            stack.map(|s| (s.item, s.count)).hash(&mut h);
         }
         self.craft_size.hash(&mut h);
         self.recipe_ui.client_version.hash(&mut h);
         self.book_filtering(book_type).hash(&mut h);
-        self.recipe_ui
-            .tab
-            .as_ref()
-            .map(std::mem::discriminant)
-            .hash(&mut h);
+        self.recipe_ui.tab.map(|t| format!("{t:?}")).hash(&mut h);
         self.recipe_ui
             .search
             .as_ref()
-            .map(|s| s.value.as_str())
+            .map(|s| s.value.clone())
             .hash(&mut h);
         book_type.index().hash(&mut h);
         let key = h.finish();
@@ -1397,22 +1375,14 @@ impl Game<'_> {
         self.place_book_recipe(book_type, entry_index, use_max);
         true
     }
-<<<<<<< HEAD:crates/horizon-client/src/game/recipe_book.rs
-    /// Whether the open screen takes `recipes.place`: a crafting grid's
-    /// book (the inventory's or a crafting table's).
-=======
     /// Whether the open screen takes `native_place_recipe`: a crafting grid's
     /// book (the inventory's or a crafting table's), or a mod menu type's
     /// crafting grid.
->>>>>>> c666da0c:crates/horizon-client/src/game/items/recipe_book.rs
     pub(super) fn mod_recipe_screen(&self) -> bool {
         self.screen == Screen::Inventory
             && (self.active_book() == Some(BookType::Crafting) || self.mod_crafting_open())
             && !self.spectator()
     }
-<<<<<<< HEAD:crates/horizon-client/src/game/recipe_book.rs
-    /// `recipes.place`: the book's click on the recipe with this display
-=======
     /// Whether the open menu is a mod menu type with a crafting grid.
     fn mod_crafting_open(&self) -> bool {
         self.remote
@@ -1422,7 +1392,6 @@ impl Game<'_> {
             .is_some_and(|t| t.crafting.is_some())
     }
     /// `native_place_recipe`: the book's click on the recipe with this display
->>>>>>> c666da0c:crates/horizon-client/src/game/items/recipe_book.rs
     /// id, refused as `handlePlaceRecipe` refuses it (no crafting screen,
     /// not in the player's book; an impossible one in `place_recipe`).
     pub(super) fn mod_place_recipe(&mut self, display_id: i32, all: bool) {
@@ -2149,17 +2118,7 @@ impl Game<'_> {
         book_type: BookType,
     ) -> Option<Vec<(Text, u32)>> {
         let (xo, yo) = self.book_origin(batch);
-<<<<<<< HEAD:crates/horizon-client/src/game/recipe_book.rs
-        // Include the magnifier: clicking it focuses the same EditBox. This
-        // shared widget target also drives Android IME and controller focus.
-        horizon_client::widgets::target_as(
-            [xo + 8.0, yo + 13.0, 98.0, 14.0],
-            horizon_client::widgets::Kind::Field,
-        );
-        let cursor = self.cursor;
-=======
         let cursor = self.cursor.pixel();
->>>>>>> c666da0c:crates/horizon-client/src/game/items/recipe_book.rs
         let atlas = &self.gui.atlas;
         let search = match self.recipe_ui.search.as_mut() {
             Some(edit) => {

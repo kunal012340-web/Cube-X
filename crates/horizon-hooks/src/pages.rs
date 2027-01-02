@@ -17,10 +17,6 @@ pub enum Place {
     /// A section of Horizon Settings' Extras page, with no entry: its rows join the page's group
     /// its title names when the page has one (`horizon.extras.header.multiplayer`), else they
     /// start a group of their own after the page's. A [`Row::Heading`] starts another group. A
-<<<<<<< HEAD
-    /// [`Row::Key`] shows its key there, without changing it: give a page of its own to a key.
-    Extras,
-=======
     /// [`Row::Key`] binds its key there, delivering [`Act::Bind`].
     Extras,
     /// The title screen's Friends icon slot (vanilla's `CommonButtons.friends`, beside Language
@@ -28,7 +24,6 @@ pub enum Place {
     /// its own, as Join a Friend is drawn ([`Row::Field`]). It shows heading, note, text, space,
     /// field and button rows; the others belong in the options shell.
     Title,
->>>>>>> c666da0c
 }
 
 /// One page. Its values live in the crate (statics, often its settings [`crate::settings::Store`]);
@@ -50,14 +45,11 @@ pub trait Page: Sync {
     fn tooltip(&self, _row: usize) -> Option<Label> {
         None
     }
-<<<<<<< HEAD
-=======
     /// The label of the button the engine adds to leave a page drawn as its own screen: a
     /// translation key, `gui.done` by default (`gui.cancel` for a form that does something).
     fn back(&self) -> &'static str {
         "gui.done"
     }
->>>>>>> c666da0c
 }
 
 /// A row of a page. Labels are translation keys.
@@ -103,8 +95,6 @@ pub enum Row {
     /// A key binding, as Key Binds shows one: `key` is its key name (`key.keyboard.z`,
     /// `key.mouse.left`). A press waits for the next key or mouse button ([`Act::Bind`]).
     Key { label: &'static str, key: String },
-<<<<<<< HEAD
-=======
     /// A controller binding ([`Row::pad_bind`]): `action` is a gameplay action (`key.jump`),
     /// showing the pad button bound to it. A press waits for the next controller button, as the
     /// controller settings do: the game binds it.
@@ -125,7 +115,6 @@ pub enum Row {
         text: String,
         max: usize,
     },
->>>>>>> c666da0c
 }
 
 impl Row {
@@ -148,8 +137,6 @@ impl Row {
         }
     }
 
-<<<<<<< HEAD
-=======
     /// A text field starting with `text`, at most 32 characters (`EditBox`'s default).
     pub fn field(label: &'static str, text: impl Into<String>) -> Self {
         Self::Field {
@@ -177,7 +164,6 @@ impl Row {
         self
     }
 
->>>>>>> c666da0c
     /// A button greyed out (`false`): drawn, never pressed.
     pub fn active(mut self, on: bool) -> Self {
         if let Self::Button { active, .. } = &mut self {
@@ -238,8 +224,6 @@ pub enum Act {
     Slide(f32),
     /// A key row got its new key: its key name (`key.keyboard.z`).
     Bind(String),
-<<<<<<< HEAD
-=======
     /// A field's text changed: all of it.
     Edit(String),
     /// Enter in a field.
@@ -253,7 +237,6 @@ static CONNECT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 /// Connection does (the engine's addresses, `friend:<code>` among them), once the act returns.
 pub fn connect(address: impl Into<String>) {
     *CONNECT.lock().unwrap_or_else(|e| e.into_inner()) = Some(address.into());
->>>>>>> c666da0c
 }
 
 static PAGES: Registry<dyn Page> = Registry::new();
@@ -272,12 +255,9 @@ pub mod engine {
     pub fn all() -> &'static [&'static dyn Page] {
         PAGES.all()
     }
-<<<<<<< HEAD
-=======
 
     /// The server a page asked to join since the last call ([`connect`]).
     pub fn take_connect() -> Option<String> {
         CONNECT.lock().unwrap_or_else(|e| e.into_inner()).take()
     }
->>>>>>> c666da0c
 }

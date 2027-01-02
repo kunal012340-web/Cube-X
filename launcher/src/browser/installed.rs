@@ -9,12 +9,9 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
-<<<<<<< HEAD
-=======
 mod transaction;
 pub(super) use transaction::{checked, move_new, staging, write_atomic};
 
->>>>>>> c666da0c
 pub(crate) const MANIFEST: &str = "mod-browser.json";
 /// The folders the browser installs into: an entry's `file` is always inside one of them.
 const FOLDERS: [&str; 5] = [
@@ -22,11 +19,7 @@ const FOLDERS: [&str; 5] = [
     "resourcepacks",
     "shaderpacks",
     super::java::MODS_DIR,
-<<<<<<< HEAD
-    "horizon-native-mods",
-=======
     crate::native_mods::INSTALLED,
->>>>>>> c666da0c
 ];
 /// How deep required dependencies are followed.
 const MAX_DEPTH: usize = 4;
@@ -115,15 +108,11 @@ fn readable_entries<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Entry>
     let entries = Vec::<serde_json::Value>::deserialize(d)?;
     Ok(entries
         .into_iter()
-<<<<<<< HEAD
-        .filter_map(|e| serde_json::from_value::<Entry>(e).ok())
-=======
         .filter(|e| e.get("kind").and_then(|k| k.as_str()) != Some("shader-pack"))
         .map(serde_json::from_value::<Entry>)
         .collect::<Result<Vec<_>, _>>()
         .map_err(serde::de::Error::custom)?
         .into_iter()
->>>>>>> c666da0c
         .filter(|e| {
             let kept = in_folders(&e.file);
             if !kept {
@@ -193,28 +182,12 @@ impl Installed {
     /// Atomically publishes the list. Mutating callers must hold `lock_home`
     /// from before `load` through this save, not just while writing the file.
     pub fn save(&self, home: &Path) -> Result<(), String> {
-<<<<<<< HEAD
-        let _lock = super::lock_home(home);
-        static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        let id = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let path = home.join(MANIFEST);
-        let part = home.join(format!(".{MANIFEST}.{}-{id}.part", std::process::id()));
-        let text = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
-        fs::create_dir_all(home).map_err(|e| format!("{}: {e}", home.display()))?;
-        let res = fs::write(&part, text).and_then(|()| fs::rename(&part, &path));
-        if let Err(e) = res {
-            let _ = fs::remove_file(&part);
-            return Err(format!("{}: {e}", path.display()));
-        }
-        Ok(())
-=======
         let _lock = super::lock_home(home).map_err(|e| e.to_string())?;
         Self::load(home)?;
         let path = home.join(MANIFEST);
         let bytes = serde_json::to_vec_pretty(self).map_err(|e| e.to_string())?;
         write_atomic(home, &format!(".{MANIFEST}."), ".part", &path, &bytes)
             .map_err(|e| format!("{}: {e}", path.display()))
->>>>>>> c666da0c
     }
 
     pub fn find(&self, source: SourceId, project: &str) -> Option<&Entry> {
@@ -484,12 +457,8 @@ pub fn install(
     home: &Path,
     progress: &dyn Fn(&str, f32),
 ) -> Result<Vec<Entry>, String> {
-<<<<<<< HEAD
-    let _lock = super::lock_home(home);
-=======
     let _game = crate::game_shader_api::for_home(home);
     let _lock = super::lock_home(home).map_err(|e| e.to_string())?;
->>>>>>> c666da0c
     if project.source == SourceId::Horizon {
         return super::horizon::install(project, home, progress);
     }
@@ -515,13 +484,8 @@ pub(super) fn put(
     folder: &dyn Fn(Kind) -> &'static str,
     progress: &dyn Fn(&str, f32),
 ) -> Result<Vec<Entry>, String> {
-<<<<<<< HEAD
-    let _lock = super::lock_home(home);
-    let mut installed = Installed::load(home);
-=======
     let _lock = super::lock_home(home).map_err(|e| e.to_string())?;
     let mut installed = Installed::load(home)?;
->>>>>>> c666da0c
     let mut done = Vec::new();
     for step in steps {
         let p = &step.project;
@@ -560,11 +524,6 @@ pub(super) fn put(
         let stage = staging(home)?;
         let path = source.fetch(file, stage.path(), &|f| progress(&line, f))?;
         let (algo, hash) = file.checksum().expect("fetch checks for one");
-<<<<<<< HEAD
-        if let Some(old) = &old {
-            if let Some(file) = old.path(home).filter(|_| old.file != relative) {
-                let _ = fs::remove_file(file);
-=======
         let previous = old
             .as_ref()
             .map(|o| super::java_instance::actual(home, o))
@@ -582,7 +541,6 @@ pub(super) fn put(
             }
             if previous.as_ref().is_some_and(|f| f.ends_with(".disabled")) {
                 target = disabled;
->>>>>>> c666da0c
             }
         }
         let entry = Entry {
@@ -622,10 +580,6 @@ pub(super) fn put(
 
 /// Removes what the browser installed for `name` (a project id or slug): its file and its entry.
 pub fn remove(home: &Path, name: &str) -> Result<Entry, String> {
-<<<<<<< HEAD
-    let _lock = super::lock_home(home);
-    let mut installed = Installed::load(home);
-=======
     remove_matching(home, |e| e.project == name || e.slug == name, name)
 }
 
@@ -646,7 +600,6 @@ fn remove_matching(
 ) -> Result<Entry, String> {
     let _lock = super::lock_home(home).map_err(|e| e.to_string())?;
     let mut installed = Installed::load(home)?;
->>>>>>> c666da0c
     let entry = installed
         .entries
         .iter()
@@ -662,27 +615,11 @@ fn remove_matching(
     let removed_jars = if entry.kind == Kind::Mod {
         crate::jars::listed_in_package(&home.join(&entry.file))
     } else {
-<<<<<<< HEAD
-        match entry.path(home).map_or(Ok(()), fs::remove_file) {
-            Ok(()) => {}
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => return Err(format!("{}: {e}", entry.file)),
-        }
-    }
-    if let Some(id) = super::horizon::mod_id(&entry).filter(|_| entry.source == SourceId::Horizon) {
-        // The `.hmod` a mod that turned native left behind (horizon::install_version).
-        if entry.file.ends_with(".hnmod") || (entry.file.starts_with("horizon-native-mods/") && entry.file.ends_with(".hmod")) {
-            let _ = fs::remove_file(home.join(super::java::MODS_DIR).join(format!("{id}.hmod")));
-        }
-        super::java::set_enabled(home, id, false)?;
-    }
-=======
         Vec::new()
     };
     let settings = super::horizon::mod_id(&entry)
         .map(|id| super::java::settings(home, &[id], None))
         .transpose()?;
->>>>>>> c666da0c
     installed
         .entries
         .retain(|e| !(e.source == entry.source && e.project == entry.project));
@@ -691,7 +628,7 @@ fn remove_matching(
     Ok(entry)
 }
 
-<<<<<<< HEAD
+<<<<<<< OURS
 /// The newer version `entry`, installed in game folder `home`, can be updated to, if any. A
 /// registry native mod's is the newest that builds on the Horizon `home` plays.
 pub fn update_for(
@@ -706,6 +643,9 @@ pub fn update_for(
         }
     }
     let _ = home;
+||||||| BASE
+/// The newer version `entry` can be updated to, if any.
+pub fn update_for(source: &dyn Source, entry: &Entry) -> Result<Option<Version>, String> {
 =======
 /// Whether `entry`'s file is still where the list says: an entry whose file
 /// was deleted (or trashed) must be installed again, not reported as done. A
@@ -742,7 +682,7 @@ pub fn forget_missing(home: &Path, entry: &Entry) -> Result<bool, String> {
 
 /// The newer version `entry` can be updated to, if any.
 pub fn update_for(source: &dyn Source, entry: &Entry) -> Result<Option<Version>, String> {
->>>>>>> c666da0c
+>>>>>>> THEIRS
     let project = source.project(&entry.project)?;
     let versions = source.versions(&project)?;
     Ok(pick(project.kind, &versions, true)
@@ -791,16 +731,6 @@ pub fn install_datapack(
     if project.kind != Kind::DataPack && !project.loaders.iter().any(|l| l == "datapack") {
         return Err(format!("{} isn't a data pack.", project.title));
     }
-<<<<<<< HEAD
-    let folder = std::env::temp_dir().join(format!(
-        "horizon-launcher-datapack-{}-{}",
-        std::process::id(),
-        project.id
-    ));
-    // The registry's are checked against its index (signature, `pack.mcmeta` and `data/`).
-    let fetched = match project.source {
-        SourceId::Horizon => super::horizon::fetch_datapack(project, &folder, progress),
-=======
     // A new private folder of its own, removed when dropped: a fixed name in the shared temp
     // folder could be made beforehand by another user of the computer, who could then swap the
     // checked file before it is copied into the world.
@@ -816,7 +746,6 @@ pub fn install_datapack(
     // The registry's are checked against its index (signature, `pack.mcmeta` and `data/`).
     let fetched = match project.source {
         SourceId::Horizon => super::horizon::fetch_datapack(project, folder, progress),
->>>>>>> c666da0c
         _ => {
             let versions = source.versions(project)?;
             let version = pick(Kind::DataPack, &versions, everything).ok_or_else(|| {
@@ -831,15 +760,6 @@ pub fn install_datapack(
                     }
                 )
             })?;
-<<<<<<< HEAD
-            let file = version.file().expect("pick keeps versions with a file");
-            source
-                .fetch(file, &folder, progress)
-                .map(|zip| (zip, version.number.clone()))
-        }
-    };
-    let result = fetched.and_then(|(zip, number)| {
-=======
             // A combined version may list the mod jar first (primary) with
             // the data-pack zip beside it: only the zip installs as a data
             // pack. A version with no zip keeps the old pick (and its error).
@@ -856,7 +776,6 @@ pub fn install_datapack(
         }
     };
     fetched.and_then(|(zip, number)| {
->>>>>>> c666da0c
         let coverage = crate::datapacks::coverage(&zip)?;
         if coverage.read.is_empty() {
             return Err(crate::i18n::trf(

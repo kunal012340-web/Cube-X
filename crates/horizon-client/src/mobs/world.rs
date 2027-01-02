@@ -834,17 +834,6 @@ impl MobWorld<'_> {
     }
     /// The other mobs whose boxes may meet `area` (callers test the boxes),
     /// in snapshot order: through the grid when there is one, else all.
-<<<<<<< HEAD
-    pub fn others_near(&self, area: Aabb) -> impl Iterator<Item = &Seen> {
-        let near = self
-            .others_grid
-            .and_then(|grid| grid.candidates_small(area));
-        let all = near.is_none().then(|| self.others.iter());
-        near.into_iter()
-            .flatten()
-            .map(|i| &self.others[i as usize])
-            .chain(all.into_iter().flatten())
-=======
     pub fn others_near(&self, area: Aabb) -> NearIter<'_> {
         let mut buf = NEAR_BUF_POOL.with(|pool| {
             pool.try_borrow_mut()
@@ -884,7 +873,6 @@ impl MobWorld<'_> {
     pub fn passenger_object(&self, id: u32) -> Option<&Seen> {
         self.seen(id)
             .or_else(|| self.passenger_objects.iter().find(|s| s.id == id))
->>>>>>> c666da0c
     }
     pub fn seen(&self, id: u32) -> Option<&Seen> {
         let own = match self.others_index {

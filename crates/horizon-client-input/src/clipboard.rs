@@ -130,12 +130,15 @@ pub trait Clipboard {
 /// It reads and writes through `&self`, as a mod's `ClientHost` reaches it.
 #[derive(Default)]
 pub struct SystemClipboard {
+<<<<<<< OURS
     #[cfg(not(target_os = "android"))]
-<<<<<<< HEAD
+    system: Option<arboard::Clipboard>,
+||||||| BASE
     system: Option<arboard::Clipboard>,
 =======
+    #[cfg(not(target_os = "android"))]
     system: RefCell<Option<arboard::Clipboard>>,
->>>>>>> c666da0c
+>>>>>>> THEIRS
     /// The text Horizon last copied (`horizon-ctl status`).
     copied: RefCell<Option<String>>,
 }
@@ -145,8 +148,12 @@ impl SystemClipboard {
     pub fn copied(&self) -> Option<String> {
         self.copied.borrow().clone()
     }
-<<<<<<< HEAD
+<<<<<<< OURS
     #[cfg(not(target_os = "android"))]
+    fn system(&mut self) -> Option<&mut arboard::Clipboard> {
+        if self.system.is_none() {
+            self.system = arboard::Clipboard::new().ok();
+||||||| BASE
     fn system(&mut self) -> Option<&mut arboard::Clipboard> {
         if self.system.is_none() {
             self.system = arboard::Clipboard::new().ok();
@@ -157,9 +164,46 @@ impl SystemClipboard {
         let mut system = self.system.borrow_mut();
         if system.is_none() {
             *system = arboard::Clipboard::new().ok();
+>>>>>>> THEIRS
         }
         system
     }
+<<<<<<< OURS
+}
+
+impl Clipboard for SystemClipboard {
+    fn get(&mut self) -> String {
+        #[cfg(target_os = "android")]
+        return clipboard_get().unwrap_or_else(|| self.copied.clone().unwrap_or_default());
+        #[cfg(not(target_os = "android"))]
+        {
+            let Some(system) = self.system() else {
+                return self.copied.clone().unwrap_or_default();
+            };
+            match system.get_text() {
+                Ok(text) => text,
+                Err(arboard::Error::ContentNotAvailable) => String::new(),
+                Err(_) => {
+                    // A lost connection (a restarted compositor): reconnect next time.
+                    self.system = None;
+                    String::new()
+                }
+||||||| BASE
+}
+
+impl Clipboard for SystemClipboard {
+    fn get(&mut self) -> String {
+        let Some(system) = self.system() else {
+            return self.copied.clone().unwrap_or_default();
+        };
+        match system.get_text() {
+            Ok(text) => text,
+            Err(arboard::Error::ContentNotAvailable) => String::new(),
+            Err(_) => {
+                // A lost connection (a restarted compositor): reconnect next time.
+                self.system = None;
+                String::new()
+=======
     /// `KeyboardHandler.getClipboard`: empty when there is no text.
     pub fn text(&self) -> String {
         #[cfg(target_os = "android")]
@@ -178,6 +222,7 @@ impl SystemClipboard {
                     *system = None;
                     String::new()
                 }
+>>>>>>> THEIRS
             }
         }
     }
@@ -186,8 +231,21 @@ impl SystemClipboard {
         if text.is_empty() {
             return;
         }
+<<<<<<< OURS
+        self.copied = Some(text.to_owned());
+        #[cfg(target_os = "android")]
+        clipboard_set(text);
+        #[cfg(not(target_os = "android"))]
+        if let Some(system) = self.system()
+            && system.set_text(text.to_owned()).is_err()
+||||||| BASE
+        self.copied = Some(text.to_owned());
+        if let Some(system) = self.system()
+            && system.set_text(text.to_owned()).is_err()
+=======
         *self.copied.borrow_mut() = Some(text.to_owned());
         #[cfg(not(target_os = "android"))]
+>>>>>>> THEIRS
         {
             let mut system = self.system();
             if let Some(board) = system.as_mut()
@@ -195,46 +253,12 @@ impl SystemClipboard {
             {
                 *system = None;
             }
->>>>>>> c666da0c
         }
     }
 }
 
 impl Clipboard for SystemClipboard {
     fn get(&mut self) -> String {
-<<<<<<< HEAD
-        #[cfg(target_os = "android")]
-        return clipboard_get().unwrap_or_else(|| self.copied.clone().unwrap_or_default());
-        #[cfg(not(target_os = "android"))]
-        {
-            let Some(system) = self.system() else {
-                return self.copied.clone().unwrap_or_default();
-            };
-            match system.get_text() {
-                Ok(text) => text,
-                Err(arboard::Error::ContentNotAvailable) => String::new(),
-                Err(_) => {
-                    // A lost connection (a restarted compositor): reconnect next time.
-                    self.system = None;
-                    String::new()
-                }
-            }
-        }
-    }
-    fn set(&mut self, text: &str) {
-        if text.is_empty() {
-            return;
-        }
-        self.copied = Some(text.to_owned());
-        #[cfg(target_os = "android")]
-        clipboard_set(text);
-        #[cfg(not(target_os = "android"))]
-        if let Some(system) = self.system()
-            && system.set_text(text.to_owned()).is_err()
-        {
-            self.system = None;
-        }
-=======
         self.text()
     }
     fn set(&mut self, text: &str) {
@@ -253,7 +277,6 @@ mod android_tests {
         clipboard.set("stone");
         clipboard.set("");
         assert_eq!(clipboard.get(), "stone");
->>>>>>> c666da0c
     }
 }
 

@@ -176,9 +176,5 @@ impl From<std::io::Error> for Error {
 }
 pub type Result<T> = std::result::Result<T, Error>;
 
-<<<<<<< HEAD
-pub mod mod_list;
-=======
 /// Engine-owned packet allocation accounting.
 pub mod retained;
->>>>>>> c666da0c

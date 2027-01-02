@@ -17,10 +17,7 @@ sha1 = "0.10"
 sha2 = "0.10"
 toml = "1.1.6"
 ureq = { version = "2", default-features = false, features = ["tls", "socks-proxy"] }
-<<<<<<< HEAD
-=======
 url = "2"
->>>>>>> c666da0c
 zip = { version = "9.1.3", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]

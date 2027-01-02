@@ -322,7 +322,7 @@ pub fn hotbar_origin(w: i32, h: i32) -> [i32; 2] {
 
 /// `Hud.extractItemHotbar`.
 pub fn hotbar(w: i32, h: i32, i: &HotbarInputs) -> Vec<GuiDraw> {
-<<<<<<< HEAD
+<<<<<<< OURS
     hotbar_with_attack_side(w, h, i, None)
 }
 
@@ -334,6 +334,8 @@ pub fn hotbar_with_attack_side(
     attack_left: Option<bool>,
 ) -> Vec<GuiDraw> {
     let mut out = Vec::with_capacity(16);
+||||||| BASE
+    let mut out = Vec::new();
 =======
     let mut out = Vec::new();
     hotbar_into(w, h, i, &mut out);
@@ -342,7 +344,7 @@ pub fn hotbar_with_attack_side(
 
 /// Appends [`hotbar`] draws to `out` without allocating a new buffer.
 pub fn hotbar_into(w: i32, h: i32, i: &HotbarInputs, out: &mut Vec<GuiDraw>) {
->>>>>>> c666da0c
+>>>>>>> THEIRS
     let center = w / 2;
     let [x, y] = hotbar_origin(w, h);
     out.push(sprite("hud/hotbar", x, y, 182, 22));
@@ -510,12 +512,6 @@ pub fn experience(
     bar: bool,
     width: &dyn Fn(&str) -> i32,
 ) -> Vec<GuiDraw> {
-<<<<<<< HEAD
-    if !bar && level <= 0 {
-        return Vec::new();
-    }
-    let mut out = Vec::with_capacity(7);
-=======
     let mut out = Vec::new();
     experience_into(w, h, progress, level, bar, width, &mut out);
     out
@@ -596,7 +592,6 @@ pub fn experience_colored_into_with_level(
     width: &dyn Fn(&str) -> i32,
     out: &mut Vec<GuiDraw>,
 ) {
->>>>>>> c666da0c
     if bar {
         let (left, top) = (w / 2 - 91, h - 32 + 3);
         let filled = (progress * 183.0) as i32;
@@ -653,12 +648,6 @@ pub fn vehicle_max_hearts(max_health: f32) -> i32 {
 
 /// `Hud.extractVehicleHealth`.
 pub fn vehicle_health(w: i32, h: i32, hearts: i32, health: f32) -> Vec<GuiDraw> {
-<<<<<<< HEAD
-    if hearts <= 0 {
-        return Vec::new();
-    }
-    let mut out = Vec::with_capacity((hearts as usize).saturating_mul(2));
-=======
     vehicle_health_with_offset(w, h, hearts, health, 0)
 }
 
@@ -689,7 +678,6 @@ pub fn vehicle_health_into_with_offset(
     offset: i32,
     out: &mut Vec<GuiDraw>,
 ) {
->>>>>>> c666da0c
     let current = f64::from(health).ceil() as i32;
     let x_right = w / 2 + 91;
     let mut yo = h.saturating_sub(39).saturating_add(offset);
@@ -795,9 +783,6 @@ impl HealthHud {
 
     /// `Hud.extractPlayerHealth` for a screen of `w` x `h` GUI pixels.
     pub fn layout(&mut self, i: &HealthInputs, w: i32, h: i32) -> Vec<GuiDraw> {
-<<<<<<< HEAD
-        let mut out = Vec::with_capacity(64);
-=======
         self.layout_with_heart_blink(i, w, h, self.heart_blink(i.tick))
     }
 
@@ -848,7 +833,6 @@ impl HealthHud {
         layout: &HudStatusLayout,
         out: &mut Vec<GuiDraw>,
     ) {
->>>>>>> c666da0c
         let tick = i64::from(i.tick);
         let current = ceil(i.health);
         if current < self.last_health && i.damage_cooldown {
@@ -1012,17 +996,6 @@ impl HealthHud {
 /// the caller (they need the item renderer) and so are the vignette and
 /// nausea blits (their blending needs the screen-effect pipeline).
 pub fn paint(batch: &mut crate::hud::HudBatch, atlas: &crate::hud::HudAtlas, draws: &[GuiDraw]) {
-<<<<<<< HEAD
-    if draws.is_empty() {
-        return;
-    }
-    // Stack-allocated pose stack avoids a heap Vec allocation on every HUD overlay pass.
-    let mut stack = [IDENTITY; 8];
-    let mut depth: usize = 1;
-    let mut overflow: Vec<Pose> = Vec::new();
-    // One buffer for the sprite keys, instead of a string per drawn sprite.
-    let mut name = String::new();
-=======
     paint_translated(batch, atlas, draws, [0.0; 2]);
 }
 
@@ -1120,7 +1093,6 @@ fn paint_translated_with_scratch(
     let mut name_buf = [0u8; 128];
     name_buf[..GUI_SPRITE_PREFIX.len()].copy_from_slice(GUI_SPRITE_PREFIX.as_bytes());
     let mut name_overflow = String::new();
->>>>>>> c666da0c
     for d in draws {
         let start = batch.vertices.len();
         let pose = overflow
@@ -1425,8 +1397,8 @@ pub fn abgr(color: u32) -> u32 {
     let [a, r, g, b] = color.to_be_bytes();
     crate::hud::rgba(r, g, b, a)
 }
+<<<<<<< OURS
 
-<<<<<<< HEAD
 #[cfg(test)]
 mod mobile_attack_tests {
     use super::*;
@@ -1464,7 +1436,11 @@ mod mobile_attack_tests {
             ..inputs
         };
         assert!(gauge(&hotbar_with_attack_side(480, 270, &disabled, Some(true))).is_empty());
+    }
+}
+||||||| BASE
 =======
+
 /// A pack colour without an alpha drawn opaque, as `ARGB.opaque` makes it (one with alpha keeps it).
 fn opaque(color: u32) -> u32 {
     if color >> 24 == 0 {
@@ -2314,6 +2290,6 @@ mod tests {
         let mut batch = HudBatch::scratch([854, 480]);
         paint(&mut batch, &atlas, &draws);
         assert_eq!(batch.vertices.len(), 12);
->>>>>>> c666da0c
     }
 }
+>>>>>>> THEIRS

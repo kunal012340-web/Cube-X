@@ -380,7 +380,7 @@ impl Game<'_> {
         let block = self.command_block(pos).cloned();
         let m = Measure(&self.gui.atlas.font);
         let c = Commands {
-            dispatcher: super::chat::chat_tree(&self.remote, &self.mods),
+            dispatcher: super::chat::chat_tree(&self.remote),
             registries: &self.ui.registries,
         };
         let Some(screen) = self.command_block_screen.as_mut() else {
@@ -730,7 +730,7 @@ impl Game<'_> {
         let (w, h) = self.gui_size();
         let m = Measure(&self.gui.atlas.font);
         let c = Commands {
-            dispatcher: super::chat::chat_tree(&self.remote, &self.mods),
+            dispatcher: super::chat::chat_tree(&self.remote),
             registries: &self.ui.registries,
         };
         let mut command = ChatScreen::command_block(&m, &c, &block.command, w as i32, h as i32);
@@ -858,16 +858,7 @@ impl Game<'_> {
         // The command box, then its suggestions over the widgets: the build
         // made it at this size.
         let m = Measure(&atlas.font);
-<<<<<<< HEAD:crates/horizon-client/src/game/command_blocks.rs
-        let c = Commands {
-            dispatcher: super::chat::chat_tree(&self.remote, &self.mods),
-            registries: &self.ui.registries,
-        };
-        s.command.resize(&m, &c, w as i32, h as i32);
-        let mouse = (self.cursor.0.floor() as i32, self.cursor.1.floor() as i32);
-=======
         let mouse = self.cursor.pixel_i32();
->>>>>>> c666da0c:crates/horizon-client/src/game/administration/command_blocks.rs
         let blink = s.opened.elapsed().as_millis() as u64;
         // The command box is added first.
         let mark = horizon_client::widgets::narratables_mark();
@@ -904,7 +895,7 @@ impl Game<'_> {
         };
         let m = Measure(&self.gui.atlas.font);
         let c = Commands {
-            dispatcher: super::chat::chat_tree(&self.remote, &self.mods),
+            dispatcher: super::chat::chat_tree(&self.remote),
             registries: &self.ui.registries,
         };
         s.command.server_suggestions(&m, &c, id, range, list);
@@ -918,7 +909,7 @@ impl Game<'_> {
         {
             let m = Measure(&self.gui.atlas.font);
             let c = Commands {
-                dispatcher: super::chat::chat_tree(&self.remote, &self.mods),
+                dispatcher: super::chat::chat_tree(&self.remote),
                 registries: &self.ui.registries,
             };
             let (x, y) = (self.cursor.position.0, self.cursor.position.1);
@@ -999,7 +990,7 @@ impl Game<'_> {
         };
         let m = Measure(&self.gui.atlas.font);
         let c = Commands {
-            dispatcher: super::chat::chat_tree(&self.remote, &self.mods),
+            dispatcher: super::chat::chat_tree(&self.remote),
             registries: &self.ui.registries,
         };
         if s.command.suggestions_key(&m, &c, key, shift) {
@@ -1033,33 +1024,6 @@ impl Game<'_> {
         }
     }
     /// Characters typed into the command box (`StringUtil.isAllowedChatCharacter`).
-    #[cfg(target_os = "android")]
-    pub(super) fn command_block_edit_value(&mut self) -> String {
-        self.command_block_screen
-            .as_mut()
-            .map(|s| {
-                let m = Measure(&self.gui.atlas.font);
-                s.command
-                    .input
-                    .move_cursor_to(&m, s.command.value().len(), false);
-                s.command.value().to_owned()
-            })
-            .unwrap_or_default()
-    }
-    pub(super) fn command_block_ime(&mut self, key: Option<KeyCode>, text: Option<&str>) {
-        if key == Some(KeyCode::Enter) {
-            if let Some(screen) = self.command_block_screen.take() {
-                self.set_command_block(&screen);
-            }
-            self.close_command_block();
-            return;
-        }
-        if let Some(text) = text {
-            self.command_block_type(text);
-        } else {
-            self.command_block_key_code(KeyCode::Backspace, None, None);
-        }
-    }
     pub(super) fn command_block_type(&mut self, typed: &str) {
         let allowed: String = typed
             .chars()
@@ -1073,7 +1037,7 @@ impl Game<'_> {
         };
         let m = Measure(&self.gui.atlas.font);
         let c = Commands {
-            dispatcher: super::chat::chat_tree(&self.remote, &self.mods),
+            dispatcher: super::chat::chat_tree(&self.remote),
             registries: &self.ui.registries,
         };
         s.command.type_text(&m, &c, &allowed);

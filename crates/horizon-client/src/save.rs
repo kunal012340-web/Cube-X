@@ -212,7 +212,7 @@ fn compound_or_empty(tag: Option<Tag>) -> Tag {
 /// (`test:../minecraft/overworld`, an absolute path) never leaves the world: it gets a folder
 /// of its own under `dimensions/%invalid/`, named by its bytes, which no valid id can reach.
 pub fn dimension_dir(world: &Path, dimension: &str) -> PathBuf {
-<<<<<<< HEAD
+<<<<<<< OURS
     let (namespace, path) = dimension
         .split_once(':')
         .unwrap_or(("minecraft", dimension));
@@ -261,6 +261,46 @@ impl SessionLock {
         let file = match fs::OpenOptions::new()
             .write(true)
             .open(world.join("session.lock"))
+||||||| BASE
+    let (namespace, path) = dimension
+        .split_once(':')
+        .unwrap_or(("minecraft", dimension));
+    world.join("dimensions").join(namespace).join(path)
+}
+/// `DirectoryLock`: `session.lock` holds "\u{2603}" (UTF-16BE) under an exclusive
+/// file lock for as long as the world is open, so two instances cannot share it.
+pub struct SessionLock(fs::File);
+impl Drop for SessionLock {
+    /// `DirectoryLock.close`: release the lock, then close the file. Closing
+    /// alone keeps the lock while any copy of the descriptor lives on, such as
+    /// the one a process spawned on another thread holds until its `exec`.
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+impl SessionLock {
+    pub fn acquire(world: &Path) -> Result<Self> {
+        use std::io::Write;
+        fs::create_dir_all(world)?;
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(world.join("session.lock"))?;
+        file.try_lock()
+            .map_err(|_| format!("{} is already open in another instance", world.display()))?;
+        file.set_len(0)?;
+        file.write_all(&[0x26, 0x03])?;
+        file.flush()?;
+        Ok(Self(file))
+    }
+    /// `DirectoryLock.isLocked`: another copy holds the world's `session.lock`.
+    /// A world without the file is not locked; one whose file may not be opened
+    /// is.
+    pub fn is_locked(world: &Path) -> bool {
+        let file = match fs::OpenOptions::new()
+            .write(true)
+            .open(world.join("session.lock"))
 =======
     let id = if dimension.contains(':') {
         dimension.to_owned()
@@ -272,7 +312,7 @@ impl SessionLock {
         Some((namespace, path))
             if horizon_core::level_id::valid_level_namespace(namespace)
                 && horizon_core::level_id::valid_level_path(path) =>
->>>>>>> c666da0c
+>>>>>>> THEIRS
         {
             dimensions.join(namespace).join(path)
         }

@@ -121,16 +121,10 @@ impl<R: RandomSource> CompiledRule<R> {
                 filler_gap,
                 positive_y,
             } => {
-<<<<<<< HEAD
-                let density = context.surface.bind_density(density.clone(), true)?;
-                let richness = context.surface.bind_density(richness.clone(), true)?;
-                let gap = context.surface.bind_density(filler_gap.clone(), false)?;
-=======
                 let surface = &mut context.surface;
                 let density = surface.bind_density_rows(density, true, positive_y)?;
                 let richness = surface.bind_density_rows(richness, true, positive_y)?;
                 let gap = surface.bind_density_rows(filler_gap, false, positive_y)?;
->>>>>>> c666da0c
                 let random = root.from_hash_of("minecraft:ore").fork_positional();
                 Self::OreVein {
                     blocks: [*ore, *raw_ore, *filler],

@@ -360,21 +360,12 @@ pub(super) fn tesselate(
             sw = average(s, w, -X_STEP + P_STEP);
         }
     }
-<<<<<<< HEAD
-    let light = |p: [i32; 3]| {
-        let idx = pi(p[0], p[1], p[2]);
-        let above_idx = idx + super::P * super::P;
-        pack_coords(lighting::max_coords(
-            lighting::packed_coords(&info[pad.blocks[idx] as usize], pad.light[idx]),
-            lighting::packed_coords(&info[pad.blocks[above_idx] as usize], pad.light[above_idx]),
-=======
     let light = |step: isize| {
         let i = (cell + step) as usize;
         let above = (cell + step + UP) as usize;
         pack_coords(lighting::max_coords(
             lighting::coords_at(pad, lighting::state_at(pad, info, i), i),
             lighting::coords_at(pad, lighting::state_at(pad, info, above), above),
->>>>>>> c666da0c
         ))
     };
     let (still, flow, overlay) = if let Some(model) = model {
@@ -397,11 +388,6 @@ pub(super) fn tesselate(
     } else {
         (&mut out.solid, &mut out.solid_looks, &mut out.sprite_layers)
     };
-<<<<<<< HEAD
-    let mut sprite_layers = [0u16; 4];
-    let mut sprite_count = 0usize;
-=======
->>>>>>> c666da0c
     let mut quad = |v: [([f32; 3], [f32; 2]); 4],
                     layer: u16,
                     shade: f32,
@@ -592,12 +578,6 @@ pub(super) fn tesselate(
             d as usize,
         );
     }
-<<<<<<< HEAD
-    for &layer in &sprite_layers[..sprite_count] {
-        out.note_sprite_layer(layer);
-    }
-=======
->>>>>>> c666da0c
 }
 
 #[cfg(test)]

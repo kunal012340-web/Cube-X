@@ -99,16 +99,10 @@ pub struct ClimbingRegistry<'r> {
     states: Vec<ClimbingState>,
 }
 impl<'r> ClimbingRegistry<'r> {
-<<<<<<< HEAD
-    /// Trapdoor names are imported class identities, not inferred from spelling. A tagged
-    /// state without a valid `facing` and `open` is not a trapdoor and is skipped, not an error.
-    /// Rebuild this immutable snapshot when either resolved block tag reloads.
-=======
     /// `trapdoors` holds `TrapDoorBlock` block names (or tag entries standing in for them); any
     /// entry without a valid `facing` and `open` property is skipped rather than treated as an
     /// error. Rebuild this immutable snapshot when `#minecraft:climbable` or
     /// `#minecraft:can_glide_through` reloads.
->>>>>>> c666da0c
     pub fn new(
         registry: &'r BlockRegistry,
         trapdoors: &BTreeSet<String>,
@@ -143,17 +137,8 @@ impl<'r> ClimbingRegistry<'r> {
                 climbable.contains(&s.name),
                 glide_through.contains(&s.name),
                 open_trapdoor,
-<<<<<<< HEAD
-                ladder: if s.name == "minecraft:ladder" {
-                    Some(facing.ok_or_else(|| invalid("invalid climbing facing"))?)
-                } else {
-                    None
-                },
-            });
-=======
                 ladder,
             ));
->>>>>>> c666da0c
         }
         Ok(Self { registry, states })
     }
@@ -287,8 +272,6 @@ mod tests {
         inside: BlockStateId,
         below: BlockStateId,
         last: Option<BlockPos>,
-<<<<<<< HEAD
-=======
         /// A part's `is_ladder` answer for one state, with the tag's answer it was asked after.
         ladder: Option<(BlockStateId, bool)>,
         asked: Vec<(BlockStateId, bool)>,
@@ -296,7 +279,6 @@ mod tests {
         /// block's position and state, the trapdoor and vanilla's answer.
         below_answer: Option<bool>,
         below_asked: Vec<(BlockPos, BlockStateId, BlockStateId, bool)>,
->>>>>>> c666da0c
     }
     impl ClimbingWorld for World {
         type Error = Infallible;
@@ -318,11 +300,6 @@ mod tests {
         fn set_last_climbable_position(&mut self, position: BlockPos) {
             self.last = Some(position);
         }
-<<<<<<< HEAD
-    }
-
-    fn climbs(registry: &ClimbingRegistry<'_>, inside: BlockStateId, below: BlockStateId) -> bool {
-=======
         fn adjust_ladder(&mut self, _: BlockPos, state: BlockStateId, tagged: bool) -> bool {
             self.asked.push((state, tagged));
             match self.ladder {
@@ -352,18 +329,14 @@ mod tests {
         below: BlockStateId,
         ladder: Option<(BlockStateId, bool)>,
     ) -> bool {
->>>>>>> c666da0c
         let mut world = World {
             inside,
             below,
             last: None,
-<<<<<<< HEAD
-=======
             ladder,
             asked: Vec::new(),
             below_answer: None,
             below_asked: Vec::new(),
->>>>>>> c666da0c
         };
         let result = on_climbable(&mut world, registry).unwrap();
         assert_eq!(result, world.last.is_some());
@@ -404,8 +377,6 @@ mod tests {
             assert!(ClimbingRegistry::new(&registry, &tagged, &empty, &empty).is_ok());
         }
     }
-<<<<<<< HEAD
-=======
 
     #[test]
     fn a_blocks_ladder_answer_replaces_the_tag() {
@@ -550,5 +521,4 @@ mod tests {
             }
         }
     }
->>>>>>> c666da0c
 }

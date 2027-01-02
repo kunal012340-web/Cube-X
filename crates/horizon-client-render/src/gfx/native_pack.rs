@@ -675,13 +675,6 @@ impl NativePack {
                 )
             })
             .transpose()?;
-<<<<<<< HEAD
-        let vertex_stage = others.iter().find(|s| s.kind == StageKind::Vertex);
-        let material = others
-            .iter()
-            .find(|s| s.kind == StageKind::Material)
-            .map(|stage| NativeMaterial::new(device, terrain, &frame, stage, vertex_stage, constants, fog))
-=======
         check_cancelled(cancel)?;
         let mut material = others
             .iter()
@@ -713,7 +706,6 @@ impl NativePack {
                     targets,
                 )
             })
->>>>>>> c666da0c
             .transpose()?;
         check_cancelled(cancel)?;
         let mut entity = others

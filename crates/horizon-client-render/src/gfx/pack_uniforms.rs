@@ -111,55 +111,6 @@ pub struct PackInputs {
     pub cloud_time: f32,
     /// The values native mods hand their packs (`frame.mods`, `native_shader_params`).
     pub mod_params: [[f32; 4]; 8],
-<<<<<<< HEAD
-    /// The local player's state for Iris's status uniforms (`currentPlayerHealth`, `is_hurt`, etc.).
-    pub status: PlayerStatus,
-}
-
-/// The local player's state behind Iris's status uniforms (`currentPlayerHealth`,
-/// `isSpectator`, `is_burning`...).
-#[derive(Clone, Copy, Debug)]
-pub struct PlayerStatus {
-    pub survival: bool,
-    pub health: f32,
-    pub max_health: f32,
-    pub food: f32,
-    pub air: f32,
-    pub armor: f32,
-    pub spectator: bool,
-    pub riding: bool,
-    pub feet_in_water: bool,
-    pub swimming: bool,
-    pub burning: bool,
-    pub hurt: bool,
-    pub invisible: bool,
-    pub sneaking: bool,
-    pub sprinting: bool,
-    pub elytra_flying: bool,
-}
-
-impl Default for PlayerStatus {
-    fn default() -> Self {
-        Self {
-            survival: true,
-            health: 20.0,
-            max_health: 20.0,
-            food: 20.0,
-            air: 300.0,
-            armor: 0.0,
-            spectator: false,
-            riding: false,
-            feet_in_water: false,
-            swimming: false,
-            burning: false,
-            hurt: false,
-            invisible: false,
-            sneaking: false,
-            sprinting: false,
-            elytra_flying: false,
-        }
-    }
-=======
     /// The player's state, for Iris's status uniforms.
     pub status: PlayerStatus,
     /// The End flash: its intensity, 0..1 (0 outside the End), and its direction from the
@@ -191,7 +142,6 @@ impl Default for PlayerStatus {
     /// A scripted clock (`screenshot-sequence`): taken before `still_ticks` and the wall
     /// clock, and smoothed values move by its `delta`.
     pub frame_timing: Option<FrameTiming>,
->>>>>>> c666da0c
 }
 
 /// One frame of a scripted pack clock: the frame's number from 1, the seconds since frame 1,
@@ -431,38 +381,13 @@ pub const NAMES: &[&str] = &[
     "playerLookVector",
     "playerBodyVector",
     "firstPersonCamera",
-<<<<<<< HEAD
-    "endFlashIntensity",
-    "endFlashPosition",
-    "bedrockLevel",
-    "cloudHeight",
-    "isRightHanded",
-    "dhNearPlane",
-    "dhFarPlane",
-    "dhRenderDistance",
-    "currentPlayerArmor",
-    "maxBlindnessDarkness",
-    "isEyeInCave",
-    "lightningBoltPosition",
-    "normalMatrix",
-    "isNether",
-    "is_on_ground",
-    "heightLimit",
-    "logicalHeightLimit",
-    "hasSkylight",
-    "hasCeiling",
-=======
->>>>>>> c666da0c
     "currentPlayerHealth",
     "maxPlayerHealth",
     "currentPlayerHunger",
     "maxPlayerHunger",
     "currentPlayerAir",
     "maxPlayerAir",
-<<<<<<< HEAD
-=======
     "currentPlayerArmor",
->>>>>>> c666da0c
     "maxPlayerArmor",
     "isSpectator",
     "isRiding",
@@ -473,12 +398,8 @@ pub const NAMES: &[&str] = &[
     "is_invisible",
     "is_sneaking",
     "is_sprinting",
-<<<<<<< HEAD
-    "isElytraFlying",
-=======
     "endFlashIntensity",
     "endFlashPosition",
->>>>>>> c666da0c
     "ambientLight",
     "playerMood",
     "constantMood",
@@ -487,24 +408,6 @@ pub const NAMES: &[&str] = &[
     "entityId",
     "blockEntityId",
     "entityColor",
-<<<<<<< HEAD
-    "cloudTime",
-    GBUFFERS_FOG_MODE,
-    GBUFFERS_FOG_SHAPE,
-    GBUFFERS_CENTER_DEPTH,
-    "farPlane",
-    "dhProjection",
-    "dhPreviousProjection",
-    "dhProjectionInverse",
-    "sunColor",
-    "nsunColor",
-    "sunIntensity",
-    "moonIntensity",
-    "skyIntensity",
-    "skyIntensityNight",
-];
-
-=======
     GBUFFERS_FOG_MODE,
     GBUFFERS_FOG_SHAPE,
     GBUFFERS_CENTER_DEPTH,
@@ -579,7 +482,6 @@ pub const NAMES: &[&str] = &[
 /// What programs that draw the game's geometry (gbuffers, shadow) read as `fogMode`,
 /// `fogShape` and `centerDepthSmooth`: no GLSL name can hold a dot, so no pack reads these
 /// directly.
->>>>>>> c666da0c
 const GBUFFERS_FOG_MODE: &str = "gbuffers.fogMode";
 const GBUFFERS_FOG_SHAPE: &str = "gbuffers.fogShape";
 const GBUFFERS_CENTER_DEPTH: &str = "gbuffers.centerDepthSmooth";
@@ -1040,11 +942,6 @@ impl FrameUniforms {
             pack_projection(frame.fov_degrees, aspect, frame.depth_far);
         let first_frame = self.previous.is_none();
         let (previous_exact, previous_view, previous_projection) =
-<<<<<<< HEAD
-            self.previous
-                .unwrap_or((frame.camera, view, projection));
-        let previous_camera = previous_exact.as_vec3();
-=======
             self.previous.unwrap_or((frame.camera, view, projection));
         // Rebase both frames before converting to f32. A change of origin must not
         // show up in the motion vector used by the pack's temporal reprojection.
@@ -1052,7 +949,6 @@ impl FrameUniforms {
         self.camera_origin = wrap;
         let camera = (frame.camera - wrap).as_vec3();
         let previous_camera = (previous_exact - wrap).as_vec3();
->>>>>>> c666da0c
         self.previous = Some((frame.camera, view, projection));
         // The camera's whole blocks and the rest, exact however far from the origin.
         let whole = |p: glam::DVec3| p.floor();
@@ -1261,71 +1157,6 @@ impl FrameUniforms {
                 "heldItemId2" => Value::i(&[inputs.held_items[1]]),
                 "heldBlockLightValue" => Value::i(&[inputs.held_light[0]]),
                 "heldBlockLightValue2" => Value::i(&[inputs.held_light[1]]),
-<<<<<<< HEAD
-                "endFlashIntensity" => Value::f(&[0.0]),
-                "endFlashPosition" => Value::f(&[0.0, 100.0, 0.0]),
-                "bedrockLevel" => Value::i(&[-64]),
-                "cloudHeight" => Value::f(&[192.0]),
-                "isRightHanded" => Value::i(&[1]),
-                "dhNearPlane" => Value::f(&[frame.depth_far * 0.5]),
-                "dhFarPlane" => Value::f(&[frame.depth_far * 4.0]),
-                "dhRenderDistance" => Value::i(&[frame.depth_far as i32]),
-                "currentPlayerArmor" => Value::f(&[(inputs.status.armor / 50.0).clamp(0.0, 1.0)]),
-                "maxPlayerArmor" => Value::f(&[50.0]),
-                "currentPlayerHealth" => {
-                    let h = if inputs.status.spectator || inputs.status.max_health <= 0.0 || inputs.status.health <= 0.0 {
-                        1.0
-                    } else {
-                        (inputs.status.health / inputs.status.max_health).clamp(0.05, 1.0)
-                    };
-                    Value::f(&[h])
-                }
-                "maxPlayerHealth" => Value::f(&[inputs.status.max_health.max(20.0)]),
-                "currentPlayerHunger" => Value::f(&[(inputs.status.food / 20.0).clamp(0.0, 1.0)]),
-                "maxPlayerHunger" => Value::f(&[20.0]),
-                "currentPlayerAir" => Value::f(&[(inputs.status.air / 300.0).clamp(0.0, 1.0)]),
-                "maxPlayerAir" => Value::f(&[300.0]),
-                "isSpectator" => Value::i(&[i32::from(inputs.status.spectator)]),
-                "isRiding" => Value::i(&[i32::from(inputs.status.riding)]),
-                "feetInWater" => Value::i(&[i32::from(inputs.status.feet_in_water)]),
-                "inSwimmingAnimation" => Value::i(&[i32::from(inputs.status.swimming)]),
-                "is_burning" => Value::i(&[i32::from(inputs.status.burning)]),
-                "is_hurt" => Value::i(&[i32::from(inputs.status.hurt)]),
-                "is_invisible" => Value::i(&[i32::from(inputs.status.invisible || inputs.status.spectator)]),
-                "is_sneaking" => Value::i(&[i32::from(inputs.status.sneaking)]),
-                "is_sprinting" => Value::i(&[i32::from(inputs.status.sprinting)]),
-                "isElytraFlying" => Value::i(&[i32::from(inputs.status.elytra_flying)]),
-                "ambientLight" => Value::f(&[if inputs.biome_category == 16 { 0.1 } else { 0.0 }]),
-                "playerMood" | "constantMood" => Value::f(&[0.0]),
-                "centerDepthSmooth" => Value::f(&[0.5]),
-                "alphaTestRef" => Value::f(&[0.1]),
-                "entityId" => Value::i(&[0]),
-                "blockEntityId" => Value::i(&[-1]),
-                "entityColor" => Value::f(&[0.0; 4]),
-                "cloudTime" => Value::f(&[(seconds * 0.6) % 3600.0]),
-                GBUFFERS_FOG_MODE => Value::i(&[9729]),
-                GBUFFERS_FOG_SHAPE => Value::i(&[1]),
-                GBUFFERS_CENTER_DEPTH => Value::f(&[0.0]),
-                "farPlane" => Value::f(&[frame.depth_far.max(frame.detail_distance)]),
-                "dhProjection" => m4(projection),
-                "dhPreviousProjection" => m4(previous_projection),
-                "dhProjectionInverse" => m4(projection.inverse()),
-                "sunColor" => Value::f(&if day { [1.0, 0.95, 0.85] } else { [0.15, 0.2, 0.35] }),
-                "nsunColor" => Value::f(&[1.0, 0.95, 0.85]),
-                "sunIntensity" => Value::f(&[if day { 1.0 } else { 0.0 }]),
-                "moonIntensity" => Value::f(&[if day { 0.0 } else { 1.0 }]),
-                "skyIntensity" => Value::f(&[if day { 1.0 } else { 0.15 }]),
-                "skyIntensityNight" => Value::f(&[if day { 0.0 } else { 1.0 }]),
-                "maxBlindnessDarkness" => Value::f(&[inputs.blindness.max(frame.darkness.0)]),
-                "isEyeInCave" => Value::i(&[i32::from(eye[1] < 4.0 && frame.camera.y < 60.0)]),
-                "lightningBoltPosition" => Value::f(&[0.0, 10000.0, 0.0, 0.0]),
-                "normalMatrix" => m4(view),
-                "isNether" => Value::i(&[i32::from(inputs.biome_category == 16)]),
-                "is_on_ground" => Value::i(&[1]),
-                "heightLimit" | "logicalHeightLimit" => Value::i(&[384]),
-                "hasSkylight" => Value::i(&[i32::from(inputs.biome_category != 16 && inputs.biome_category != 8)]),
-                "hasCeiling" => Value::i(&[i32::from(inputs.biome_category == 16)]),
-=======
                 "isElytraFlying" => Value::i(&[inputs.elytra_flying as i32]),
                 "cloudHeight" => Value::f(&[inputs.cloud_height]),
                 "bossBattle" => Value::i(&[inputs.boss_battle]),
@@ -1334,7 +1165,6 @@ impl FrameUniforms {
                 "ambientLight" => Value::f(&[inputs.ambient_light]),
                 // Iris 1.11.7 gave both the same value in every scene measured.
                 "playerMood" | "constantMood" => Value::f(&[inputs.mood]),
->>>>>>> c666da0c
                 // renderStage is NONE outside gbuffers draws.
                 _ => status_value(name, inputs).unwrap_or(Value::i(&[0])),
             }
@@ -1452,20 +1282,6 @@ fn components(name: &str) -> usize {
         | "shadowLightPosition"
         | "fogColor"
         | "skyColor"
-<<<<<<< HEAD
-        | "endFlashPosition"
-        | "sunColor"
-        | "nsunColor" => 3,
-        "lightningBoltPosition" | "entityColor" => 4,
-        "eyeBrightness" | "eyeBrightnessSmooth" | "atlasSize" => 2,
-        n if n == "normalMatrix"
-            || n.starts_with("gbuffer")
-            || n.starts_with("dh") && n.contains("Projection")
-            || n.starts_with("shadow") && n != "shadowAngle" =>
-        {
-            16
-        }
-=======
         | "endFlashPosition" => 3,
         "eyeBrightness" | "eyeBrightnessSmooth" | "atlasSize" | "screenSize" | "fsrScreenSize" => 2,
         "entityColor" | "lightningBoltPosition" => 4,
@@ -1474,7 +1290,6 @@ fn components(name: &str) -> usize {
         n if n.starts_with("horizonDynamicLight") && n != "horizonDynamicLightCount" => 4,
         n if n.starts_with("horizonWaterPatch") && n != "horizonWaterPatchCount" => 4,
         n if n.starts_with("gbuffer") || n.starts_with("shadow") && n != "shadowAngle" => 16,
->>>>>>> c666da0c
         _ => 1,
     }
 }

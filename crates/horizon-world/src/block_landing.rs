@@ -443,14 +443,8 @@ impl BlockLandingRegistry {
                     if allowed {
                         let (width, height) = world.entity_dimensions();
                         if width * width * height > 0.512f32
-<<<<<<< HEAD
-                            && world
-                                .trample_allowed(position, distance)
-                                .map_err(LandingError::World)?
-=======
                             && !world.cancel_farmland_trample(position, state, distance)
                             && !world.template_suppressed(state)
->>>>>>> c666da0c
                         {
                             let next = push_entities_up(world, state, base, position)
                                 .map_err(LandingError::Push)?;

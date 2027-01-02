@@ -155,12 +155,9 @@ pub(crate) fn feature(v: &Value, report: &mut Report) -> Value {
     let mut v = Value::Object(n);
     states(&mut v);
     nested(&mut v, report);
-<<<<<<< HEAD
-=======
     if t == "tree" {
         tree_soil(&mut v);
     }
->>>>>>> c666da0c
     crate::lithostitched::weighted_selector(&mut v);
     v
 }

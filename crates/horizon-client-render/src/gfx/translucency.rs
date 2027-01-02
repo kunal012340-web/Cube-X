@@ -101,40 +101,13 @@ fn fits_compact(centers: &[[f32; 3]]) -> bool {
 
 #[derive(Default)]
 pub struct Sorter {
-<<<<<<< HEAD
-    order: Vec<u64>,
-    scratch: Vec<u64>,
-=======
     keys: Vec<u64>,
     radix_a: Vec<(u32, u32)>,
     radix_b: Vec<(u32, u32)>,
->>>>>>> c666da0c
     indices: Vec<u32>,
 }
 impl Sorter {
     pub fn sort(&mut self, centers: &[[f32; 3]], camera: [f32; 3]) -> &[u32] {
-<<<<<<< HEAD
-        self.order.clear();
-        self.order.extend(centers.iter().enumerate().map(|(i, c)| {
-            let [x, y, z] = std::array::from_fn(|j| camera[j] - c[j]);
-            // JOML associates x*x + (y*y + z*z), which matters for rounded ties.
-            sort_key(x * x + (y * y + z * z), i as u32)
-        }));
-        // Stable distance ties without per-sort allocation after warm-up.
-        if self.order.len() < 2048 {
-            self.order.sort_unstable();
-        } else if !self.order.is_sorted() {
-            if self.order.windows(2).all(|p| p[0] > p[1]) {
-                self.order.reverse();
-            } else {
-                radix_distance_sort(&mut self.order, &mut self.scratch);
-            }
-        }
-        self.indices.clear();
-        for &key in &self.order {
-            let v = (key as u32) * 4;
-            self.indices.extend([v, v + 1, v + 2, v + 2, v + 3, v]);
-=======
         self.sort_by_dist(centers, |c| {
             let dx = camera[0] - c[0];
             let dy = camera[1] - c[1];
@@ -244,10 +217,21 @@ impl Sorter {
             let v = quad * 4;
             self.indices
                 .extend_from_slice(&[v, v + 1, v + 2, v + 2, v + 3, v]);
->>>>>>> c666da0c
         }
         &self.indices
     }
+}
+
+enum Centers {
+    /// Flat single-plane horizontal surface (e.g., ocean water): identity order
+    /// is emitted once on first visibility and never re-sorted. Zero per-quad RAM.
+    Coplanar(u32),
+    /// Section-local dyadic coordinates in `[-8.0, 23.99951171875]` where every coordinate
+    /// round-trips bit-exact through `decode_compact(encode_compact(v)) == v`, 6 B/quad.
+    Compact(Box<[[u16; 3]]>),
+    /// Full-precision coordinates for out-of-range geometry (LOD tiles, overhanging models)
+    /// or non-dyadic centers (e.g., flowing fluid heights `k / 9` and epsilon offsets).
+    Full(Box<[[f32; 3]]>),
 }
 // Four stable byte passes over the distance word. Input indices already
 // ascend, so ties retain mesh order without sorting the index word.
@@ -286,18 +270,6 @@ fn sort_key(distance: f32, index: u32) -> u64 {
         bits ^ 0x8000_0000
     };
     (u64::from(!ascending) << 32) | u64::from(index)
-}
-
-enum Centers {
-    /// Flat single-plane horizontal surface (e.g., ocean water): identity order
-    /// is emitted once on first visibility and never re-sorted. Zero per-quad RAM.
-    Coplanar(u32),
-    /// Section-local dyadic coordinates in `[-8.0, 23.99951171875]` where every coordinate
-    /// round-trips bit-exact through `decode_compact(encode_compact(v)) == v`, 6 B/quad.
-    Compact(Box<[[u16; 3]]>),
-    /// Full-precision coordinates for out-of-range geometry (LOD tiles, overhanging models)
-    /// or non-dyadic centers (e.g., flowing fluid heights `k / 9` and epsilon offsets).
-    Full(Box<[[f32; 3]]>),
 }
 
 pub struct SortState {

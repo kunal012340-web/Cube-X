@@ -1057,30 +1057,6 @@ impl Chat {
         let visible = total
             .saturating_sub(self.scroll)
             .min(self.lines_per_page(focused));
-<<<<<<< HEAD
-        if visible == 0
-            || (!focused
-                && !self.lines[self.scroll..self.scroll + visible]
-                    .iter()
-                    .any(|line| time_alpha(ticks, line.added) > 1.0e-5))
-        {
-            return Vec::new();
-        }
-        let mut lines = Vec::with_capacity(visible);
-        for i in (0..visible).rev() {
-            let line = &self.lines[i + self.scroll];
-            let alpha = alpha_of(line);
-            if alpha > 1.0e-5 {
-                lines.push((i, line, alpha));
-            }
-        }
-        let mut out = Vec::with_capacity(lines.len() * 2 + 5);
-        out.push(GuiDraw::Push(vec![
-            PoseOp::Scale(scale, scale),
-            PoseOp::Translate(4.0, 0.0),
-        ]));
-        for &(i, _, alpha) in &lines {
-=======
         let lines: Vec<(usize, &Line, f32, f32)> = (0..visible)
             .rev()
             .map(|i| (i, &self.lines[i + self.scroll]))
@@ -1095,7 +1071,6 @@ impl Chat {
             PoseOp::Translate(4.0, 0.0),
         ])];
         for &(i, _, alpha, slide) in &lines {
->>>>>>> c666da0c
             let bottom = chat_bottom - i as i32 * entry_height;
             if slide != 0.0 {
                 out.push(GuiDraw::Push(vec![PoseOp::Translate(slide, 0.0)]));
@@ -1226,18 +1201,6 @@ impl Chat {
     }
     /// Draws [`Chat::layout`] into the HUD batch, and with the chat screen
     /// open the restricted prompt above the lines.
-<<<<<<< HEAD
-    pub fn draw(&self, batch: &mut HudBatch, atlas: &HudAtlas, ticks: u64, focused: bool) {
-        if !self.lines.is_empty() {
-            let draws = self.layout(batch.height as i32, ticks, focused);
-            if !draws.is_empty() {
-                hud_layout::paint(batch, atlas, &draws);
-            }
-        }
-        if focused && self.abilities.any_restriction() {
-            let prompt = self.restricted_prompt(&atlas.font, batch.height as i32);
-            hud_layout::paint(batch, atlas, &prompt);
-=======
     pub fn draw(&self, batch: &mut HudBatch, atlas: &HudAtlas, ticks: f32, focused: bool) {
         self.draw_at(batch, atlas, ticks, focused, [0.0; 2]);
     }
@@ -1276,7 +1239,6 @@ impl Chat {
                 batch,
                 self.search_prompt(&atlas.font, batch.height as i32, row),
             );
->>>>>>> c666da0c
         }
     }
     /// `ChatComponent.extractRenderState` for `FOREGROUND_RESTRICTED`: a

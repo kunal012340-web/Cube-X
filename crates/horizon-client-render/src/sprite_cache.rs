@@ -61,7 +61,7 @@ pub(crate) struct SpriteCache {
 impl SpriteCache {
     /// The cache of `root`: its stored entries when still valid, else empty.
     /// `None` when the textures cannot be fingerprinted (no caching then).
-<<<<<<< HEAD
+<<<<<<< OURS
     pub fn open(root: &Path) -> Option<Self> {
         let fingerprint = fingerprint(root)?;
         #[cfg(not(target_os = "android"))]
@@ -78,6 +78,12 @@ impl SpriteCache {
         };
         let entries = fs::read(&path)
             .ok()
+||||||| BASE
+    pub fn open(root: &Path) -> Option<Self> {
+        let fingerprint = fingerprint(root)?;
+        let path = root.join(FILE);
+        let entries = fs::read(&path)
+            .ok()
 =======
     pub fn open(root: &ResourceRoot) -> Option<Self> {
         let fingerprint = root
@@ -86,7 +92,7 @@ impl SpriteCache {
         fs::create_dir_all(root.cache()).ok()?;
         let path = root.cache().join(FILE);
         let entries = read_cache(&path)
->>>>>>> c666da0c
+>>>>>>> THEIRS
             .and_then(|bytes| parse(&bytes, fingerprint))
             .unwrap_or_default();
         let bytes = entries.iter().map(|(n, d)| entry_bytes(n, d)).sum();

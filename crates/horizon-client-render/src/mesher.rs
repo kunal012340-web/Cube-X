@@ -38,8 +38,6 @@ use horizon_world::{
     fluid::{FluidKind, FluidState},
     registry::BlockStateId,
 };
-<<<<<<< HEAD
-=======
 pub use mod_geometry::{ModelData, has_section_geometry, register_section_geometry};
 use mod_tint::ModLayer;
 pub use mod_tint::{
@@ -48,7 +46,6 @@ pub use mod_tint::{
 };
 #[cfg(test)]
 pub(crate) use sides::sort_tinted;
->>>>>>> c666da0c
 pub use sides::{Part, Sides, group_parts};
 use std::sync::Arc;
 
@@ -1792,14 +1789,6 @@ impl Padded {
         self.blocks.resize(P * P * P, 0);
         self.light.resize(P * P * P, 0);
         let (blocks, light) = (&mut self.blocks, &mut self.light);
-<<<<<<< HEAD
-        let center_chunk = region[1][1];
-        let base_y = center_chunk.map_or(MIN_Y, Chunk::min_y) + sy * 16;
-        // The section itself is unpacked in one pass; the border cells of the
-        // neighbouring sections are read one by one.
-        if let Some(section) = center_chunk.map(|c| &c.sections[sy as usize]) {
-            section.unpack(own);
-=======
         let base_y = region[1][1].map_or(MIN_Y, Chunk::min_y) + sy * 16;
         // The section itself is unpacked in one pass and copied row by row;
         // the border cells of the neighbouring sections are read in runs, from
@@ -1807,44 +1796,11 @@ impl Padded {
         let center = region[1][1];
         if let Some(c) = center {
             c.sections[sy as usize].unpack(own);
->>>>>>> c666da0c
         } else {
             own.fill(0);
         }
         for y in -B..16 + B {
             let wy = base_y + y;
-<<<<<<< HEAD
-            let in_y = (0..16).contains(&y);
-            let y_base = ((y + B) as usize) * P;
-            for z in -B..16 + B {
-                let in_yz = in_y && (0..16).contains(&z);
-                let row = &region[((z + 16) >> 4) as usize];
-                let lz = z & 15;
-                let row_idx = (y_base + (z + B) as usize) * P;
-                for x in -B..16 + B {
-                    let i = row_idx + (x + B) as usize;
-                    if let Some(c) = row[((x + 16) >> 4) as usize] {
-                        let lx = x & 15;
-                        blocks[i] = if in_yz && (0..16).contains(&x) {
-                            own[(y << 8 | z << 4 | x) as usize]
-                        } else {
-                            c.get(lx, wy, lz)
-                        };
-                        light[i] = c.light(lx, wy, lz);
-                    } else if let Some(c) = center_chunk {
-                        // A neighbour not loaded continues this chunk's edge
-                        // column. As lit air, the outermost chunks' water drew
-                        // a wall toward it (fluids show both sides), a light
-                        // sheet in the water where far terrain carries on.
-                        // Vanilla draws no chunk without its neighbours.
-                        let (ex, ez) = (x.clamp(0, 15), z.clamp(0, 15));
-                        blocks[i] = c.get(ex, wy, ez);
-                        light[i] = c.light(ex, wy, ez);
-                    } else {
-                        blocks[i] = 0;
-                        light[i] = 0xF0;
-                    }
-=======
             // Where each chunk column's cells of this layer come from, found once.
             let sources: [[Source; 3]; 3] = std::array::from_fn(|rz| {
                 std::array::from_fn(|rx| match region[rz][rx] {
@@ -2036,7 +1992,6 @@ fn row_masks_match_cell_definition() {
                         && cell(x, py, pz + 1);
                     assert_eq!((open[y * 16 + z] >> (x - B as usize)) & 1 != 0, !occupied);
                     assert_eq!((hidden[y * 16 + z] >> (x - B as usize)) & 1 != 0, enclosed);
->>>>>>> c666da0c
                 }
             }
         }
@@ -2054,12 +2009,19 @@ mod reuse_tests;
 mod tint_tests;
 /// Set on a terrain vertex's sprite layer when its texture alpha must be ignored.
 pub const OPAQUE_LAYER: u16 = 1 << 15;
-<<<<<<< HEAD
+<<<<<<< OURS
 /// The bits of `TerrainVertex::color`'s alpha byte that hold how brightly its face shines
 /// in HDR output (`gfx/hdr.rs`): 15 minus the tier, plus 4 for one that shines all over
 /// (`WHOLE`), so the usual 0xFF means none. The byte's high nibble carries the quad's face
 /// (`fluid_face` adds the fluid marker); the shaders ignore the vertex alpha, so both
 /// travel to the material stage untouched.
+pub const EMISSION_BITS: u32 = 0x0F00_0000;
+||||||| BASE
+/// The bits of `TerrainVertex::color`'s alpha byte that hold how brightly its face shines
+/// in HDR output (`gfx/hdr.rs`): 15 minus the tier, plus 4 for one that shines all over
+/// (`WHOLE`), so the usual 0xFF means none. The byte's high nibble carries the fluid face
+/// flags (`fluid_face`); the shaders ignore the vertex alpha, so both travel to the
+/// material stage untouched.
 pub const EMISSION_BITS: u32 = 0x0F00_0000;
 =======
 /// `TerrainVertex::color`'s alpha byte, stored inverted so the usual 0xFF means nothing: bits
@@ -2071,7 +2033,7 @@ pub const EMISSION_BITS: u32 = 0x0F00_0000;
 pub const TIER_BITS: u32 = 0x0700_0000;
 pub const FLUID_BIT: u32 = 0x0800_0000;
 pub const LEVEL_BITS: u32 = 0xF000_0000;
->>>>>>> c666da0c
+>>>>>>> THEIRS
 /// HDR tiers, by the kind of light rather than its level: a candle's flame is as bright as
 /// a torch's, it only lights less around it. 0 stays as in SDR.
 pub const LOW: u8 = 1;
@@ -2095,19 +2057,6 @@ pub fn emitting(color: u32, tier: u8) -> u32 {
     debug_assert!(code < 8, "tier {tier} doesn't fit a terrain vertex");
     color & !(TIER_BITS | FLUID_BIT) | u32::from(15 - code) << 24
 }
-<<<<<<< HEAD
-/// The high nibble of `TerrainVertex::color`'s alpha byte: the quad's face (`Direction`
-/// as usize, 0 to 5), with 0x8 added on a fluid quad. `terrain.wgsl` reads only the low
-/// nibble (the emission); the material stage of Horizon's own packs reads the high nibble
-/// (`gfx/native_material.rs`) and the non-flat atlas decode reads the face
-/// (`gfx/pack_atlas.rs`); whether the fluid is water or lava follows from the pass that
-/// draws it.
-pub const FLUID_FACE_BITS: u32 = 0xF000_0000;
-/// `color` marked as a fluid quad of face `face` (`Direction` as usize, 0 to 5).
-pub fn fluid_face(color: u32, face: usize) -> u32 {
-    debug_assert!(face < 6);
-    color & !FLUID_FACE_BITS | 0x8000_0000 | (face as u32) << 28
-=======
 /// `color` marked as giving off light `level` (0..15).
 pub fn giving_off(color: u32, level: u8) -> u32 {
     color & !LEVEL_BITS | u32::from(15 - level.min(15)) << 28
@@ -2130,7 +2079,6 @@ pub fn for_shaders_format(color: u32, fluid_face: Option<usize>) -> u32 {
             color & !LEVEL_BITS | (8 | face as u32) << 28
         }
     }
->>>>>>> c666da0c
 }
 /// The HDR tier of block `name` (no namespace), which emits light `level`.
 pub fn hdr_tier(name: &str, level: u8) -> u8 {
@@ -2909,38 +2857,6 @@ impl Mesher<'_> {
                     }
                     let cell = row + xi;
                     let state = &info[id as usize];
-<<<<<<< HEAD
-                    if state.block_entity {
-                        out.block_entities
-                            .push(([center.x * 16 + x, base_y + y, center.z * 16 + z], id));
-                    }
-                    if state.emission > 0 {
-                        out.lights
-                            .push(([center.x * 16 + x, base_y + y, center.z * 16 + z], id));
-                    }
-                    let block_opaque = |s: &Info| s.solid || (!self.cutout_leaves && s.leaves);
-                    if block_opaque(state)
-                        && Direction::ALL.iter().all(|d| {
-                            let [dx, dy, dz] = d.normal();
-                            block_opaque(&info[pad.blocks[pi(x + dx, y + dy, z + dz)] as usize])
-                        })
-                    {
-                        continue;
-                    }
-                    // Cull buried interior leaf blocks surrounded on all 6 sides by leaves or
-                    // solid blocks so dense tree canopies do not emit thousands of hidden layers.
-                    if self.cutout_leaves
-                        && state.leaves
-                        && Direction::ALL.iter().all(|d| {
-                            let [dx, dy, dz] = d.normal();
-                            let ni = &info[pad.blocks[pi(x + dx, y + dy, z + dz)] as usize];
-                            ni.solid || ni.leaves
-                        })
-                    {
-                        continue;
-                    }
-=======
->>>>>>> c666da0c
                     if state.fluid.kind() != FluidKind::Empty {
                         let blocks = &pad.blocks;
                         // Fast path: a fluid cell surrounded on all 6 sides by the exact
@@ -3080,44 +2996,6 @@ impl Mesher<'_> {
                         ],
                         None => [x as f32, y as f32, z as f32],
                     };
-<<<<<<< HEAD
-                    let mut visible = [false; 6];
-                    let mut force_opaque_face = [false; 6];
-                    for d in Direction::ALL {
-                        let [dx, dy, dz] = d.normal();
-                        let neighbor = pad.blocks[pi(x + dx, y + dy, z + dz)];
-                        let other = &info[neighbor as usize];
-                        if state.leaves && other.leaves {
-                            if !self.cutout_leaves {
-                                visible[d as usize] = false;
-                                continue;
-                            }
-                            let other_surrounded = Direction::ALL.iter().all(|nd| {
-                                let [nx, ny, nz] = nd.normal();
-                                let ni = &info[pad.blocks[pi(x + dx + nx, y + dy + ny, z + dz + nz)]
-                                    as usize];
-                                ni.solid || ni.leaves
-                            });
-                            if other_surrounded {
-                                // Boundary between the outer cutout leaf shell and the buried
-                                // canopy core: render as opaque so looking through outer leaf
-                                // holes shows tinted foliage while Early-Z/FPK kills overdraw.
-                                visible[d as usize] = true;
-                                force_opaque_face[d as usize] = true;
-                            } else {
-                                // Shared seam between two outer-shell leaf blocks: cull internal
-                                // double-faces while keeping all outer air-facing sides cutout.
-                                visible[d as usize] = false;
-                            }
-                            continue;
-                        }
-                        visible[d as usize] = self
-                            .visibility
-                            .should_render_face(BlockStateId(id), BlockStateId(neighbor), d, true)
-                            .unwrap_or(true);
-                    }
-                    for model in &models {
-=======
                     let interior_leaf = state.leaves
                         && self.leaf_culling.is_interior()
                         && leaf.interior(self.leaf_culling, x, y, z);
@@ -3135,7 +3013,6 @@ impl Mesher<'_> {
                         let Some(model) = catalog.model_by_slot(slot) else {
                             continue;
                         };
->>>>>>> c666da0c
                         for face in &model.faces {
                             if face
                                 .quad
@@ -3144,14 +3021,6 @@ impl Mesher<'_> {
                             {
                                 continue;
                             }
-<<<<<<< HEAD
-                            let force_opaque = (!self.cutout_leaves && state.leaves)
-                                || face
-                                    .quad
-                                    .cull
-                                    .is_some_and(|d| force_opaque_face[d as usize]);
-                            self.face(
-=======
                             let side = ground.and_then(|(rules, mode, ground)| {
                                 let facing = face.quad.cull?;
                                 if facing != face.quad.facing
@@ -3201,7 +3070,6 @@ impl Mesher<'_> {
                                 }
                             }
                             self.face_with_tint(
->>>>>>> c666da0c
                                 pad,
                                 &mut tints,
                                 &mut tint0,
@@ -3211,15 +3079,10 @@ impl Mesher<'_> {
                                 origin,
                                 face,
                                 ao,
-<<<<<<< HEAD
-                                state,
-                                force_opaque,
-=======
                                 (id, state),
                                 world,
                                 interior_leaf,
                                 side.map(|(_, side)| side),
->>>>>>> c666da0c
                             );
                         }
                     }
@@ -3250,10 +3113,6 @@ impl Mesher<'_> {
         origin: [f32; 3],
         face: &BakedFace,
         ao: bool,
-<<<<<<< HEAD
-        state: &Info,
-        force_opaque: bool,
-=======
         (id, state): (u32, &Info),
         world: BlockPos,
         interior_leaf: bool,
@@ -3290,7 +3149,6 @@ impl Mesher<'_> {
         world: BlockPos,
         interior_leaf: bool,
         better_grass: Option<crate::better_grass::Side>,
->>>>>>> c666da0c
     ) {
         let q = &face.quad;
         // A quad's own light (a model's glowing part) may raise the tier; whether it
@@ -3464,20 +3322,6 @@ impl Mesher<'_> {
             };
             TerrainVertex::packed_uv(
                 [p[0] + origin[0], p[1] + origin[1], p[2] + origin[2]],
-<<<<<<< HEAD
-                q.uv[i],
-                // Opaque leaves (forceOpaque) and quads over opaque texels draw in the
-                // solid layer: no alpha cutout (a dirt path's side skips its clear top row).
-                if (face.opaque && !face.translucent) || force_opaque {
-                    face.layer as u16 | OPAQUE_LAYER
-                } else {
-                    face.layer as u16
-                },
-                (emitting(pack_rgb(rgb), tier) & !FLUID_FACE_BITS)
-                    | (((q.facing as u32) & 0x7) << 28),
-                pack_coords(lighting::with_emission(coords[i], q.light_emission)),
-            ));
-=======
                 uv,
                 0,
                 color,
@@ -3571,7 +3415,6 @@ impl Mesher<'_> {
                     self.quad_as(out, false, tile, piece, false, tint, look);
                 }
             }
->>>>>>> c666da0c
         }
     }
     /// One terrain quad with sprite `tile`, in the pass its alpha needs (`force_solid`: no

@@ -708,24 +708,11 @@ impl Oit {
         pack_lightmap: bool,
         wants: [bool; 3],
     ) {
-<<<<<<< HEAD
-        let [a, b] = projection_terms(projection);
-        queue.write_buffer(&self.uniform, 0, bytemuck::cast_slice(&[a, b, 0.0, 0.0]));
-        let [mask, clouds] = wants;
-        if let Some(t) = self.targets.as_mut().filter(|t| t.size == size) {
-            if mask && t.terrain_depth.is_none() {
-                t.terrain_depth = Some(Depth::new(device, "OIT terrain depth", size));
-            }
-            if clouds && t.cloud_depth.is_none() {
-                t.cloud_depth = Some(Depth::new(device, "OIT cloud depth", size));
-            }
-=======
         let [p0, p1] = projection_terms(projection);
         let terms = [p0, p1, f32::from(u8::from(pack_lightmap)), 0.0];
         uploads.buffer(encoder, &self.uniform, 0, bytemuck::cast_slice(&terms));
         let [mask, clouds, weather] = wants;
         let Some(t) = self.targets.as_mut() else {
->>>>>>> c666da0c
             return;
         };
         let size = t.size;
@@ -873,24 +860,6 @@ impl Oit {
             }
         };
         let [c0, c1] = &t.views.coefficients;
-<<<<<<< HEAD
-        let culled = &t.views.culled;
-        let bounds_first = [attachment(&t.views.bounds, wgpu::LoadOp::Clear(BOUNDS_CLEAR))];
-        let bounds_feat = [attachment(&t.views.bounds, load)];
-        let bounds_then = [attachment(culled, load)];
-        let trans_first = [attachment(c0, clear), attachment(c1, clear)];
-        let trans_then = [attachment(c0, load), attachment(c1, load)];
-        let accum_first = [attachment(&t.views.accumulated, clear)];
-        let accum_then = [attachment(&t.views.accumulated, load)];
-        let stages: [(
-            Stage,
-            &str,
-            &wgpu::BindGroup,
-            &[Option<wgpu::RenderPassColorAttachment<'_>>],
-            &[Option<wgpu::RenderPassColorAttachment<'_>>],
-            &[Option<wgpu::RenderPassColorAttachment<'_>>],
-        ); 3] = [
-=======
         let bounds_clear = [attachment(
             &t.views.bounds,
             wgpu::LoadOp::Clear(BOUNDS_CLEAR),
@@ -918,43 +887,28 @@ impl Oit {
             });
         }
         for (stage, label, group, cleared, loaded) in [
->>>>>>> c666da0c
             (
                 Stage::DepthBounds,
                 "OIT depth bounds",
                 &t.alone,
-<<<<<<< HEAD
-                &bounds_first,
-                &bounds_feat,
-                // The clouds' bounds join the culled ones.
-                &bounds_then,
-=======
                 bounds_clear.as_slice(),
                 bounds_load.as_slice(),
->>>>>>> c666da0c
             ),
             (
                 Stage::Transmittance,
                 "OIT transmittance",
                 &t.sampled,
-<<<<<<< HEAD
-                &trans_first,
-                &trans_then,
-                &trans_then,
-=======
                 transmittance_clear.as_slice(),
                 transmittance_load.as_slice(),
->>>>>>> c666da0c
             ),
             (
                 Stage::Accumulate,
                 "OIT accumulate",
                 &t.accumulate,
-<<<<<<< HEAD
-                &accum_first,
-                &accum_then,
-                &accum_then,
+                accumulate_clear.as_slice(),
+                accumulate_load.as_slice(),
             ),
+<<<<<<< OURS
         ];
         // When no boat water mask is active, terrain_depth and depth are the exact same
         // TextureView, so features draw inside the same RenderPass to avoid 3 full-screen
@@ -993,10 +947,43 @@ impl Oit {
             }
             if stage == Stage::DepthBounds {
                 self.execute_depth_bounds_cull(encoder, t, depth);
+||||||| BASE
+        ] {
+            {
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some(label),
+                    color_attachments: &first,
+                    depth_stencil_attachment: read_only(terrain_depth),
+                    ..Default::default()
+                });
+                pass.set_bind_group(GROUP, group, &[]);
+                draw(&mut pass, stage);
+            }
+            if let Some(features) = extras.features {
+                // Over the world's own depth, even where a water mask patched
+                // the terrain's: the masks only hide water.
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some(label),
+                    color_attachments: &[attachment(
+                        match stage {
+                            Stage::DepthBounds => &t.views.bounds,
+                            Stage::Transmittance => c0,
+                            Stage::Accumulate => &t.views.accumulated,
+                        },
+                        load,
+                    )]
+                    .into_iter()
+                    .chain((stage == Stage::Transmittance).then(|| attachment(c1, load)))
+                    .collect::<Vec<_>>(),
+                    depth_stencil_attachment: read_only(depth),
+                    ..Default::default()
+                });
+                pass.set_bind_group(GROUP, group, &[]);
+                features(&mut pass, stage);
+            }
+            if stage == Stage::DepthBounds {
+                self.execute_depth_bounds_cull(encoder, t, depth);
 =======
-                accumulate_clear.as_slice(),
-                accumulate_load.as_slice(),
-            ),
         ] {
             if has_world_pass {
                 if has_terrain || features_mode == FeaturesPass::Coalesced {
@@ -1068,7 +1055,7 @@ impl Oit {
                         weather(&mut pass, stage);
                     }
                 }
->>>>>>> c666da0c
+>>>>>>> THEIRS
             }
             if let Some((clouds, cloud_depth)) = cloud_depth {
                 // When only clouds are active, clear the OIT targets directly in the
@@ -1079,11 +1066,7 @@ impl Oit {
                     t,
                     stage,
                     depth,
-<<<<<<< HEAD
-                    (label, group, then),
-=======
                     (label, group, cloud_targets),
->>>>>>> c666da0c
                     (clouds, cloud_depth),
                     timing.as_deref_mut(),
                 );

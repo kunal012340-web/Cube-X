@@ -342,8 +342,6 @@ fn the_fast_path_answers_what_the_interpreter_does() {
     assert!(Program::compile(corpus[0]).unwrap().fast.is_some());
     assert!(Program::compile(corpus[1]).unwrap().fast.is_some());
 }
-<<<<<<< HEAD
-=======
 
 #[test]
 fn deeply_nested_brackets_are_an_error_not_a_stack_overflow() {
@@ -382,4 +380,3 @@ fn nesting_within_the_limit_still_parses() {
     let src = format!("{}1{}", "(".repeat(30), ")".repeat(30));
     assert!(Program::compile(&src).is_ok());
 }
->>>>>>> c666da0c

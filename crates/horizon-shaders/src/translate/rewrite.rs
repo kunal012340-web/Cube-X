@@ -71,30 +71,12 @@ impl Stage<'_> {
             p.push_str(&query_lod());
         }
         // GLSL's scalar `dot` and `normalize` (genType includes `float`); naga's are vector only.
-<<<<<<< HEAD
-        // Also provide `hz_dot` and Photon's `sh_evaluate_irradiance` fallback when needed.
-        if self.scalar_dot {
-            p.push_str(
-                "float dot(float a, float b) { return a * b; }\n                 float hz_dot(float a, float b) { return a * b; }\n                 float hz_dot(vec2 a, vec2 b) { return dot(a, b); }\n                 float hz_dot(vec3 a, vec3 b) { return dot(a, b); }\n                 float hz_dot(vec4 a, vec4 b) { return dot(a, b); }\n",
-            );
-=======
         if self.scalar_dot {
             p.push_str("float dot(float a, float b) { return a * b; }\n");
->>>>>>> c666da0c
         }
         if self.scalar_normalize {
             p.push_str("float normalize(float x) { return sign(x); }\n");
         }
-<<<<<<< HEAD
-        if self.tokens.contains(&"sh_evaluate_irradiance")
-            && !self.pp.code.contains("vec3 sh_evaluate_irradiance(")
-        {
-            p.push_str(
-                "vec3 sh_evaluate_irradiance(vec4 r, vec4 g, vec4 b, vec3 d) {                  vec4 sh = vec4(d, 1.0); return max(vec3(dot(r, sh), dot(g, sh), dot(b, sh)), vec3(0.0)); }\n",
-            );
-        }
-=======
->>>>>>> c666da0c
         for name in &self.trinary {
             p.push_str(&trinary(name));
         }
@@ -356,11 +338,7 @@ impl Stage<'_> {
             // pack's `if` (`if (c) discard; else ...`). A `return` with a value is guarded only
             // as a statement of its own with code after it in its block: as an `if`'s branch
             // the code after it is reachable already, and naga would end our guard's empty
-<<<<<<< HEAD
-            // `else` with a `return;` of its own where the function returns a value (`{ if (true) discard; }`).
-=======
             // `else` with a `return;` of its own where the function returns a value.
->>>>>>> c666da0c
             // GLSL converts a returned value to the function's type (`return 1;` in a `float`
             // function); naga does not, so the conversion is written out: `return float(1);`.
             if matches!(t, "discard" | "return")
@@ -407,6 +385,18 @@ impl Stage<'_> {
                         hidden.clear();
                         returns = None;
                     }
+                }
+                ";" if calls.is_empty() && unbraced_for.last() == Some(&depth) => {
+                    while unbraced_for.last() == Some(&depth) {
+                        unbraced_for.pop();
+                    }
+                    hidden.retain(|&(_, _, d)| d <= depth);
+                }
+                // A prototype (`float h(bool x);`) ends its parameters' scope.
+                ";" if depth == 0 && calls.is_empty() => {
+                    hidden.clear();
+                    params.clear();
+                    depth_scope.clear();
                 }
                 ";" if calls.is_empty() && unbraced_for.last() == Some(&depth) => {
                     while unbraced_for.last() == Some(&depth) {
@@ -539,17 +529,11 @@ impl Stage<'_> {
                 continue;
             }
             if sampler.is_some()
-<<<<<<< HEAD
-                && calls
-                    .last()
-                    .is_some_and(|&(callee, _, arg)| arg == 0 && paged_call(callee).is_some())
-=======
                 && calls.last().is_some_and(|&(callee, _, arg)| {
                     arg == 0
                         && paged_call(callee).is_some()
                         && (callee != "textureSize2D" || !own_size.contains(&callee))
                 })
->>>>>>> c666da0c
                 && prev(i).is_some_and(|j| self.tokens[j] == "(")
                 && next(i).is_some_and(|j| self.tokens[j] == ",")
                 && paged(i, &params, &hidden)
@@ -638,10 +622,7 @@ impl Stage<'_> {
             }
             if called
                 && let Some(helper) = paged_call(t)
-<<<<<<< HEAD
-=======
                 && (t != "textureSize2D" || legacy_size_call)
->>>>>>> c666da0c
                 && let Some(a) = next(i).and_then(next)
                 && next(a).is_some_and(|j| self.tokens[j] == ",")
                 && paged(a, &params, &hidden)
@@ -1101,20 +1082,6 @@ const PAGED_NAMES: [&str; 2] = ["normals", "specular"];
 /// The helper standing for a texture call on a paged map (`PAGED_READ`): a plain read, with a
 /// bias, at a level or with gradients.
 fn paged_call(callee: &str) -> Option<&'static str> {
-<<<<<<< HEAD
-    matches!(
-        callee,
-        "texture2D"
-            | "texture"
-            | "texture2DLod"
-            | "texture2DLodARB"
-            | "textureLod"
-            | "texture2DGrad"
-            | "texture2DGradARB"
-            | "textureGrad"
-    )
-    .then_some("hz_pagedTexture")
-=======
     match callee {
         "texture2D" | "texture" | "texture2DLod" | "texture2DLodARB" | "textureLod"
         | "texture2DGrad" | "texture2DGradARB" | "textureGrad" => Some("hz_pagedTexture"),
@@ -1122,7 +1089,6 @@ fn paged_call(callee: &str) -> Option<&'static str> {
         "textureSize" | "textureSize2D" => Some("hz_pagedSize"),
         _ => None,
     }
->>>>>>> c666da0c
 }
 
 /// A read of a paged map (`horizon-client-render`'s `paged_maps.rs`): texel 0 holds the atlas's
@@ -1131,14 +1097,6 @@ fn paged_call(callee: &str) -> Option<&'static str> {
 /// whose pages follow the table's rows (rounded up to a page) in rows of the map's width. The
 /// nearest texel of the point, at the one level the map has: a bias, level or gradients change
 /// nothing. A 1x1 texture (no maps bound) is read as it is.
-<<<<<<< HEAD
-const PAGED_READ: &str = "vec4 hz_pagedRead(texture2D t, sampler s, vec2 p) {\n\
-    \x20   int w = textureSize(sampler2D(t, s), 0).x;\n\
-    \x20   if (w < 16) return texelFetch(sampler2D(t, s), ivec2(0), 0);\n\
-    \x20   ivec4 h = ivec4(round(texelFetch(sampler2D(t, s), ivec2(0), 0) * 255.0));\n\
-    \x20   ivec2 size = max(ivec2(h.x | h.y << 8, h.z | h.w << 8), ivec2(1));\n\
-    \x20   ivec2 texel = clamp(ivec2(floor(p * vec2(size))), ivec2(0), size - 1);\n\
-=======
 const PAGED_READ: &str = "ivec2 hz_pagedSize(texture2D t, sampler s, int level) {\n\
     \x20   ivec2 backing = textureSize(sampler2D(t, s), 0);\n\
     \x20   if (backing.x < 16) return backing;\n\
@@ -1149,7 +1107,6 @@ vec4 hz_pagedTexel(texture2D t, sampler s, ivec2 p, ivec2 size) {\n\
     \x20   int w = textureSize(sampler2D(t, s), 0).x;\n\
     \x20   if (w < 16) return texelFetch(sampler2D(t, s), ivec2(0), 0);\n\
     \x20   ivec2 texel = clamp(p, ivec2(0), size - 1);\n\
->>>>>>> c666da0c
     \x20   ivec2 pages = (size + 15) >> 4;\n\
     \x20   int entry = 2 + (texel.y >> 4) * pages.x + (texel.x >> 4);\n\
     \x20   ivec4 e = ivec4(round(texelFetch(sampler2D(t, s), ivec2(entry % w, entry / w), 0) * 255.0));\n\
@@ -1158,9 +1115,6 @@ vec4 hz_pagedTexel(texture2D t, sampler s, ivec2 p, ivec2 size) {\n\
     \x20   int rows = ((2 + pages.x * pages.y + w - 1) / w + 15) & ~15;\n\
     \x20   int perRow = w >> 4;\n\
     \x20   ivec2 at = ivec2((k - 1) % perRow, (k - 1) / perRow) * 16 + ivec2(0, rows) + (texel & 15);\n\
-<<<<<<< HEAD
-    \x20   return texelFetch(sampler2D(t, s), at, 0);\n}\n\
-=======
     \x20   return texelFetch(sampler2D(t, s), at, 0);\n\
 }\n\
 vec4 hz_pagedFetch(texture2D t, sampler s, ivec2 p, int level) {\n\
@@ -1170,7 +1124,6 @@ vec4 hz_pagedRead(texture2D t, sampler s, vec2 p) {\n\
     \x20   ivec2 size = hz_pagedSize(t, s, 0);\n\
     \x20   return hz_pagedTexel(t, s, ivec2(floor(p * vec2(size))), size);\n\
 }\n\
->>>>>>> c666da0c
     vec4 hz_pagedTexture(texture2D t, sampler s, vec2 p) { return hz_pagedRead(t, s, p); }\n\
     vec4 hz_pagedTexture(texture2D t, sampler s, vec2 p, float b) { return hz_pagedRead(t, s, p); }\n\
     vec4 hz_pagedTexture(texture2D t, sampler s, vec2 p, vec2 dx, vec2 dy) { return hz_pagedRead(t, s, p); }\n";

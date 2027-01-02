@@ -887,12 +887,6 @@ impl World {
     /// section borders) for remeshing and the surrounding chunks for relighting.
     /// Neighbour updates, drops and block entities belong to the gameplay layer.
     pub fn set(&mut self, x: i32, y: i32, z: i32, state: BlockStateId) -> crate::Result<()> {
-<<<<<<< HEAD
-        self.set_with_visibility(x, y, z, state, true)
-    }
-
-    pub fn set_with_visibility(
-=======
         self.set_with_notification(x, y, z, state, true)
     }
     /// Marks every resident section that could read a changed block entity at (`x`, `y`, `z`)
@@ -988,17 +982,11 @@ impl World {
     }
     /// Store a state while controlling whether the change enters the client block log.
     pub fn set_with_notification(
->>>>>>> c666da0c
         &mut self,
         x: i32,
         y: i32,
         z: i32,
         state: BlockStateId,
-<<<<<<< HEAD
-        visible: bool,
-    ) -> crate::Result<()> {
-        let Some(chunk) = self.chunks.get_mut(&(x >> 4, z >> 4)) else {
-=======
         notify: bool,
     ) -> crate::Result<()> {
         // An aliased position's write lands, and is logged, at the stored one.
@@ -1013,7 +1001,6 @@ impl World {
             let previous = Arc::make_mut(chunk).set(x & 15, y, z & 15, state.0);
             Ok((min_y, sections, lit, previous))
         }) else {
->>>>>>> c666da0c
             return Err("write outside resident chunks".into());
         };
         let (min_y, sections, lit, previous) = write?;
@@ -1036,51 +1023,6 @@ impl World {
             if let Some(writes) = &mut self.path_writes {
                 writes.push(((x, y, z), previous, state.0, self.game_time));
             }
-<<<<<<< HEAD
-            self.modified.insert((x >> 4, z >> 4));
-            if visible {
-                // The mesher reads a 3x3x3 neighbourhood for AO, so a write marks
-                // the sections it can reach: this section, the one above/below
-                // only on a section face, and a neighbour column only on a chunk
-                // border (the diagonal only where both borders meet).
-                let sy = (y - min_y) >> 4;
-                let local_y = y & 15;
-                let mark = |dirty: &mut DirtySections, bx: i32, bz: i32| {
-                    dirty.insert((bx >> 4, sy, bz >> 4));
-                    if local_y == 0 && sy > 0 {
-                        dirty.insert((bx >> 4, sy - 1, bz >> 4));
-                    }
-                    if local_y == 15 && sy + 1 < sections {
-                        dirty.insert((bx >> 4, sy + 1, bz >> 4));
-                    }
-                };
-                let (bx, bz) = (x & 15, z & 15);
-                mark(&mut self.dirty_sections, x, z);
-                if bx == 0 {
-                    mark(&mut self.dirty_sections, x - 1, z);
-                } else if bx == 15 {
-                    mark(&mut self.dirty_sections, x + 1, z);
-                }
-                if bz == 0 {
-                    mark(&mut self.dirty_sections, x, z - 1);
-                } else if bz == 15 {
-                    mark(&mut self.dirty_sections, x, z + 1);
-                }
-                if (bx == 0 || bx == 15) && (bz == 0 || bz == 15) {
-                    mark(
-                        &mut self.dirty_sections,
-                        if bx == 0 { x - 1 } else { x + 1 },
-                        if bz == 0 { z - 1 } else { z + 1 },
-                    );
-                }
-                if self.chunks.get(&(x >> 4, z >> 4)).is_some_and(|c| c.lit) {
-                    self.light_edits.push(((x, y, z), previous, state.0));
-                } else {
-                    for dz in -1..=1 {
-                        for dx in -1..=1 {
-                            self.dirty_light.insert(((x >> 4) + dx, (z >> 4) + dz));
-                        }
-=======
             if let Some(writes) = &mut self.recorder_writes
                 && writes.len() < RECORDER_WRITES_KEPT
             {
@@ -1094,7 +1036,6 @@ impl World {
                 for dz in -1..=1 {
                     for dx in -1..=1 {
                         self.dirty_light.insert(((x >> 4) + dx, (z >> 4) + dz));
->>>>>>> c666da0c
                     }
                 }
             }

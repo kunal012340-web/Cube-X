@@ -4,9 +4,6 @@
 use std::cell::Cell;
 use std::collections::BTreeMap;
 
-<<<<<<< HEAD
-/// The Iris feature flags (`iris.features.*`) Horizon has. `BLOCK_EMISSION_ATTRIBUTE`: terrain's
-=======
 /// The feature flags of `iris.features.*` (spec 3.2) Horizon has. A pack that requires one of
 /// them loads; one it lacks is noted. For most of them Horizon defines no `IRIS_FEATURE_<name>`
 /// macro (spec OQ-2, docs/cleanroom/README.md): that macro family names another loader, so packs
@@ -15,29 +12,21 @@ use std::collections::BTreeMap;
 /// (Complementary's colored lighting and world-space reflections) would otherwise silently lose
 /// it, so `Macros::standard` defines it; the identity macros (`IS_IRIS`, `IRIS_VERSION`,
 /// `IRIS_HAS_*`) stay undefined. `BLOCK_EMISSION_ATTRIBUTE`: terrain's
->>>>>>> c666da0c
 /// `at_midBlock.w` is the light its block gives. `SEPARATE_HARDWARE_SAMPLERS` (ShaderDoc,
 /// "Separate Hardware Shadow Samplers"): `shadowtex0`/`shadowtex1` stay plain depth samplers when
 /// hardware filtering is on, `shadowtex0HW`/`shadowtex1HW` compare; Horizon picks a comparison
 /// sampler by the declared type (`sampler2DShadow`), so they always are. `HIGHER_SHADOWCOLOR`:
 /// `shadowcolor2` to `shadowcolor7` beside the first two. `FADE_VARIABLE`: terrain vertex
 /// programs can read the section's visibility transition as `mc_chunkFade`.
-<<<<<<< HEAD
-const FEATURES: [&str; 9] = [
-=======
 // Device-dependent support is checked by the renderer before it builds pack pipelines.
 const FEATURES: [&str; 10] = [
->>>>>>> c666da0c
     "BLOCK_EMISSION_ATTRIBUTE",
     "COMPUTE_SHADERS",
     "CUSTOM_IMAGES",
     "ENTITY_TRANSLUCENT",
     "FADE_VARIABLE",
     "HIGHER_SHADOWCOLOR",
-<<<<<<< HEAD
-=======
     "PER_BUFFER_BLENDING",
->>>>>>> c666da0c
     "REVERSED_CULLING",
     "SEPARATE_HARDWARE_SAMPLERS",
     "SSBO",
@@ -164,16 +153,6 @@ impl Macros {
         // default; Iris 1.11.7 defines both too, with or without a resource pack's maps).
         m.define("MC_NORMAL_MAP", "");
         m.define("MC_SPECULAR_MAP", "");
-<<<<<<< HEAD
-        // Packs take Iris's extensions (compute programs, images, custom textures) where this
-        // is defined.
-        m.define("IS_IRIS", "");
-        // Iris 1.11.7's own, as it defines them on 26.3 (observed with a probe pack): its version
-        // (1.11.7 as 11107), and translucent terrain sorted back to front, as Horizon sorts it
-        // (vanilla's `VertexSorting.byDistance`, `gfx/translucency.rs`).
-        m.define("IRIS_VERSION", "11107");
-        m.define("IRIS_HAS_TRANSLUCENCY_SORTING", "");
-=======
         // The one feature capability packs test as `IRIS_FEATURE_<name>` that Horizon states
         // (#23888): it makes the pack's custom images (1D, 2D and 3D storage textures, cleared
         // as declared), and a pack that puts a whole feature behind this macro — Complementary's
@@ -183,7 +162,6 @@ impl Macros {
         m.define("IRIS_FEATURE_CUSTOM_IMAGES", "");
         // No `IS_IRIS`, `IRIS_VERSION` or `IRIS_HAS_*`: Horizon is not that loader and does not
         // claim its identity (spec OQ-2, docs/cleanroom/README.md). Packs take their other path.
->>>>>>> c666da0c
         // Distant Horizons' block materials, which Iris defines with or without the mod (packs
         // compare ids with them unguarded: Exposa's `blockID == DH_BLOCK_LEAVES`), numbered as
         // the mod's `EDhApiBlockMaterial` numbers them.
@@ -214,36 +192,6 @@ impl Macros {
         self.define("MC_MIPMAP_LEVEL", mipmap_levels.to_string());
     }
 
-<<<<<<< HEAD
-    /// Every feature Horizon has, as `IRIS_FEATURE_<name>`: what `shaders.properties` itself is
-    /// read with. Iris 1.11.7 defines a feature it has there whether the pack lists it as
-    /// optional, as required or not at all (probe pack), while its programs see only the optional
-    /// ones (`define_features`).
-    pub fn define_every_feature(&mut self) {
-        for feature in FEATURES {
-            self.define(format!("IRIS_FEATURE_{feature}"), "");
-        }
-    }
-
-    /// `iris.features.optional`'s features Horizon has, as `IRIS_FEATURE_<name>`; a note for
-    /// each feature `iris.features.required` names that it lacks. As in Iris 1.11.7, a name
-    /// matches in any case, and the macro keeps the name as the pack wrote it (`ssbo` defines
-    /// `IRIS_FEATURE_ssbo`).
-    pub fn define_features(&mut self, properties: &crate::Properties) -> Vec<String> {
-        let words = |key: &str| {
-            properties
-                .get(key)
-                .map(|v| v.split_whitespace().map(str::to_owned).collect::<Vec<_>>())
-                .unwrap_or_default()
-        };
-        for feature in words("iris.features.optional") {
-            if is_feature(&feature) {
-                self.define(format!("IRIS_FEATURE_{feature}"), "");
-            }
-        }
-        words("iris.features.required")
-            .into_iter()
-=======
     /// A note for each feature `iris.features.required` names that Horizon lacks; a name matches
     /// in any case. Optional features need nothing (see `FEATURES` for the one macro defined).
     pub fn feature_notes(properties: &crate::Properties) -> Vec<String> {
@@ -251,7 +199,6 @@ impl Macros {
             .get("iris.features.required")
             .unwrap_or_default()
             .split_whitespace()
->>>>>>> c666da0c
             .filter(|f| !is_feature(f))
             .map(|f| format!("the pack requires `{f}`, which is not supported yet"))
             .collect()
@@ -317,10 +264,6 @@ impl Macros {
 
     /// Whether upcoming source lines continue a call, including one whose expanded name
     /// ends `text` and whose opening parenthesis is on the next nonempty line.
-<<<<<<< HEAD
-    pub(crate) fn unfinished_call(&self, text: &str, upcoming: &[&str]) -> bool {
-        let (tokens, unfinished) = self.expand_tokens(expansion_tokens(text));
-=======
     /// Its expansion is charged to `budget`, which the caller checks (`false` once over).
     pub(crate) fn unfinished_call(&self, text: &str, upcoming: &[&str], budget: &Budget) -> bool {
         let Some(start) = expansion_tokens_within(text, budget) else {
@@ -330,7 +273,6 @@ impl Macros {
         if budget.over() {
             return false;
         }
->>>>>>> c666da0c
         unfinished
             || (tokens.iter().rfind(|t| !t.blank()).is_some_and(|t| {
                 self.0.get_key_value(&t.text).is_some_and(|(name, m)| {
@@ -347,22 +289,6 @@ impl Macros {
     /// expansion, so `A` defined as `A + 1` stops. Function-like macros take their arguments
     /// (expanded first, raw beside `##`, which pastes) when a `(` follows their name.
     pub fn expand(&self, text: &str) -> String {
-<<<<<<< HEAD
-        self.expand_tokens(expansion_tokens(text))
-            .0
-            .iter()
-            .map(|t| t.text.as_str())
-            .collect()
-    }
-
-    fn expand_tokens<'a>(
-        &'a self,
-        mut tokens: Vec<ExpansionToken<'a>>,
-    ) -> (Vec<ExpansionToken<'a>>, bool) {
-        let mut i = 0;
-        let mut unfinished = false;
-        while i < tokens.len() {
-=======
         self.expand_within(text, &Budget::new(MAX_LINE_TOKENS))
     }
 
@@ -385,7 +311,6 @@ impl Macros {
         let mut i = 0;
         let mut unfinished = false;
         while i < tokens.len() && !budget.over() {
->>>>>>> c666da0c
             let Some((name, m)) = self.0.get_key_value(tokens[i].text.as_str()) else {
                 i += 1;
                 continue;
@@ -396,16 +321,12 @@ impl Macros {
             }
             let mut hidden = tokens[i].hidden.clone();
             let (mut body, next) = match &m.params {
-<<<<<<< HEAD
-                None => (expansion_tokens(&m.body), i + 1),
-=======
                 None => {
                     let Some(body) = expansion_tokens_within(&m.body, budget) else {
                         break;
                     };
                     (body, i + 1)
                 }
->>>>>>> c666da0c
                 Some(params) => {
                     let Some((args, next)) = arguments(&tokens, i + 1) else {
                         unfinished |= tokens[i + 1..]
@@ -418,15 +339,11 @@ impl Macros {
                     // A call can cross a replacement boundary. Only disabling shared by
                     // its name and closing parenthesis carries into the new replacement.
                     hidden.retain(|h| tokens[next - 1].hidden.contains(h));
-<<<<<<< HEAD
-                    (self.substitute(params, &args, &m.body), next)
-=======
                     // `substitute` has charged everything it built, before building it.
                     let Some(body) = self.substitute(params, &args, &m.body, budget) else {
                         break;
                     };
                     (body, next)
->>>>>>> c666da0c
                 }
             };
             hidden.push(name);
@@ -452,9 +369,6 @@ impl Macros {
         params: &[String],
         args: &[Vec<ExpansionToken<'a>>],
         body: &str,
-<<<<<<< HEAD
-    ) -> Vec<ExpansionToken<'a>> {
-=======
         budget: &Budget,
     ) -> Option<Vec<ExpansionToken<'a>>> {
         if !budget.enter() {
@@ -472,7 +386,6 @@ impl Macros {
         body: &str,
         budget: &Budget,
     ) -> Option<Vec<ExpansionToken<'a>>> {
->>>>>>> c666da0c
         let tokens = lex(body);
         let pasted = |at: usize, step: isize| {
             let mut j = at as isize + step;
@@ -488,21 +401,6 @@ impl Macros {
                     let arg = args.get(k).map_or(&[][..], |a| a.as_slice());
                     let from = arg.iter().position(|t| !t.blank()).unwrap_or(arg.len());
                     let end = arg.iter().rposition(|t| !t.blank()).map_or(from, |n| n + 1);
-<<<<<<< HEAD
-                    let arg = arg[from..end].to_vec();
-                    if pasted(at, -1) || pasted(at, 1) {
-                        if arg.is_empty() {
-                            // An empty paste operand must not capture the preceding token.
-                            out.push(ExpansionToken::new(""));
-                        } else {
-                            out.extend(arg);
-                        }
-                    } else {
-                        out.extend(self.expand_tokens(arg).0);
-                    }
-                }
-                None => out.push(ExpansionToken::new(token)),
-=======
                     let arg = &arg[from..end];
                     if pasted(at, -1) || pasted(at, 1) {
                         if arg.is_empty() {
@@ -535,7 +433,6 @@ impl Macros {
                     }
                     out.push(ExpansionToken::new(token));
                 }
->>>>>>> c666da0c
             }
         }
         // `a ## b` → `ab`.
@@ -555,14 +452,11 @@ impl Macros {
                     if left.text.is_empty() {
                         left = token;
                     } else if !token.text.is_empty() {
-<<<<<<< HEAD
-=======
                         // The joined text is charged before it is built: pasting can double a
                         // token's length with every level and still be one token.
                         if !budget.spend(text_weight_of_len(left.text.len() + token.text.len())) {
                             return None;
                         }
->>>>>>> c666da0c
                         left.text.push_str(&token.text);
                         left.hidden.retain(|h| token.hidden.contains(h));
                     }
@@ -580,27 +474,6 @@ impl Macros {
         // `colors2_colorspaces_ ## a ## _to_ ## b ##(x)`) stays the tokens it is made of, as
         // GL drivers' preprocessors leave it: the name before the `(` is then rescanned and can
         // call a macro.
-<<<<<<< HEAD
-        joined
-            .into_iter()
-            .flat_map(|token| {
-                let parts = lex(&token.text);
-                if parts.len() < 2 {
-                    return vec![token];
-                }
-                parts
-                    .into_iter()
-                    .map(|text| ExpansionToken {
-                        text: text.into(),
-                        hidden: token.hidden.clone(),
-                    })
-                    .collect()
-            })
-            .collect()
-    }
-}
-
-=======
         let mut split = Vec::with_capacity(joined.len());
         for token in joined {
             let parts = lex(&token.text);
@@ -707,7 +580,6 @@ impl Budget {
     }
 }
 
->>>>>>> c666da0c
 /// Disabling belongs to each token: rescanning a boundary must neither revive a recursive
 /// replacement token nor hide an independent invocation in the surrounding source.
 #[derive(Clone)]
@@ -727,6 +599,10 @@ impl ExpansionToken<'_> {
     fn blank(&self) -> bool {
         !self.text.is_empty() && self.text.trim().is_empty()
     }
+}
+
+fn expansion_tokens(text: &str) -> Vec<ExpansionToken<'_>> {
+    lex(text).into_iter().map(ExpansionToken::new).collect()
 }
 
 fn expansion_tokens(text: &str) -> Vec<ExpansionToken<'_>> {
@@ -836,61 +712,8 @@ mod tests {
         .map_err(|e| format!("{e:?}"))
     }
 
-<<<<<<< HEAD
-    /// Packs see what Iris 1.11.7 defines on 26.3: GL and GLSL 3.3, its version and its sorted
-    /// translucent terrain, so they take the paths they take there.
-    #[test]
-    fn programs_see_the_versions_iris_reports() {
-        let fsh = "#version 330\nout vec4 c;\n\
-                   #if MC_GL_VERSION == 330 && MC_GLSL_VERSION == 330 && IRIS_VERSION >= 11107 \\\n\
-                   && defined IRIS_HAS_TRANSLUCENCY_SORTING\nconst float v = 1.0;\n#endif\n\
-                   void main() { c = vec4(v); }\n";
-        translates(fsh, &Macros::standard()).unwrap();
-    }
-
-    /// With the renderer's macros a pack sees one GL vendor and renderer, `OTHER`, and the
-    /// mipmap levels terrain is drawn with.
-    #[test]
-    fn programs_see_the_renderers_vendor_and_mipmap_levels() {
-        let fsh = "#version 330\nout vec4 c;\n\
-                   #if defined MC_GL_VENDOR_OTHER && defined MC_GL_RENDERER_OTHER && MC_MIPMAP_LEVEL == 2\n\
-                   const float v = 1.0;\n#endif\n\
-                   #if defined MC_GL_VENDOR_NVIDIA || defined MC_GL_RENDERER_GEFORCE\nconst float v = 2.0;\n#endif\n\
-                   void main() { c = vec4(v); }\n";
-        let mut m = Macros::standard();
-        m.define_renderer(2);
-        translates(fsh, &m).unwrap();
-    }
-
-    /// Packs take their normal- and specular-map branches, as they do with the maps on: a
-    /// declaration made only there is seen.
-    #[test]
-    fn programs_take_the_normal_and_specular_map_branches() {
-        let fsh = "#version 330\nout vec4 c;\n\
-                   #ifdef MC_NORMAL_MAP\nconst float bump = 1.0;\n#endif\n\
-                   #ifdef MC_SPECULAR_MAP\nconst float shine = 2.0;\n#endif\n\
-                   void main() { c = vec4(bump, shine, 0.0, 1.0); }\n";
-        translates(fsh, &Macros::standard()).unwrap();
-    }
-
-    /// `BLOCK_EMISSION_ATTRIBUTE` (terrain's `at_midBlock.w` is its block's light) is one
-    /// Horizon has: defined when optional, no note when required.
-    #[test]
-    fn block_emission_attribute_is_a_feature() {
-        let properties = crate::Properties::parse(
-            "iris.features.optional = BLOCK_EMISSION_ATTRIBUTE\n\
-             iris.features.required = BLOCK_EMISSION_ATTRIBUTE\n",
-            &Macros::standard(),
-        );
-        let mut m = Macros::standard();
-        assert!(m.define_features(&properties).is_empty());
-        assert!(m.is_defined("IRIS_FEATURE_BLOCK_EMISSION_ATTRIBUTE"));
-    }
-
-=======
     /// Packs see GL and GLSL 3.3, and no other loader's identity (spec OQ-2): a declaration made
     /// only under that condition is seen.
->>>>>>> c666da0c
     #[test]
     fn programs_see_gl_33_and_no_other_loader() {
         let fsh = "#version 330\nout vec4 c;\n\
@@ -932,70 +755,21 @@ mod tests {
     #[test]
     fn required_features_are_noted_and_custom_images_is_stated() {
         let properties = crate::Properties::parse(
-<<<<<<< HEAD
-            "iris.features.optional = COMPUTE_SHADERS SEPARATE_HARDWARE_SAMPLERS NOT_A_FEATURE\n\
-             iris.features.required = ENTITY_TRANSLUCENT SEPARATE_HARDWARE_SAMPLERS NOT_A_FEATURE\n",
-            &Macros::standard(),
-        );
-        let mut m = Macros::standard();
-        let notes = m.define_features(&properties);
-        assert!(m.is_defined("IRIS_FEATURE_COMPUTE_SHADERS"));
-        assert!(m.is_defined("IRIS_FEATURE_SEPARATE_HARDWARE_SAMPLERS"));
-        assert!(!m.is_defined("IRIS_FEATURE_NOT_A_FEATURE"));
-=======
             "iris.features.optional = COMPUTE_SHADERS ssbo NOT_A_FEATURE\n\
              iris.features.required = BLOCK_EMISSION_ATTRIBUTE HIGHER_SHADOWCOLOR custom_images \
              Not_A_Feature\n",
             &Macros::standard(),
         );
->>>>>>> c666da0c
         assert_eq!(
             Macros::feature_notes(&properties),
             ["the pack requires `Not_A_Feature`, which is not supported yet"]
         );
-<<<<<<< HEAD
-        // HIGHER_SHADOWCOLOR: Iris 1.11.7 defines it for `iris.features.optional` (probe p7951c).
-        let mut m = Macros::default();
-        let notes = m.define_features(&crate::Properties::parse(
-            "iris.features.optional = HIGHER_SHADOWCOLOR\n\
-             iris.features.required = HIGHER_SHADOWCOLOR\n",
-            &Macros::default(),
-        ));
-        assert!(m.is_defined("IRIS_FEATURE_HIGHER_SHADOWCOLOR") && notes.is_empty());
-    }
-
-    /// Iris 1.11.7, with probe packs of our own (#8996): a feature name matches in any case, and
-    /// an optional one defines the macro with the name as written, not in upper case.
-    #[test]
-    fn feature_names_match_in_any_case() {
-        let mut m = Macros::standard();
-        let notes = m.define_features(&crate::Properties::parse(
-            "iris.features.optional = ssbo Custom_Images\n\
-             iris.features.required = compute_shaders ssbo custom_images Not_A_Feature\n",
-            &Macros::standard(),
-        ));
-        assert!(m.is_defined("IRIS_FEATURE_ssbo"));
-        assert!(m.is_defined("IRIS_FEATURE_Custom_Images"));
-        for absent in [
-            "IRIS_FEATURE_SSBO",
-            "IRIS_FEATURE_CUSTOM_IMAGES",
-            "IRIS_FEATURE_compute_shaders",
-            "IRIS_FEATURE_COMPUTE_SHADERS",
-        ] {
-            assert!(!m.is_defined(absent), "{absent}");
-        }
-        assert_eq!(
-            notes,
-            ["the pack requires `Not_A_Feature`, which is not supported yet"]
-        );
-=======
         let mut m = Macros::standard();
         m.define_renderer(4);
         let iris: Vec<_> = m.0.keys().filter(|name| name.contains("IRIS")).collect();
         assert_eq!(iris.len(), 1, "{iris:?}");
         assert!(m.is_defined("IRIS_FEATURE_CUSTOM_IMAGES"));
         assert!(!m.is_defined("IS_IRIS") && !m.is_defined("IRIS_VERSION"));
->>>>>>> c666da0c
     }
 
     #[test]

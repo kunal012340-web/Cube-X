@@ -272,20 +272,10 @@ pub fn parse(spec: &str) -> Option<ureq::Proxy> {
         Some(rest) => format!("socks5://{rest}"),
         None => spec.to_owned(),
     };
-<<<<<<< HEAD
-    match ureq::Proxy::new(&address) {
-        Ok(proxy) => Some(proxy),
-        Err(e) => {
-            say(&format!(
-                "The proxy address {} can't be used ({e}); downloads go without one.",
-                redacted(spec)
-            ));
-=======
     match (refusal(&address), ureq::Proxy::new(&address)) {
         (None, Ok(proxy)) => Some(proxy),
         (why, _) => {
             say(why.unwrap_or(REJECTED));
->>>>>>> c666da0c
             None
         }
     }
@@ -404,12 +394,9 @@ fn local(host: &str) -> bool {
         || host.ends_with(".localhost")
         || host == "::1"
         || host == "0.0.0.0"
-<<<<<<< HEAD
-=======
         || host
             .parse::<std::net::IpAddr>()
             .is_ok_and(|ip| ip.is_loopback())
->>>>>>> c666da0c
         || is_loopback_v4(&host)
 }
 
@@ -615,8 +602,6 @@ mod tests {
         assert!(parse("socks3://127.0.0.1:7890").is_none());
     }
 
-<<<<<<< HEAD
-=======
     #[test]
     fn a_proxy_address_with_a_path_or_query_is_refused() {
         for spec in [
@@ -736,7 +721,6 @@ mod tests {
         );
     }
 
->>>>>>> c666da0c
     /// A stand-in SOCKS5 proxy: answers one request itself and returns the host it was asked for.
     fn socks5_proxy() -> (u16, std::thread::JoinHandle<String>) {
         use std::io::{BufRead, BufReader, Read, Write};
@@ -774,10 +758,7 @@ mod tests {
     /// `.invalid` never resolves here (RFC 2606), so the answer can only have come through the
     /// proxy, which is handed the name to resolve.
     #[test]
-<<<<<<< HEAD
-=======
     #[ignore = "daily"]
->>>>>>> c666da0c
     fn a_request_goes_through_a_socks_proxy() {
         for scheme in ["socks5", "socks5h"] {
             let (port, server) = socks5_proxy();

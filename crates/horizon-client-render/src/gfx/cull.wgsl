@@ -115,18 +115,10 @@ fn vs_box(@builtin(vertex_index) v: u32, @builtin(instance_index) t: u32) -> Box
 // The box is seen at this fragment: store the stamp, and give its phase 2
 // draws their instance.
 fn see(t: u32) {
-<<<<<<< HEAD
-    // Many fragments can see the same box concurrently. Elect one writer;
-    // plain loads/stores race even when every fragment writes the same stamp.
-    if atomicExchange(&results[t], params.stamp) != params.stamp {
-        let test = tests[t];
-        for (var k = 0u; k < test.z; k++) {
-=======
     if results[t] != params.stamp {
         results[t] = params.stamp;
         let test = tests[t].data;
         for (var k = 0u; k < (test.z & 0xffffu); k++) {
->>>>>>> c666da0c
             phase2[(test.y + k) * 5u + 1u] = 1u;
         }
         for (var k = 0u; k < (test.z >> 16u); k++) {

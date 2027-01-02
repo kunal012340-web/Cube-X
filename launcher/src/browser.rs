@@ -5,12 +5,7 @@
 //! Offered: Java mods (Fabric, NeoForge, Forge), whose content Horizon ports and whose jar is
 //! checked before install ([`java`]), modpacks (imported and ported), resource packs
 //! (`resourcepacks/`) and data packs (into a world, [`installed::install_datapack`]). Java code
-<<<<<<< HEAD
-//! itself doesn't run in Horizon (docs/mods.md).
-#[path = "browser/curseforge.rs"]
-=======
 //! itself doesn't run in Horizon (docs/modding/src/how-to/content-mods.md).
->>>>>>> c666da0c
 pub mod curseforge;
 #[path = "browser/details.rs"]
 pub mod details;
@@ -32,22 +27,14 @@ pub mod lock;
 #[path = "browser/modrinth.rs"]
 pub mod modrinth;
 
-<<<<<<< HEAD
-pub use lock::lock_home;
-=======
 pub use details::{Dependency, DependencyKind};
 pub use horizon_platform::mod_package::install_lock::{lock_home, try_lock_home, HomeLockGuard};
->>>>>>> c666da0c
 
 use serde::{Deserialize, Serialize};
 
 /// The Minecraft version Horizon plays: the pinned version, so a port's regenerated
 /// `crates/horizon-core/src/version.rs` moves it with everything else (docs/version-ports.md).
-<<<<<<< HEAD
-pub const GAME: &str = "26.3";
-=======
 pub const GAME: &str = horizon_platform::version::VERSION_ID;
->>>>>>> c666da0c
 
 /// What a project is, as far as Horizon is concerned.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -437,7 +424,7 @@ pub fn support(kind: Kind, game_versions: &[String], loaders: &[String]) -> Supp
 
 /// What a data pack does in Horizon today, said before install; the install says it for the
 /// pack's own files (`crate::datapacks::coverage`).
-<<<<<<< HEAD
+<<<<<<< OURS
 pub const DATAPACK_SUPPORT: &str = "Horizon runs a data pack's functions, function tags, predicates, item modifiers, recipes, loot tables, advancements, villager trades, damage types, most tags and most worldgen (biomes, features, structures, dimensions). Other files, such as world presets, are not read yet.";
 
 pub fn datapack_support() -> &'static str {
@@ -449,13 +436,18 @@ pub fn datapack_support() -> &'static str {
     {
         DATAPACK_SUPPORT
     }
+}
+||||||| BASE
+pub const DATAPACK_SUPPORT: &str = "Horizon runs a data pack's functions, function tags, \
+     predicates and item modifiers; not yet its recipes, loot tables, advancements, other tags \
+     or worldgen.";
 =======
 pub fn datapack_support() -> &'static str {
     crate::i18n::tr(
         "Horizon runs a data pack's functions, function tags, predicates, item modifiers, recipes, loot tables, advancements, villager trades, damage types, most tags and most worldgen (biomes, features, structures, dimensions). Other files, such as world presets, are not read yet.",
     )
->>>>>>> c666da0c
 }
+>>>>>>> THEIRS
 
 /// A Minecraft version whose mods port-pack carries over: 1.21 and later (the data folders
 /// took their current names in 1.21).

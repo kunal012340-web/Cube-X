@@ -186,19 +186,11 @@ fn world_vertex(bent: bool, position: vec3<f32>, uv: vec2<f32>,
     out.tier = (overlay >> 16u) & 0xffu;
     return out;
 }
-<<<<<<< HEAD
-@vertex fn vs_entity_sky(@location(0) position: vec3<f32>, @location(1) uv: vec2<f32>,
-    @location(2) overlay: u32, @location(3) color: vec4<f32>, @location(4) light: vec4<u32>,
-    @location(5) normal: vec4<f32>, @location(6) glint_uv: vec2<f32>) -> Out {
-    var out = entity_vertex(position, uv, overlay & 0xffffu, color, light, normal);
-    out.clip.z = 0.0;
-=======
 // The sky box and celestial bodies: `vs_entity`, unbent by the world warp.
 @vertex fn vs_sky(@location(0) position: vec3<f32>, @location(1) uv: vec2<f32>,
     @location(2) overlay: u32, @location(3) color: vec4<f32>, @location(4) light: vec4<u32>,
     @location(5) normal: vec4<f32>, @location(6) glint_uv: vec2<f32>) -> Out {
     var out = world_vertex(false, position, uv, overlay & 0xffffu, color, light, normal);
->>>>>>> c666da0c
     out.glint_uv = glint_uv;
     out.tier = (overlay >> 16u) & 0xffu;
     return out;

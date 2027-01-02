@@ -57,15 +57,6 @@ wgsl_types! {
     [[f32; 4]; 16] => "array<vec4<f32>, 16>",
 }
 
-<<<<<<< HEAD
-/// A uniform struct: the Rust type the renderer uploads, and its WGSL. `pad` names a trailing
-/// field in Rust only, which fills the struct out to WGSL's size (a multiple of its 16-byte
-/// alignment), since `Pod` allows no implicit padding.
-macro_rules! uniform {
-    ($(#[doc = $doc:literal])* $name:ident {
-        $($(#[doc = $fdoc:literal])* $field:ident: $ty:ty,)*
-    } $(pad $pad:ident: $pad_ty:ty)?) => {
-=======
 /// A uniform struct: the Rust type the renderer uploads, and its WGSL. `@pad` after a field
 /// names a field in Rust only, which fills what WGSL's layout leaves empty there (before a
 /// `vec3`, aligned to 16 bytes, and up to the struct's size, a multiple of 16), since `Pod`
@@ -74,20 +65,13 @@ macro_rules! uniform {
     ($(#[doc = $doc:literal])* $name:ident {
         $($(#[doc = $fdoc:literal])* $field:ident: $ty:ty, $(@pad $pad:ident: $pad_ty:ty,)?)*
     }) => {
->>>>>>> c666da0c
         $(#[doc = $doc])*
         #[repr(C)]
         #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
         pub struct $name {
-<<<<<<< HEAD
-            $($(#[doc = $fdoc])* pub $field: $ty,)*
-            $(/// Not in the WGSL: zeros up to its size.
-            pub $pad: $pad_ty,)?
-=======
             $($(#[doc = $fdoc])* pub $field: $ty,
             $(/// Not in the WGSL: zeros where its layout leaves a gap.
             pub $pad: $pad_ty,)?)*
->>>>>>> c666da0c
         }
 
         impl $name {
@@ -228,6 +212,7 @@ uniform! {
         /// The ground one shadow texel covers at the map's centre, in blocks (for a bias that
         /// scales with it); 0 without a shadow map.
         shadow_center_texel: f32,
+<<<<<<< OURS
         /// 1 while the output is HDR, else 0.
         hdr: u32,
         /// The peak over paper white: the brightest value the display shows (Apple's EDR
@@ -240,7 +225,6 @@ uniform! {
         peak: f32,
         /// The display's black in nits (HDR's Black Level); 0 in SDR.
         black_level: f32,
-<<<<<<< HEAD
     } pad padding: [u32; 3]
 }
 
@@ -259,7 +243,20 @@ impl Frame {
             fields,
             ..Self::WGSL
         }
+||||||| BASE
 =======
+        /// 1 while the output is HDR, else 0.
+        hdr: u32,
+        /// The peak over paper white: the brightest value the display shows (Apple's EDR
+        /// headroom, Android's HDR/SDR ratio). 1 in SDR. It changes while the game runs (the
+        /// system's SDR white, a calibration, another display), so read it every frame.
+        headroom: f32,
+        /// Paper white in nits; a nominal 80 in SDR.
+        paper_white: f32,
+        /// The peak brightness in nits; a nominal 80 in SDR, as `paper_white`.
+        peak: f32,
+        /// The display's black in nits (HDR's Black Level); 0 in SDR.
+        black_level: f32,
         /// The primaries of this pack's colours (`[frame] primaries`): 0 BT.709, 1 BT.2020.
         primaries: u32,
         /// 1 while `trace` and `trace_any` read this frame's scene, else 0 (a GPU without ray
@@ -634,7 +631,7 @@ fn layout(ty: &str) -> (usize, usize) {
         "array<vec4<f32>, 8>" => (128, 16),
         "array<vec4<f32>, 16>" => (256, 16),
         _ => panic!("no layout for {ty}"),
->>>>>>> c666da0c
+>>>>>>> THEIRS
     }
 }
 
@@ -774,17 +771,11 @@ pub const VERTEX_INPUT: Struct = Struct {
         uv: "vec2<f32>" = "The texture coordinate inside the block's sprite.",
         material: "u32" = "The `[[materials]]` id of the block's sprite (0 when none matches).",
         light: "vec2<f32>" = "Block and sky light, 0..1.",
-<<<<<<< HEAD
-        tint: "vec4<f32>" = "The vertex colour (biome tint, face shade, ambient occlusion); alpha 1.",
-        face: "u32" = "For a fluid, the face of the block the corner is on (as `MaterialInput.face`), else 0.",
-        fluid: "u32" = "1 on a fluid's surface (water or lava), else 0.",
-=======
         tint: "vec4<f32>" = "As `MaterialInput.tint`: the colour vanilla multiplies the texture by (biome tint, a model's colour), without the shade and ambient occlusion; alpha 1.",
         shade: "f32" = "As `MaterialInput.shade`.",
         ao: "f32" = "As `MaterialInput.ao`, at this corner.",
         face: "u32" = "As `MaterialInput.face`.",
         fluid: "u32" = "As `MaterialInput.fluid`: 0 not a fluid, 1 water, 2 lava.",
->>>>>>> c666da0c
     },
 };
 
@@ -801,9 +792,6 @@ pub const WEATHER_INPUT: Struct = Struct {
     },
 };
 
-<<<<<<< HEAD
-/// The tonemap stage's input (0.2): one pixel of the window.
-=======
 /// What `trace` and `trace_layers` return (`[ray_tracing]`): the nearest surface along a ray.
 pub const RAY_HIT: Struct = Struct {
     name: "RayHit",
@@ -947,7 +935,6 @@ pub fn declared(
 }
 
 /// The tonemap stage's input: one pixel of the window.
->>>>>>> c666da0c
 pub const TONEMAP_INPUT: Struct = Struct {
     name: "TonemapInput",
     doc: "One pixel of an output (the window), for `fn tonemap(input: TonemapInput) -> vec3<f32>`, which returns its colour for the output `frame` describes: linear light, 1.0 at paper white, from 0 to `frame.headroom` (Horizon clamps it there).",
@@ -965,23 +952,6 @@ mod tests {
     #[test]
     fn frame_fields_carry_their_docs() {
         let wgsl = Frame::WGSL;
-<<<<<<< HEAD
-        assert_eq!(wgsl.fields.len(), 54);
-        assert!(wgsl.fields.iter().all(|f| !f.doc.trim().is_empty()));
-        // 0.1's 49 fields, then 0.2's five and the padding to a multiple of 16.
-        assert_eq!(
-            std::mem::size_of::<Frame>(),
-            6 * 64 + 15 * 16 + 8 * 16 + 2 * 16
-        );
-        assert_eq!(Frame::OFFSETS[Frame::FIELDS_0_1], 6 * 64 + 15 * 16 + 8 * 16);
-        assert_eq!(
-            Frame::line(crate::Api::V0_1).fields.len(),
-            Frame::FIELDS_0_1
-        );
-        assert!(
-            wgsl.wgsl()
-                .contains("    camera_position: vec3<f32>,\n    time: f32,\n")
-=======
         assert_eq!(wgsl.fields.len(), 102);
         assert!(wgsl.fields.iter().all(|f| !f.doc.trim().is_empty()));
         // `luminance` is a `vec3`, on the next 16 bytes, the epochs after it, then the fog's
@@ -1001,7 +971,6 @@ mod tests {
                 1256, 1260, 1264, 1268, 1272, 1276, 1280, 1284, 1288, 1292, 1296, 1300, 1312, 1328,
                 1344, 1360
             ]
->>>>>>> c666da0c
         );
         // The scene's two fields are only a `[ray_tracing]` pack's, the epochs only a
         // `[[resource]]` pack's; the fog's every pack's; the moon's phase, full light/darkness,

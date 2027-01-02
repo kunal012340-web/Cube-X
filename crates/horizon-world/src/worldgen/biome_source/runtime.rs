@@ -253,29 +253,11 @@ impl<'a> BiomeSourceResolver<'a> {
             _ => Ok(None),
         }
     }
-<<<<<<< HEAD
-    /// Reuse a worker-owned `ClimateVolume` buffer across chunks to avoid
-    /// allocating six fresh `Vec<f32>` buffers per chunk.
-    pub fn prepare_volume_into(
-=======
     pub(crate) fn prepare_volume_with_buffers(
->>>>>>> c666da0c
         &self,
         context: &mut SamplerContext,
         minimum: [i32; 3],
         extents: [i32; 3],
-<<<<<<< HEAD
-        reuse: &mut Option<ClimateVolume>,
-    ) -> Result<bool, BiomeSourceError> {
-        match self {
-            Self::MultiNoise(source) => {
-                source.prepare_volume_into(context, minimum, extents, reuse)?;
-                Ok(true)
-            }
-            _ => Ok(false),
-        }
-    }
-=======
         storage: &mut [Vec<f32>; 6],
     ) -> Result<Option<ClimateVolume>, BiomeSourceError> {
         match self {
@@ -292,7 +274,6 @@ impl<'a> BiomeSourceResolver<'a> {
         }
     }
     #[inline]
->>>>>>> c666da0c
     pub fn sample_prepared(
         &mut self,
         context: &mut SamplerContext,

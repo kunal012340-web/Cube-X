@@ -259,19 +259,8 @@ impl Game<'_> {
         move |s, out| {
             self.mark_entity(out.len(), "minecraft:ominous_item_spawner");
             let at = glam::DVec3::from_array(s.position);
-<<<<<<< HEAD:crates/horizon-client/src/game/ominous_item_spawner.rs
-            if !self.entity_in_view(
-                camera,
-                at,
-                64.0,
-                at - glam::DVec3::splat(0.5),
-                at + glam::DVec3::splat(0.5),
-            ) {
-                continue;
-=======
             if at.distance_squared(camera) >= 64.0 * 64.0 {
                 return;
->>>>>>> c666da0c:crates/horizon-client/src/game/mobs/ominous_item_spawner/mod.rs
             }
             let state = self.resolve_item(&s.item, DisplayContext::Ground, None, 0);
             if state.is_empty() {

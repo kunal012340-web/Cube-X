@@ -63,12 +63,9 @@ where
             entity_collision_bounds(request.movement, request.bounds, request.max_step),
         )
         .map_err(CollisionScanError::World)?;
-<<<<<<< HEAD
-=======
     if request.movement.length_squared() == 0.0 {
         return Ok(request.movement);
     }
->>>>>>> c666da0c
     // Vanilla walks the whole box a movement expands to with no candidate
     // counter, so a movement big enough to pass the caller's budget is slow
     // there, never fatal (#6124: a legal movement_speed of 400 crossed more
@@ -82,12 +79,8 @@ where
     let candidate_budget = scan_cells(sweep).map_or(request.candidate_budget, |cells| {
         cells.max(request.candidate_budget)
     });
-<<<<<<< HEAD
-    try_resolve_step_movement(
-=======
     let mut shapes = MOVE_SHAPES.with(|cell| std::mem::take(&mut *cell.borrow_mut()));
     let result = try_resolve_step_movement_into(
->>>>>>> c666da0c
         request.movement,
         request.bounds,
         request.max_step,

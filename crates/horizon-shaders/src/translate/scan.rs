@@ -87,10 +87,6 @@ pub(super) struct Stage<'p> {
     pub(super) replaced: HashMap<usize, String>,
     /// Globals whose initializer runs in our `main` (`g = hz_init_g();`), in order.
     pub(super) inits: Vec<String>,
-<<<<<<< HEAD
-    /// Authored global names; automatic core matrix inputs must not hide them.
-    pub(super) globals: BTreeSet<String>,
-=======
     /// Globals that keep their literal initializer (`initializer`): no constants, so a `const`
     /// that names one runs in our `main` too.
     pub(super) literal_globals: Vec<String>,
@@ -105,7 +101,6 @@ pub(super) struct Stage<'p> {
     /// Vertex-stage struct and interface block bodies: their field names are not
     /// references to game attributes, even when a bare attribute has the same name.
     member_ranges: Vec<std::ops::Range<usize>>,
->>>>>>> c666da0c
     /// Their captured array size constants and declarator ends: `.length()` stays type-only.
     pub(super) runtime_array_lengths: HashMap<String, (String, usize)>,
     pub(super) errors: Vec<Error>,
@@ -295,8 +290,6 @@ pub(super) fn is_ident(t: &str) -> bool {
     t.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
 }
 
-<<<<<<< HEAD
-=======
 /// Whether a global of type `ty`, not an array, takes its initializer through a constructor of
 /// the type, which converts it (`vec2 v = ivec2(1)`): scalars, vectors and matrices. An array or
 /// a struct must match.
@@ -338,7 +331,6 @@ fn literal_value(value: &[&str]) -> bool {
         })
 }
 
->>>>>>> c666da0c
 fn outer_array_length(ty: &str) -> Option<&str> {
     let open = ty.find('[')?;
     let mut depth = 0;
@@ -416,15 +408,11 @@ impl<'p> Stage<'p> {
             paged_maps: false,
             replaced: HashMap::new(),
             inits: Vec::new(),
-<<<<<<< HEAD
-            globals: BTreeSet::new(),
-=======
             literal_globals: Vec::new(),
             prototype: false,
             in_order: false,
             globals: BTreeSet::new(),
             member_ranges: Vec::new(),
->>>>>>> c666da0c
             runtime_array_lengths: HashMap::new(),
             errors: Vec::new(),
         };
@@ -958,14 +946,6 @@ impl<'p> Stage<'p> {
             .push(format!("hz_out{n}.{swizzle} = {name};"));
     }
 
-<<<<<<< HEAD
-    /// A global `T name = a ? b : c;` or, without `const`, any initialized global: naga only
-    /// evaluates constant initializers at global scope (a conditional is not one; GL drivers
-    /// also take uniforms and other globals there), so each initializer becomes a function of
-    /// ours on the same line (`T a; T hz_init_a() { return T(...); } T b; ...`), called by our
-    /// `main` before the pack's, in file order. The return converts as GLSL's initialization
-    /// does (`vec2 v = ivec2(...)`).
-=======
     /// A global `T name = a ? b : c;` or, without `const`, any initialized global but one of
     /// literals (`literal_value`): naga only evaluates constant initializers at global scope (a
     /// conditional is not one; GL drivers also take uniforms and other globals there), so each
@@ -973,7 +953,6 @@ impl<'p> Stage<'p> {
     /// T(...); } T b; ...`), called by our `main` before the pack's, in file order. The return
     /// converts as GLSL's initialization does (`vec2 v = ivec2(...)`); a global of literals keeps
     /// them in the same constructor (`int n = int(8.0);`), which naga folds into a constant.
->>>>>>> c666da0c
     pub(super) fn initializer(&mut self, words: &[usize], to: usize) {
         let text = |i: usize| self.tokens[i];
         let Some(eq) = words.iter().position(|&i| text(i) == "=") else {
@@ -1197,15 +1176,6 @@ impl<'p> Stage<'p> {
                     } else {
                         String::new()
                     };
-<<<<<<< HEAD
-                    // Scalars, vectors and matrices convert; arrays and structs must match.
-                    let scalar = array.is_empty()
-                        && !ty.contains('[')
-                        && (matches!(ty.as_str(), "float" | "int" | "uint" | "bool")
-                            || ty.contains("vec")
-                            || ty.starts_with("mat"));
-=======
->>>>>>> c666da0c
                     let (open, close) = if scalar {
                         (format!("{ty}("), ")")
                     } else {
@@ -1223,9 +1193,6 @@ impl<'p> Stage<'p> {
                     replaced.push((end_token, format!("{close}; }}{next}")));
                     names.push(name);
                 }
-<<<<<<< HEAD
-                _ if n + 1 < declarators.len() => replaced.push((end_token, format!(";{next}"))),
-=======
                 // Kept in the constructor the return above would convert them with: naga folds
                 // `int(8.0)` into the global's constant initializer, where `8.0` alone mismatches.
                 Some(a) if scalar && !constant => {
@@ -1240,7 +1207,6 @@ impl<'p> Stage<'p> {
                 _ if split && n + 1 < declarators.len() => {
                     replaced.push((end_token, format!(";{next}")))
                 }
->>>>>>> c666da0c
                 _ => {}
             }
         }

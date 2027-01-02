@@ -13,21 +13,6 @@ use std::{
     },
 };
 
-<<<<<<< HEAD
-/// Hook point for native mods (docs/native-mods.md, listed in `native-hooks.json`
-/// with those of `horizon-client/src/game/native_hooks.rs`): `components` holds
-/// `item`'s default components in `items.json`'s form (`"minecraft:max_stack_size": 16`,
-/// `"minecraft:food": {"nutrition": 4, "saturation": 2.4}`); insert or replace one to
-/// set it, remove it to take it away (a stack size outside 1 to 99 is brought back
-/// into it). Asked for every item each time the game reads
-/// the defaults, from any thread, several times as resources load and again when a
-/// world's data packs load: answer the same each time. Client and server each ask
-/// their own mods, as NeoForge does, so both sides need the mod.
-/// 79.
-#[inline(never)]
-pub fn native_modify_default_components(item: &str, components: &mut Map<String, Value>) {
-    crate::native_load_hooks::modify_default_components(item, components);
-=======
 /// An immutable default-component snapshot. Kept only while a resource load
 /// holds it: a later load reads the files and applies native hooks afresh.
 pub type Defaults = BTreeMap<String, Value>;
@@ -45,7 +30,6 @@ static IN_FLIGHT: OnceLock<Mutex<std::collections::HashMap<PathBuf, Arc<InFlight
 
 fn in_flight() -> &'static Mutex<std::collections::HashMap<PathBuf, Arc<InFlight>>> {
     IN_FLIGHT.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
->>>>>>> c666da0c
 }
 
 /// Share parsed defaults with the other tables built during this load. Callers

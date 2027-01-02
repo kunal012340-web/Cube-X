@@ -13,14 +13,11 @@
 //! this one), from another preparation (its copy of `horizon-resources.json`
 //! differs), or damaged. `HORIZON_NO_DATA_FILE=1` turns it off.
 //!
-<<<<<<< HEAD
-=======
 //! Small reads go through a few cached blocks (`BLOCK`) rather than one read
 //! each: the entries are in name order, the order a start reads them in, so a
 //! block serves the files sharing it. On an HDD that is one sequential read
 //! instead of a seek per file, and on any disk it is fewer calls.
 //!
->>>>>>> c666da0c
 //! Layout, little-endian, every part 8-aligned:
 //! - `HZDATA\0\0`, the version (u32), the file count (u32), the lengths (u64)
 //!   of the root's path, of `horizon-resources.json` and of the name pool;
@@ -51,8 +48,6 @@ const MAGIC: [u8; 8] = *b"HZDATA\0\0";
 const VERSION: u32 = 2;
 const HEADER: usize = 40;
 const ENTRY: usize = 24;
-<<<<<<< HEAD
-=======
 /// The bytes of the data file read at a time: a read smaller than this takes
 /// its blocks from a shared cache instead of the file.
 const BLOCK: u64 = 256 << 10;
@@ -60,7 +55,6 @@ const BLOCK: u64 = 256 << 10;
 /// reading its own run of the file's name order, so a few blocks per reader
 /// stay warm while the whole cache stays small.
 const BLOCKS: usize = 16;
->>>>>>> c666da0c
 
 /// Whether `name` (from the root) is a file this holds: under its folders,
 /// and not a sound (hundreds of MB, read one at a time while playing).
@@ -85,8 +79,6 @@ pub struct PreparedFiles {
     file: File,
     names: Box<str>,
     entries: Box<[Entry]>,
-<<<<<<< HEAD
-=======
     /// The file's length: a block at its end reads what it holds.
     size: u64,
     blocks: Mutex<Blocks>,
@@ -122,7 +114,6 @@ impl Blocks {
         }
         self.held.push((block, self.clock, bytes));
     }
->>>>>>> c666da0c
 }
 
 impl PreparedFiles {
@@ -141,10 +132,6 @@ impl PreparedFiles {
             .binary_search_by(|e| self.name(e).cmp(name))
             .ok()?;
         let (offset, len) = self.entries[i].data;
-<<<<<<< HEAD
-        let mut bytes = vec![0; len.min(max) as usize];
-        Some(read_at(&self.file, &mut bytes, offset).map(|()| bytes))
-=======
         Some(self.read_range(offset, len.min(max)))
     }
     /// `len` bytes at `offset`: through the block cache for a small read,
@@ -194,7 +181,6 @@ impl PreparedFiles {
             .unwrap_or_else(PoisonError::into_inner)
             .put(block, bytes.clone());
         Ok(bytes)
->>>>>>> c666da0c
     }
     /// The files under `dir` (`/`-separated, from the root) and its
     /// subfolders, in name order, by their names from the root; `None` when
@@ -270,11 +256,8 @@ impl PreparedFiles {
             file,
             names: names.into(),
             entries,
-<<<<<<< HEAD
-=======
             size,
             blocks: Mutex::new(Blocks::default()),
->>>>>>> c666da0c
         };
         // Every name in the pool, in strict order; every file's bytes inside the file.
         let mut last: Option<&str> = None;
@@ -696,8 +679,6 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-<<<<<<< HEAD
-=======
     /// Neighbouring reads share their blocks instead of reading the file
     /// once each, and a read as large as a block skips the cache.
     #[test]
@@ -751,7 +732,6 @@ mod tests {
         assert_eq!(&*blocks.get(7).unwrap(), b"second");
     }
 
->>>>>>> c666da0c
     /// A file from another preparation, damaged, or a link from another
     /// root's mirror is not used: the folder is read instead.
     #[test]

@@ -1408,15 +1408,7 @@ impl Projectile {
             f64::from(-sin(o)),
             f64::from(cos(y) * cos(p)),
         ];
-<<<<<<< HEAD
-        self.shoot(random, dir, speed, uncertainty);
-        let ignore_upward_source = matches!(
-            self.kind,
-            ProjectileKind::WindCharge | ProjectileKind::BreezeWindCharge
-        ) && source_velocity.y > 0.0;
-=======
         self.shoot_own(dir, speed, uncertainty);
->>>>>>> c666da0c
         self.velocity = Vec3::new(
             self.velocity.x + source_velocity.x,
             self.velocity.y

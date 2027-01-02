@@ -1,11 +1,6 @@
 //! `events <jar or folder>`: the NeoForge events a mod listens to and the
-<<<<<<< HEAD
-//! capabilities it uses, looked up in the hook catalog. `native-hooks.json`
-//! names each hook's NeoForge counterpart (docs/native-hooks-neoforge.md);
-=======
 //! capabilities it uses, looked up in the hook catalog. The Rust hook declarations
 //! name each hook's NeoForge counterpart; the generator exports them at build time;
->>>>>>> c666da0c
 //! this reads a jar's class files (`classes`: `@SubscribeEvent` methods,
 //! method references and lambdas that take one event, `Capabilities` fields)
 //! and finds the hooks for each name. Over a folder of jars it ranks the
@@ -21,36 +16,6 @@ use std::{
 };
 
 /// The hook catalog this build was made from.
-<<<<<<< HEAD
-pub const CATALOG: &str = include_str!("../../../native-hooks.json");
-
-/// Names NeoForge changed after 1.21.1, which packs such as ATM10 still use
-/// (NeoForge's documentation for both versions): a name the catalog lacks is
-/// looked up again under its new one. `RecipesUpdatedEvent` is the exception:
-/// 1.21.1's documentation doesn't name it, only that the client has "a full
-/// copy of the `RecipeManager`". 26.1's client gets just the recipe types a
-/// mod asks for (`OnDatapackSyncEvent#sendRecipes`), in `RecipesReceivedEvent`.
-/// Two more changed what they carry. `RenderTooltipEvent.Color` set a
-/// tooltip's background and border colours; 26.1 draws a tooltip from a
-/// style's textures and has only `RenderTooltipEvent.Texture`, which picks
-/// them. `AnvilRepairEvent` fired when the player took a repaired result out
-/// of the anvil and let a mod change the anvil's break chance; 26.1's
-/// `AnvilCraftEvent` fires on that take, `.Pre` before the inputs are used
-/// and the anvil is damaged, and has no break chance.
-const RENAMED: [(&str, &str); 7] = [
-    ("Capabilities.ItemHandler.", "Capabilities.Item."),
-    ("Capabilities.EnergyStorage.", "Capabilities.Energy."),
-    ("AddReloadListenerEvent", "AddServerReloadListenersEvent"),
-    (
-        "ModelEvent.RegisterAdditional",
-        "ModelEvent.RegisterStandalone",
-    ),
-    ("RecipesUpdatedEvent", "RecipesReceivedEvent"),
-    ("RenderTooltipEvent.Color", "RenderTooltipEvent.Texture"),
-    ("AnvilRepairEvent", "AnvilCraftEvent.Pre"),
-];
-
-=======
 pub const CATALOG: &str = include_str!(concat!(env!("OUT_DIR"), "/hook-counterparts.json"));
 
 /// Names NeoForge changed after 1.21.1, which packs such as ATM10 still use
@@ -160,7 +125,6 @@ const RENAMED: [(&str, &str); 22] = [
 /// as the event it belongs to.
 const HELPERS: [(&str, &str); 1] = [("RegisterEvent.RegisterHelper", "RegisterEvent")];
 
->>>>>>> c666da0c
 /// Events that are only a parent of the events NeoForge documents under
 /// them (its config page: "the `ModConfigEvent.Loading`,
 /// `ModConfigEvent.Reloading`, and `ModConfigEvent.Unloading` events"). A
@@ -168,16 +132,6 @@ const HELPERS: [(&str, &str); 1] = [("RegisterEvent.RegisterHelper", "RegisterEv
 /// hooked when every one of them is.
 const PARENTS: [(&str, &[&str]); 1] = [("ModConfigEvent", &["Loading", "Reloading", "Unloading"])];
 
-<<<<<<< HEAD
-/// Events NeoForge dropped after 1.21.1 because vanilla made what they built
-/// into data, with the registries a port writes instead (from a native mod's
-/// data, or `data_pack_files`). NeoForge's 26.1 primer: "Villager trades has
-/// now become a data-generated registry from its original map-based setup",
-/// in `trade_set` and `villager_trade`; 26.3's javadoc has neither event.
-const DATA: [(&str, &[&str]); 2] = [
-    ("VillagerTradesEvent", &["trade_set", "villager_trade"]),
-    ("WandererTradesEvent", &["trade_set", "villager_trade"]),
-=======
 /// Names the mod API answers outside the hook catalog, with what a port uses
 /// instead. A registration event NeoForge fires is a `Registrar` method a mod
 /// calls from `Hooks::register`; a NeoForge capability is the capability key
@@ -293,7 +247,6 @@ const UNHOOKED: [(&str, &str); 4] = [
         "RenderLevelStageEvent.RegisterStageEvent",
         "not in NeoForge 26.3",
     ),
->>>>>>> c666da0c
 ];
 
 /// The catalog's NeoForge names: the hooks that are each name's
@@ -315,11 +268,6 @@ pub enum Status {
     Phase(Vec<String>),
     /// The hooks whose label says why they aren't its counterpart.
     Noted(Vec<String>),
-<<<<<<< HEAD
-    /// No hook is needed: the registries (`DATA`) that took the event's
-    /// place.
-    Data(Vec<String>),
-=======
     /// No hook is needed: the registries or the component (`DATA`) that
     /// took the event's place.
     Data(Vec<String>),
@@ -331,7 +279,6 @@ pub enum Status {
     Loading(String),
     /// No hook, and none to add (`UNHOOKED`): why.
     Unhooked(String),
->>>>>>> c666da0c
     Missing,
 }
 
@@ -357,31 +304,6 @@ impl Catalog {
         Ok(catalog)
     }
 
-<<<<<<< HEAD
-    /// The status of `name` (`ServerTickEvent.Post`), and the newer name it
-    /// was found under.
-    pub fn status(&self, name: &str) -> (Status, Option<String>) {
-        let status = self.lookup(name);
-        if status != Status::Missing {
-            return (status, None);
-        }
-        for (old, new) in RENAMED {
-            if let Some(rest) = name.strip_prefix(old) {
-                let renamed = format!("{new}{rest}");
-                let status = self.lookup(&renamed);
-                if status != Status::Missing {
-                    return (status, Some(renamed));
-                }
-            }
-        }
-        match DATA.iter().find(|(event, _)| *event == name) {
-            Some((_, registries)) => (
-                Status::Data(registries.iter().map(|r| (*r).to_owned()).collect()),
-                None,
-            ),
-            None => (Status::Missing, None),
-        }
-=======
     /// The status of `name` (`ServerTickEvent.Post`), and the name it was
     /// found under: its newer one (`RENAMED`), or its event's (`HELPERS`).
     pub fn status(&self, name: &str) -> (Status, Option<String>) {
@@ -422,7 +344,6 @@ impl Catalog {
             return Status::Loading(place);
         }
         said(&UNHOOKED).map_or(Status::Missing, Status::Unhooked)
->>>>>>> c666da0c
     }
 
     fn lookup(&self, name: &str) -> Status {
@@ -474,16 +395,10 @@ fn is_name(s: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_')
 }
 
-<<<<<<< HEAD
-/// The names a label gives (`ServerTickEvent.Pre / .Post`): notes in
-/// brackets and a leading package dropped, a name that starts with `.` taken
-/// as a sibling of the one before it.
-=======
 /// The names a label gives (`ServerTickEvent.Pre / .Post`, or
 /// `EntityJoinLevelEvent, FinalizeSpawnEvent`): notes in brackets and a
 /// leading package dropped, a name that starts with `.` taken as a sibling
 /// of the one before it.
->>>>>>> c666da0c
 fn counterparts(label: &str) -> Vec<String> {
     let mut plain = String::new();
     let mut depth = 0u32;
@@ -496,15 +411,11 @@ fn counterparts(label: &str) -> Vec<String> {
         }
     }
     let mut out: Vec<String> = Vec::new();
-<<<<<<< HEAD
-    for part in plain.split(" / ").map(str::trim) {
-=======
     for part in plain
         .split(" / ")
         .flat_map(|part| part.split(','))
         .map(str::trim)
     {
->>>>>>> c666da0c
         let full = match (part.strip_prefix('.'), out.last()) {
             (Some(rest), Some(prev)) => match prev.rsplit_once('.') {
                 Some((parent, _)) => format!("{parent}.{rest}"),
@@ -537,11 +448,7 @@ fn mentioned(label: &str) -> Vec<String> {
 /// as the catalog names them (`ServerTickEvent.Post`,
 /// `Capabilities.ItemHandler.BLOCK`). Jars inside the jar aren't opened.
 pub fn scan<R: Read + Seek>(jar: R) -> Result<BTreeSet<String>, String> {
-<<<<<<< HEAD
-    let mut zip = zip::ZipArchive::new(jar).map_err(|e| e.to_string())?;
-=======
     let mut zip = crate::zip_intake::open(jar).map_err(|e| e.to_string())?;
->>>>>>> c666da0c
     let mut names = BTreeSet::new();
     for i in 0..zip.len() {
         let mut entry = zip.by_index(i).map_err(|e| e.to_string())?;
@@ -625,11 +532,7 @@ pub fn table(mods: &BTreeMap<String, BTreeSet<String>>, catalog: &Catalog) -> St
         let hooks: Vec<String> = hooks.iter().map(|h| format!("`{h}`")).collect();
         hooks.join(", ")
     };
-<<<<<<< HEAD
-    let mut counts = [0usize; 5];
-=======
     let mut counts = [0usize; 8];
->>>>>>> c666da0c
     let mut body = String::new();
     for (name, ids) in &rows {
         let (status, under) = catalog.status(name);
@@ -638,14 +541,10 @@ pub fn table(mods: &BTreeMap<String, BTreeSet<String>>, catalog: &Catalog) -> St
             Status::Phase(h) => (1, format!("other phase: {}", code(h))),
             Status::Noted(h) => (2, format!("not quite: {}", code(h))),
             Status::Data(r) => (3, format!("data: {}", code(r))),
-<<<<<<< HEAD
-            Status::Missing => (4, "none".to_owned()),
-=======
             Status::Api(what) => (4, format!("mod API: `{what}`")),
             Status::Loading(place) => (5, format!("load phases: {place}")),
             Status::Unhooked(why) => (6, format!("no hook: {why}")),
             Status::Missing => (7, "none".to_owned()),
->>>>>>> c666da0c
         };
         counts[i] += 1;
         let under = under.map(|u| format!(" (as `{u}`)")).unwrap_or_default();
@@ -659,11 +558,7 @@ pub fn table(mods: &BTreeMap<String, BTreeSet<String>>, catalog: &Catalog) -> St
     let listening = mods.values().filter(|names| !names.is_empty()).count();
     format!(
         "{} mods; {listening} listen to NeoForge events or use its capabilities.\n\
-<<<<<<< HEAD
-         {} names: {} with a hook, {} with another phase's, {} noted as not quite one, {} made data, {} with none.\n\n\
-=======
          {} names: {} with a hook, {} with another phase's, {} noted as not quite one, {} made data, {} answered elsewhere in the mod API, {} answered by the load phases, {} that need no hook, {} with none.\n\n\
->>>>>>> c666da0c
          | Mods | NeoForge | Hooks | Used by |\n|---:|---|---|---|\n{body}",
         mods.len(),
         rows.len(),
@@ -672,11 +567,8 @@ pub fn table(mods: &BTreeMap<String, BTreeSet<String>>, catalog: &Catalog) -> St
         counts[2],
         counts[3],
         counts[4],
-<<<<<<< HEAD
-=======
         counts[5],
         counts[6],
         counts[7],
->>>>>>> c666da0c
     )
 }

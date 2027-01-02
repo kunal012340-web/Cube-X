@@ -673,66 +673,12 @@ impl Mesh {
         }
         let mask = self.mask.as_ref().expect("cloud mask built");
         self.vertices.clear();
-<<<<<<< HEAD
-        let (w_u32, h_u32, cells) = input.texture;
-        let (w_usize, h_usize) = (*w_u32 as usize, *h_u32 as usize);
-        if w_usize == 0 || h_usize == 0 {
-            self.key = Some(key);
-            return (true, uniform);
-        }
-        let (w, h) = (i64::from(*w_u32), i64::from(*h_u32));
-        let w_pow2 = w_usize.is_power_of_two();
-        let h_pow2 = h_usize.is_power_of_two();
-        let w_mask = w_usize.wrapping_sub(1);
-        let h_mask = h_usize.wrapping_sub(1);
-        let wrap_x = |cx: i64| -> usize {
-            if w_pow2 {
-                (cx as usize) & w_mask
-            } else {
-                cx.rem_euclid(w) as usize
-            }
-        };
-        let wrap_z = |cz: i64| -> usize {
-            if h_pow2 {
-                (cz as usize) & h_mask
-            } else {
-                cz.rem_euclid(h) as usize
-            }
-        };
-        let (cell_x, cell_z, radius) = (key.cell_x, key.cell_z, key.radius);
-        let bottom = uniform.offset[1];
-        let uv = input.uv;
-        for (dx_i32, dz_i32) in self::cells(radius) {
-            let (cx, cz) = (cell_x + i64::from(dx_i32), cell_z + i64::from(dz_i32));
-            let ux = wrap_x(cx);
-            let uz = wrap_z(cz);
-            let row = uz * w_usize;
-            if !cells[row + ux] {
-                continue;
-            }
-            let x0 = dx_i32 as f32 * 12.0;
-            let z0 = dz_i32 as f32 * 12.0;
-            let (x1, z1, y0, y1) = (x0 + 12.0, z0 + 12.0, 0.0, 4.0);
-            // The face's normal is for shader packs (`gl_Normal`); the game's clouds shade by
-            // `shade`.
-            let mut quad = |p: [[f32; 3]; 4], shade: u32, normal: [i8; 4]| {
-                for v in p {
-                    // Overlay 4: clouds (unlit, faded by the cloud fog end).
-                    self.vertices.push(crate::mesher::Vertex {
-                        normal,
-                        pos: v,
-                        uv,
-                        layer: 4,
-                        color: u32::MAX,
-                        light: shade,
-=======
         if mask.filled_count == 0 {
             self.vertices.shrink_to_fit();
             self.rebuild_tiles(key.radius);
             self.key = Some(key);
             return (true, uniform);
         }
->>>>>>> c666da0c
 
         if self.cached_radius != Some(key.radius) {
             let r = key.radius.max(0);
@@ -745,60 +691,6 @@ impl Mesh {
             if self.cells.capacity() > (self.cells.len() + self.cells.len() / 2).max(1024) {
                 self.cells.shrink_to_fit();
             }
-<<<<<<< HEAD
-            let uz_prev = if uz == 0 { h_usize - 1 } else { uz - 1 };
-            let uz_next = if uz + 1 == h_usize { 0 } else { uz + 1 };
-            let ux_prev = if ux == 0 { w_usize - 1 } else { ux - 1 };
-            let ux_next = if ux + 1 == w_usize { 0 } else { ux + 1 };
-            let mask = face_mask(
-                dx_i32,
-                dz_i32,
-                bottom,
-                [
-                    !cells[uz_prev * w_usize + ux],
-                    !cells[uz_next * w_usize + ux],
-                    !cells[row + ux_prev],
-                    !cells[row + ux_next],
-                ],
-            );
-            for (direction, inside) in faces(mask) {
-                let (p, shade, n) = match direction {
-                    0 => (
-                        [[x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y0, z0]],
-                        1,
-                        [0, -127, 0, 0],
-                    ),
-                    1 => (
-                        [[x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]],
-                        0,
-                        [0, 127, 0, 0],
-                    ),
-                    2 => (
-                        [[x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0]],
-                        2,
-                        [0, 0, -127, 0],
-                    ),
-                    3 => (
-                        [[x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [x0, y0, z1]],
-                        2,
-                        [0, 0, 127, 0],
-                    ),
-                    4 => (
-                        [[x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [x0, y0, z0]],
-                        3,
-                        [-127, 0, 0, 0],
-                    ),
-                    _ => (
-                        [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]],
-                        3,
-                        [127, 0, 0, 0],
-                    ),
-                };
-                if inside {
-                    quad([p[3], p[2], p[1], p[0]], shade, n.map(|c| -c));
-                } else {
-                    quad(p, shade, n);
-=======
             self.cached_radius = Some(key.radius);
         }
 
@@ -878,7 +770,6 @@ impl Mesh {
                 tx += 1;
                 if tx == w_usize {
                     tx = 0;
->>>>>>> c666da0c
                 }
             }
             let mut tz = (cell_z - i64::from(r)).rem_euclid(i64::from(h)) as usize;
@@ -1211,17 +1102,6 @@ mod tests {
     }
 
     #[test]
-<<<<<<< HEAD
-    fn non_power_of_two_cloud_textures_wrap_cleanly_across_negative_coords() {
-        let texture = (6, 5, (0..30).map(|i| (i * 7 + 3) % 4 != 0).collect());
-        let input = Input {
-            texture: &texture,
-            uv: [0.25, 0.75],
-            camera: glam::DVec3::new(-43.5, 194.0, -71.25),
-            time: 123,
-            partial_tick: 0.5,
-            range: 3,
-=======
     fn optimized_prepare_matches_reference_for_pow2_and_non_pow2_textures() {
         fn reference_vertices(input: &Input<'_>) -> Vec<crate::mesher::Vertex> {
             let (key, uniform) = input.state();
@@ -1392,16 +1272,11 @@ mod tests {
             time: 100,
             partial_tick: 0.25,
             range: 8,
->>>>>>> c666da0c
             fast: false,
             color: [1.0; 4],
         };
         let mut mesh = Mesh::default();
         assert!(mesh.prepare(&input).0);
-<<<<<<< HEAD
-        assert!(!mesh.vertices.is_empty());
-        assert_eq!(mesh.vertices.len() % 4, 0);
-=======
         let quads = mesh.vertices.len() / 4;
         assert!(quads > 0);
         assert_eq!(mesh.tile_indices.len(), quads * 6);
@@ -1478,6 +1353,5 @@ mod tests {
         ] {
             assert_eq!(accepted_color(original, edited), original, "{edited:?}");
         }
->>>>>>> c666da0c
     }
 }

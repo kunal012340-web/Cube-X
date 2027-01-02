@@ -154,8 +154,6 @@ struct SectionFacts {
     reaches: bool,
 }
 
-<<<<<<< HEAD
-=======
 /// Entries of the per-thread cache of moved multi-cell non-full shapes (stairs, slabs, walls, fences...).
 const MOVED_SHAPES: usize = 512;
 type MovedShapes = [Option<(BlockPos, VoxelShape, VoxelShape)>; MOVED_SHAPES];
@@ -251,7 +249,6 @@ fn fast_box_overlap(shape: &VoxelShape, offset: Vec3, bounds: Aabb) -> FastOverl
     }
 }
 
->>>>>>> c666da0c
 pub struct BlockCollisionScan<'w, 'c, W: BlockCollisionWorld> {
     world: &'w mut W,
     context: CollisionContext<'c>,
@@ -336,8 +333,6 @@ impl<'w, 'c, W: BlockCollisionWorld> BlockCollisionScan<'w, 'c, W> {
         })
     }
 
-<<<<<<< HEAD
-=======
     /// Boolean collision query with the same cursor, budget, and callback order
     /// as the ordinary iterator. Avoid constructing translated geometry for a
     /// full collision cube, since the caller only needs to know whether one exists.
@@ -353,7 +348,6 @@ impl<'w, 'c, W: BlockCollisionWorld> BlockCollisionScan<'w, 'c, W> {
         Ok(scan.find_next()?.is_some())
     }
 
->>>>>>> c666da0c
     /// The cells after the current one (cell `x` of its row, block x `block_x`) that are in the
     /// same row and chunk, never more than the budget has left: what can be passed at once.
     fn rest_in_chunk(&self, x: usize, block_x: i32) -> usize {
@@ -437,8 +431,6 @@ impl<'w, 'c, W: BlockCollisionWorld> BlockCollisionScan<'w, 'c, W> {
         Ok(facts)
     }
 
-<<<<<<< HEAD
-=======
     /// Move to the next row (the cursor's x wrapped): y steps, and z when y
     /// wraps, with `pos` and the row-cached facts following.
     #[inline]
@@ -462,7 +454,6 @@ impl<'w, 'c, W: BlockCollisionWorld> BlockCollisionScan<'w, 'c, W> {
         self.section_y = self.pos.y >> 4;
     }
 
->>>>>>> c666da0c
     /// Move the cursor `n` cells further along its row; `n` must not pass
     /// the row's end.
     fn skip(&mut self, n: usize) {
@@ -501,14 +492,6 @@ impl<'w, 'c, W: BlockCollisionWorld> BlockCollisionScan<'w, 'c, W> {
             if kind == 3 {
                 continue;
             }
-<<<<<<< HEAD
-            let p = self
-                .start
-                .offset(relative[0] as i32, relative[1] as i32, relative[2] as i32);
-            let chunk_position = p.chunk();
-            let section_y = p.y >> 4;
-=======
->>>>>>> c666da0c
             let (chunk, facts) = match self.here {
                 Some((chunk, facts))
                     if facts.at == chunk_position && facts.section_y == section_y =>
@@ -521,11 +504,7 @@ impl<'w, 'c, W: BlockCollisionWorld> BlockCollisionScan<'w, 'c, W> {
                         // A chunk that stays missing has nothing in the rest of the row's cells
                         // in it: they are passed at once, as a section without blocks is below.
                         if self.missing_stays {
-<<<<<<< HEAD
-                            let rest = self.rest_in_chunk(relative[0], p.x);
-=======
                             let rest = self.rest_in_chunk(rel_x, p.x);
->>>>>>> c666da0c
                             self.skip(rest);
                         }
                         continue;
@@ -537,11 +516,7 @@ impl<'w, 'c, W: BlockCollisionWorld> BlockCollisionScan<'w, 'c, W> {
             // budget, which still ends the scan where it would have). A far move's sweep is
             // mostly sky and chunks not loaded.
             if facts.empty {
-<<<<<<< HEAD
-                let rest = self.rest_in_chunk(relative[0], p.x);
-=======
                 let rest = self.rest_in_chunk(rel_x, p.x);
->>>>>>> c666da0c
                 self.skip(rest);
                 continue;
             }
@@ -554,17 +529,8 @@ impl<'w, 'c, W: BlockCollisionWorld> BlockCollisionScan<'w, 'c, W> {
                 // cell is outer: the rest of it in this chunk is passed
                 // at once (never beyond the budget, which still ends the
                 // scan where it would have).
-<<<<<<< HEAD
-                if relative[1] == 0
-                    || relative[1] == height - 1
-                    || relative[2] == 0
-                    || relative[2] == depth - 1
-                {
-                    let rest = self.rest_in_chunk(relative[0], p.x);
-=======
                 if row_outer != 0 {
                     let rest = self.rest_in_chunk(rel_x, p.x);
->>>>>>> c666da0c
                     self.skip(rest);
                 }
                 continue;

@@ -1105,13 +1105,6 @@ struct Handle {
     /// Restore the unedited pitch when a later refresh no longer changes it.
     pitch_edited: bool,
 }
-<<<<<<< HEAD
-
-/// One operation about to apply a sound's parameters on the game thread.
-#[derive(Clone, Copy, Debug)]
-#[non_exhaustive]
-pub struct SoundPlayback<'a> {
-=======
 /// One operation about to apply a sound's parameters on the game thread.
 /// `starting` is true for initial/delayed/loop-replay starts, false for live
 /// tickable or category-volume updates. The identifier is the sound event,
@@ -1120,7 +1113,6 @@ pub struct SoundPlayback<'a> {
 #[non_exhaustive]
 pub struct SoundPlayback<'a> {
     /// Engine-local handle; not unique across split-screen engines.
->>>>>>> c666da0c
     pub instance: InstanceId,
     pub identifier: &'a str,
     pub source: usize,

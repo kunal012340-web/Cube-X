@@ -289,19 +289,6 @@ pub fn upgrade(
     upgrade_types(kind, v, report, set_tags) || states || features || dropped || renamed
 }
 
-<<<<<<< HEAD
-/// A 1.21.1 configured or placed feature in 26.3's form, as world packs get
-/// it ([`crate::upgrade`]): `config` unwrapped (26.3 skips a feature that
-/// keeps it), patches and placements rewritten. Whether it changed.
-fn features(kind: &str, v: &mut Value, report: &mut Upgrade) -> bool {
-    let mut r = crate::upgrade::Report::default();
-    let new = match kind {
-        // Every 1.21.1 configured feature has `config`; one without is 26.3's.
-        "configured_feature" if v.get("config").is_some() => {
-            crate::upgrade::features::feature(v, &mut r)
-        }
-        "placed_feature" => crate::upgrade::features::placed(v, &mut r),
-=======
 /// A 1.21.1 configured or placed feature, configured carver or biome in
 /// 26.3's form, as world packs get it ([`crate::upgrade`]): `config`
 /// unwrapped (26.3 skips a feature or carver that keeps it), patches and
@@ -323,19 +310,15 @@ fn features(kind: &str, v: &mut Value, report: &mut Upgrade) -> bool {
         "biome" if v.get("spawners").is_some() || v["carvers"].is_object() => {
             crate::upgrade::registries::biome(v, &mut r)
         }
->>>>>>> c666da0c
         _ => return false,
     };
     for (t, n) in r.unknown {
         *report.unsupported.entry(t).or_default() += n;
     }
-<<<<<<< HEAD
-=======
     // What the upgrade had to leave out (a carver's own `replaceable` tag).
     for (t, n) in r.lossy {
         *report.rules_lost.entry(t).or_default() += n;
     }
->>>>>>> c666da0c
     let changed = new != *v;
     *v = new;
     changed
@@ -982,11 +965,7 @@ pub fn loader_tags(work: &Path) -> LoaderTags {
             if let Ok(text) = budget.read_text(&mut entry, declared, crate::entry::MAX_TEXT)
                 && let Ok(v) = serde_json::from_str(&text)
             {
-<<<<<<< HEAD
-                out.insert(path, v);
-=======
                 out.entry(registry).or_default().insert(path, v);
->>>>>>> c666da0c
             }
         }
     }
@@ -1567,8 +1546,6 @@ mod tests {
         );
     }
 
-<<<<<<< HEAD
-=======
     /// The loader jar's convention tags, by registry: a worldgen registry is two folders deep
     /// (`worldgen/biome`), the others one (`item`), and a tag path keeps its own folders.
     #[test]
@@ -1712,7 +1689,6 @@ mod tests {
         );
     }
 
->>>>>>> c666da0c
     #[test]
     fn convention_tags_include_theirs() {
         let conventions = BTreeMap::from([

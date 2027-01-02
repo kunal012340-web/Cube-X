@@ -174,12 +174,6 @@ impl<T> AsRef<BiomeChunk<T>> for BiomeChunk<T> {
 
 /// Resident biome sections shared by decoration selection and block biome zoom.
 /// The seed is already obfuscated, as for `BiomeZoom` and the client protocol.
-<<<<<<< HEAD
-pub struct BiomeRegion<T, C = BiomeChunk<T>> {
-    chunks: BTreeMap<(i32, i32), C>,
-    zoom: BiomeZoom,
-    _marker: std::marker::PhantomData<T>,
-=======
 pub struct BiomeRegion<T> {
     /// Sorted by chunk position. Regions hold a handful of chunks (a 3x3
     /// neighbourhood), so a binary search over a Vec beats tree node walks.
@@ -193,7 +187,6 @@ pub struct BiomeRegion<T> {
     jitter_base: Cell<[i32; 3]>,
     jitter: Cell<[[f64; 3]; 8]>,
     jitter_valid: Cell<bool>,
->>>>>>> c666da0c
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BiomeRegionError {
@@ -218,21 +211,6 @@ impl<T: Clone, C: AsRef<BiomeChunk<T>>> BiomeRegion<T, C> {
         if chunks.is_empty() || chunks.len() > 4096 {
             return Err(BiomeRegionError::InvalidChunks);
         }
-<<<<<<< HEAD
-        let first = chunks[0].as_ref();
-        let min = first.min_y;
-        let height = first.height;
-        let mut stored = BTreeMap::new();
-        for chunk in chunks {
-            let view = chunk.as_ref();
-            if view.min_y != min || view.height != height {
-                return Err(BiomeRegionError::InvalidChunks);
-            }
-            let key = (view.position.x, view.position.z);
-            if stored.insert(key, chunk).is_some() {
-                return Err(BiomeRegionError::InvalidChunks);
-            }
-=======
         let min = chunks[0].min_y;
         let height = chunks[0].height;
         if chunks
@@ -247,19 +225,14 @@ impl<T: Clone, C: AsRef<BiomeChunk<T>>> BiomeRegion<T, C> {
             (pair[0].position.x, pair[0].position.z) == (pair[1].position.x, pair[1].position.z)
         }) {
             return Err(BiomeRegionError::InvalidChunks);
->>>>>>> c666da0c
         }
         Ok(Self {
             chunks,
             zoom: BiomeZoom::new(obfuscated_seed),
-<<<<<<< HEAD
-            _marker: std::marker::PhantomData,
-=======
             last_chunk: Cell::new(usize::MAX),
             jitter_base: Cell::new([0; 3]),
             jitter: Cell::new([[0.0; 3]; 8]),
             jitter_valid: Cell::new(false),
->>>>>>> c666da0c
         })
     }
     fn chunk_index(&self, p: ChunkPos) -> Result<usize, BiomeRegionError> {
@@ -282,18 +255,11 @@ impl<T: Clone, C: AsRef<BiomeChunk<T>>> BiomeRegion<T, C> {
         }
     }
     pub fn chunk(&self, p: ChunkPos) -> Result<&BiomeChunk<T>, BiomeRegionError> {
-<<<<<<< HEAD
-        self.chunks
-            .get(&(p.x, p.z))
-            .map(AsRef::as_ref)
-            .ok_or(BiomeRegionError::MissingChunk(p))
-=======
         Ok(&self.chunks[self.chunk_index(p)?])
     }
     pub fn chunk_mut(&mut self, p: ChunkPos) -> Result<&mut BiomeChunk<T>, BiomeRegionError> {
         let index = self.chunk_index(p)?;
         Ok(&mut self.chunks[index])
->>>>>>> c666da0c
     }
     pub fn noise_biome(&self, quart: [i32; 3]) -> Result<&T, BiomeRegionError> {
         Ok(self

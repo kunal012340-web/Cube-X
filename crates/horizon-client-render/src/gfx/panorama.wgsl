@@ -8,9 +8,6 @@ struct Out {
     @builtin(position) clip: vec4<f32>,
     @location(0) direction: vec3<f32>,
 }
-<<<<<<< HEAD
-@vertex fn vs_panorama(@location(0) position: vec3<f32>) -> Out {
-=======
 // The cube's corner of each of its 36 vertices (CubeMap's indices): 4 7 6, 4 6 5, 5 6 2,
 // 5 2 1, 1 2 3, 1 3 0, 0 3 7, 0 7 4, 7 3 2, 7 2 6, 0 4 5, 0 5 1.
 // Packed four bits each, eight a word, read through a switch: a constant array indexed by the
@@ -32,7 +29,6 @@ fn cube_corner(v: u32) -> u32 {
     let c = cube_corner(index);
     let high = vec3((c ^ (c >> 1u)) & 1u, c & 2u, c & 4u) != vec3(0u);
     let position = select(vec3(-1.0), vec3(1.0), high);
->>>>>>> c666da0c
     var out: Out;
     out.clip = projection.view_proj * vec4(position, 1.0);
     out.direction = position;

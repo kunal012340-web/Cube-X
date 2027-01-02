@@ -84,11 +84,6 @@ pub struct Filters {
     pub environment: Option<Environment>,
     /// None: by relevance with search text, else by downloads.
     pub sort: Option<Sort>,
-<<<<<<< HEAD
-    /// Only what works on the selected instance: Horizon's registry leaves out the native mods
-    /// with no version that builds on it.
-    pub works_on: bool,
-=======
     /// Match the selected instance's native build and supported shader APIs.
     pub works_on: bool,
 }
@@ -105,7 +100,6 @@ impl Default for Filters {
             works_on: true,
         }
     }
->>>>>>> c666da0c
 }
 
 impl Filters {
@@ -205,8 +199,6 @@ pub struct GitHub {
     pub stars: u64,
 }
 
-<<<<<<< HEAD
-=======
 /// How a project relates to another project.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum DependencyKind {
@@ -234,7 +226,6 @@ pub struct Dependency {
     pub version_req: Option<String>,
 }
 
->>>>>>> c666da0c
 /// A project's page.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Details {
@@ -338,10 +329,7 @@ pub fn modrinth_details(project: &Value, members: &Value) -> Details {
         client_side: text(&project["client_side"]),
         server_side: text(&project["server_side"]),
         github: None,
-<<<<<<< HEAD
-=======
         dependencies: Vec::new(),
->>>>>>> c666da0c
     }
 }
 
@@ -512,8 +500,6 @@ mod tests {
     }
 
     #[test]
-<<<<<<< HEAD
-=======
     fn modrinth_resolutions_are_sorted_by_size_with_unknowns_last() {
         let categories = Value::Array(
             ["128x", "future-z", "16x", "512x+", "8x-", "64x", "256x", "32x", "48x", "future-a"]
@@ -539,7 +525,6 @@ mod tests {
     }
 
     #[test]
->>>>>>> c666da0c
     fn categories_read_as_the_site_names_them() {
         assert_eq!(category_label("game-mechanics"), "Game mechanics");
         assert_eq!(category_label("kitchen-sink"), "Kitchen sink");
@@ -551,8 +536,6 @@ mod tests {
     }
 
     #[test]
-<<<<<<< HEAD
-=======
     fn clearing_picked_filters_keeps_sort_and_instance_constraint() {
         let mut filters = Filters {
             categories: vec!["decoration".into()],
@@ -578,7 +561,6 @@ mod tests {
     }
 
     #[test]
->>>>>>> c666da0c
     fn sorts_default_to_relevance_with_text() {
         let f = Filters::default();
         assert_eq!(f.sort(""), Sort::Downloads);

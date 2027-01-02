@@ -353,11 +353,13 @@ pub fn learn_layout(event: &winit::event::KeyEvent) {
     }
 }
 
-<<<<<<< HEAD
+<<<<<<< OURS
 // Android's winit backend does not expose modifier-independent layout text.
 // Keep physical key labels rather than learning Shift/Ctrl-modified characters.
 #[cfg(target_os = "android")]
 pub fn learn_layout(_: &winit::event::KeyEvent) {}
+
+||||||| BASE
 =======
 // Android does not expose winit's unmodified key extension.
 #[cfg(target_os = "android")]
@@ -417,8 +419,8 @@ pub fn raw_key_code(physical: winit::keyboard::PhysicalKey) -> u32 {
         PhysicalKey::Code(_) => 0,
     }
 }
->>>>>>> c666da0c
 
+>>>>>>> THEIRS
 /// Current bindings by mapping name.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeyBinds {

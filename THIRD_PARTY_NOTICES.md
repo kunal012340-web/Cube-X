@@ -103,13 +103,6 @@ Apache-2.0; both licenses are in that folder
 fixes to its GLSL frontend and dead override branch pruning in its pipeline-constants pass, each applied in the commit that needed it. It is licensed under MIT or Apache-2.0; both licenses
 are in that folder (`LICENSE.MIT`, `LICENSE.APACHE`).
 
-<<<<<<< HEAD
-## Monocraft
-
-`crates/horizon-theme/fonts/Monocraft*.ttf` is [Monocraft](https://github.com/IdreesInc/Monocraft)
-v4.2.1 by Idrees Hassan, licensed under the SIL Open Font License 1.1
-(`crates/horizon-theme/fonts/OFL-Monocraft.txt`).
-=======
 The GLSL frontend also resets the common type for each comma-separated declarator so one
 variable's array specifier does not change later variables.
 
@@ -174,7 +167,6 @@ x86/x64 instead of the POPCNT instruction, which CPUs before Nehalem lack (#7264
 Copyright 1994 by the MIT Media Laboratory. The data is provided free with no restrictions
 on use, provided the authors are cited when the data is used in any research or commercial
 application. See `kemar.LICENSE` beside the data for attribution, terms and checksum.
->>>>>>> c666da0c
 
 ## Pixelify Sans
 
@@ -201,12 +193,14 @@ not a separate third-party asset or license. See `CREDITS-GreatDocBrown.txt` bes
 license (`crates/horizon-theme/icons/pixel/LICENSE-pixelarticons.txt`). `star.svg` is Horizon's own, drawn on
 the same grid.
 
-<<<<<<< HEAD
+<<<<<<< OURS
 ## winit
 
 `third_party/winit` is [winit](https://github.com/rust-windowing/winit) 0.30.13,
 licensed under Apache-2.0 (see `third_party/winit/LICENSE`). The Android backend
 has local mouse and modifier-event fixes described in `third_party/winit/PATCHES.md`.
+
+||||||| BASE
 =======
 ## Hugeicons
 
@@ -218,8 +212,8 @@ stroke in `currentColor`.
 `crates/horizon-theme/icons/glass/discord.svg` is Discord's logo as drawn by
 [Simple Icons](https://github.com/simple-icons/simple-icons) 13.21.0 (CC0 1.0). The logo is Discord's
 trademark, used only on the button that opens Horizon's Discord server.
->>>>>>> c666da0c
 
+>>>>>>> THEIRS
 ## AMD FidelityFX SDK (FSR 3.1 frame generation)
 
 `crates/horizon-client-render/src/gfx/frame_gen/optical_flow.wgsl` and `interpolation.wgsl` are
@@ -258,8 +252,8 @@ with Microsoft accounts
 The four-square Microsoft symbol in `launcher/src/microsoft.rs` reproduces the squares, positions and
 colours of Microsoft's official `ms-symbollockup_mssymbol_19.svg` from that page, unmodified. Microsoft
 and its logo are trademarks of the Microsoft group of companies; Horizon is not endorsed by Microsoft.
+<<<<<<< OURS
 
-<<<<<<< HEAD
 
 ## Statically bundled Android mods
 
@@ -271,7 +265,9 @@ copyright 2026 d3grando, MIT. Exact revisions and adaptation notes are recorded 
 module retains its full MIT LICENSE. Changes provide static Android hook
 adapters, opt-in configuration, profile-state reset and compatibility guards.
 These are a fixed compiled set, not support for loading arbitrary native mods.
+||||||| BASE
 =======
+
 ## CIT Resewn
 
 `crates/horizon-optifine/src/cit.rs` and `crates/horizon-client-render/src/cit.rs` follow the
@@ -484,4 +480,4 @@ NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FO
 OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
->>>>>>> c666da0c
+>>>>>>> THEIRS

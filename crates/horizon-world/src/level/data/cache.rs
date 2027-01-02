@@ -26,18 +26,12 @@ use std::{
     time::SystemTime,
 };
 
-<<<<<<< HEAD
-const MAGIC: &[u8; 8] = b"HZBEHAV3";
-const VERSION: u32 = 3;
-const FILE_NAME: &str = "behaviours-v3.bin";
-=======
 const MAGIC: &[u8; 8] = b"HZBEHAV\0";
 const VERSION: u32 = 6;
 const FILE_NAME: &str = "behaviours-v6.bin";
 const REGISTRY_MAGIC: &[u8; 8] = b"HZREGIS\0";
 const REGISTRY_VERSION: u32 = 2;
 const REGISTRY_FILE_NAME: &str = "registry-v2.bin";
->>>>>>> c666da0c
 const MAX_FILE_BYTES: usize = 128 * 1024 * 1024;
 const MAX_DECODED_BYTES: usize = 256 * 1024 * 1024;
 static NEXT_TEMP: AtomicU32 = AtomicU32::new(0);
@@ -173,7 +167,7 @@ fn keyed_fingerprint(
     root: &Path,
 ) -> io::Result<[u8; 32]> {
     let mut hasher = Sha256::new();
-<<<<<<< HEAD
+<<<<<<< OURS
     hasher.update(b"horizon resolved behaviours 3");
     // Class ordinals are serialized. Android's current_exe is app_process,
     // so its timestamp cannot invalidate them when our native library changes.
@@ -193,10 +187,23 @@ fn keyed_fingerprint(
         .duration_since(UNIX_EPOCH)
         .map_err(|e| invalid(e.to_string()))?;
     hasher.update(modified.as_nanos().to_le_bytes());
+||||||| BASE
+    hasher.update(b"horizon resolved behaviours 2");
+    // The build that resolved the tables: the version constant alone misses
+    // loader changes that keep the snapshot layout.
+    let exe = std::env::current_exe()?;
+    let built = fs::metadata(&exe)?;
+    hash_str(&mut hasher, &exe.to_string_lossy());
+    hasher.update(built.len().to_le_bytes());
+    let modified = built
+        .modified()?
+        .duration_since(UNIX_EPOCH)
+        .map_err(|e| invalid(e.to_string()))?;
+    hasher.update(modified.as_nanos().to_le_bytes());
 =======
     hasher.update(label);
     hasher.update(version.to_le_bytes());
->>>>>>> c666da0c
+>>>>>>> THEIRS
     hasher.update(sources_digest(root)?);
     // The registry argument may be modified independently of facts.json.
     hasher.update((registry.len() as u64).to_le_bytes());

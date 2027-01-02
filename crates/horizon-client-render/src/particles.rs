@@ -4652,120 +4652,6 @@ impl ParticleEngine {
         light_at: &dyn Fn([i32; 3]) -> u8,
         out: &mut Vec<Vertex>,
     ) {
-<<<<<<< HEAD
-        self.render_frustum(camera, yaw, pitch, partial, None, light_at, out);
-    }
-
-    /// Camera-facing quads culled against the active 6-plane view [`crate::gfx::Frustum`]
-    /// (falling back to near-plane culling when `frustum` is `None`).
-    #[allow(clippy::too_many_arguments)]
-    pub fn render_frustum(
-        &self,
-        camera: DVec3,
-        yaw: f32,
-        pitch: f32,
-        partial: f32,
-        frustum: Option<&crate::gfx::Frustum>,
-        light_at: &dyn Fn([i32; 3]) -> u8,
-        out: &mut Vec<Vertex>,
-    ) {
-        self.render_culled(
-            camera,
-            yaw,
-            pitch,
-            partial,
-            |center, size, world_tilted, forward| match frustum {
-                Some(f) => {
-                    let r = if world_tilted {
-                        size * 2.0 + 0.5
-                    } else {
-                        size * std::f32::consts::SQRT_2
-                    };
-                    let half = FVec3::splat(r);
-                    f.intersects(center - half, center + half)
-                }
-                None => {
-                    let min_depth = if world_tilted {
-                        -(size * 2.0 + 0.5)
-                    } else {
-                        -0.05
-                    };
-                    center.dot(forward) >= min_depth
-                }
-            },
-            light_at,
-            out,
-        );
-    }
-
-    /// Camera-facing quads culled against 6 inward-pointing camera-relative frustum planes
-    /// (`p[0]*x + p[1]*y + p[2]*z + p[3] >= 0` inside).
-    #[allow(clippy::too_many_arguments)]
-    pub fn render_with_planes(
-        &self,
-        camera: DVec3,
-        yaw: f32,
-        pitch: f32,
-        partial: f32,
-        planes: Option<&[[f32; 4]; 6]>,
-        light_at: &dyn Fn([i32; 3]) -> u8,
-        out: &mut Vec<Vertex>,
-    ) {
-        self.render_culled(
-            camera,
-            yaw,
-            pitch,
-            partial,
-            |center, size, world_tilted, forward| match planes {
-                Some(planes) => {
-                    let r = if world_tilted {
-                        size * 2.0 + 0.5
-                    } else {
-                        size * std::f32::consts::SQRT_2
-                    };
-                    let min = center - FVec3::splat(r);
-                    let max = center + FVec3::splat(r);
-                    !planes.iter().any(|p| {
-                        let vx = if p[0] >= 0.0 { max.x } else { min.x };
-                        let vy = if p[1] >= 0.0 { max.y } else { min.y };
-                        let vz = if p[2] >= 0.0 { max.z } else { min.z };
-                        p[0] * vx + p[1] * vy + p[2] * vz + p[3] < 0.0
-                    })
-                }
-                None => {
-                    let min_depth = if world_tilted {
-                        -(size * 2.0 + 0.5)
-                    } else {
-                        -0.05
-                    };
-                    center.dot(forward) >= min_depth
-                }
-            },
-            light_at,
-            out,
-        );
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn render_culled(
-        &self,
-        camera: DVec3,
-        yaw: f32,
-        pitch: f32,
-        partial: f32,
-        visible: impl Fn(FVec3, f32, bool, FVec3) -> bool,
-        light_at: &dyn Fn([i32; 3]) -> u8,
-        out: &mut Vec<Vertex>,
-    ) {
-        // Camera.setRotation: rotationYXZ(PI - yRot, -xRot, 0).
-        let base = Quat::from_rotation_y(std::f32::consts::PI - yaw.to_radians())
-            * Quat::from_rotation_x(-pitch.to_radians());
-        let forward = base * FVec3::NEG_Z;
-        let base_right = base * FVec3::X;
-        let base_up = base * FVec3::Y;
-        let a = f64::from(partial);
-        for p in &self.particles {
-=======
         self.render_in_view(camera, base, partial, None, light_at, out);
     }
 
@@ -4866,7 +4752,6 @@ impl ParticleEngine {
         let mut last_named: Option<(&'s str, Option<(Rect, bool)>)> = None;
         let mut out_reserved = false;
         for (idx, p) in particles.iter().enumerate() {
->>>>>>> c666da0c
             if p.no_render {
                 continue;
             }
@@ -4875,27 +4760,6 @@ impl ParticleEngine {
             {
                 continue;
             }
-<<<<<<< HEAD
-            if let Behaviour::Shriek { delay } = p.behaviour
-                && delay > 0
-            {
-                continue;
-            }
-            let pos = DVec3::new(
-                p.previous[0] + (p.position[0] - p.previous[0]) * a,
-                p.previous[1] + (p.position[1] - p.previous[1]) * a,
-                p.previous[2] + (p.position[2] - p.previous[2]) * a,
-            ) - camera;
-            let center = pos.as_vec3();
-            let size = p.quad_size(partial);
-            let world_tilted = matches!(
-                p.behaviour,
-                Behaviour::Shriek { .. } | Behaviour::Vibration { .. }
-            );
-            if !visible(center, size, world_tilted, forward) {
-                continue;
-            }
-=======
             match p.behaviour {
                 // SparkParticle.extract: twinkling sparks blink after a third of their life.
                 Behaviour::Spark { twinkle: true, .. }
@@ -4953,7 +4817,6 @@ impl ParticleEngine {
             } else {
                 None
             };
->>>>>>> c666da0c
             // `SubmitNodeCollection.submitQuadParticleGroup`: the translucent
             // layer draws after translucent terrain, so a crumb of stained
             // glass cannot hide the glass behind it (`getLayer`).
@@ -4986,9 +4849,6 @@ impl ParticleEngine {
                     (rect, translucent)
                 }
             };
-<<<<<<< HEAD
-            let Some(r) = rect else { continue };
-=======
             let (center, size) = culled_geometry.unwrap_or_else(|| {
                 let wx = p.previous[0] + (p.position[0] - p.previous[0]) * partial_f64;
                 let wy = p.previous[1] + (p.position[1] - p.previous[1]) * partial_f64;
@@ -5002,18 +4862,11 @@ impl ParticleEngine {
                     p.quad_size(partial),
                 )
             });
->>>>>>> c666da0c
             let mut alpha = p.rgba[3];
             // OverlayParticle.extract: the flash fades as it pulses.
             if p.ty == ParticleType::Flash {
                 alpha = 0.6 - (p.age as f32 + partial - 1.0) * 0.25 * 0.5;
             }
-<<<<<<< HEAD
-            if let Behaviour::FlyTowards { alpha: la, .. } = p.behaviour {
-                alpha = lifetime_alpha(la, p.age, p.lifetime, partial);
-            }
-=======
->>>>>>> c666da0c
             let mut rgb = [p.rgba[0], p.rgba[1], p.rgba[2]];
             let mut tilted_rotations: [Option<Quat>; 2] = [None, None];
             match p.behaviour {
@@ -5023,11 +4876,6 @@ impl ParticleEngine {
                 // ShriekParticle.extract: two tilted quads, fading out.
                 Behaviour::Shriek { .. } => {
                     alpha = 1.0 - ((p.age as f32 + partial) / p.lifetime as f32).clamp(0.0, 1.0);
-<<<<<<< HEAD
-                    tilted_rotations = [
-                        Some(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_3)),
-                        Some(Quat::from_euler(
-=======
                 }
                 // DustColorTransitionParticle.lerpColors.
                 Behaviour::Transition { from, to } => {
@@ -5139,7 +4987,6 @@ impl ParticleEngine {
                         target,
                         center,
                         Quat::from_euler(
->>>>>>> c666da0c
                             glam::EulerRot::YXZ,
                             -std::f32::consts::PI,
                             std::f32::consts::FRAC_PI_3,
@@ -5165,63 +5012,6 @@ impl ParticleEngine {
                     let lerped_rot = rot_o + (rot - rot_o) * partial;
                     let lerped_pitch =
                         pitch_o + (pitch - pitch_o) * partial + std::f32::consts::FRAC_PI_2;
-<<<<<<< HEAD
-                    tilted_rotations = [
-                        Some(
-                            Quat::from_rotation_y(lerped_rot)
-                                * Quat::from_rotation_x(-lerped_pitch)
-                                * Quat::from_rotation_y(sway),
-                        ),
-                        Some(
-                            Quat::from_rotation_y(-std::f32::consts::PI + lerped_rot)
-                                * Quat::from_rotation_x(lerped_pitch)
-                                * Quat::from_rotation_y(sway),
-                        ),
-                    ];
-                }
-                // DustColorTransitionParticle.lerpColors.
-                Behaviour::Transition { from, to } => {
-                    let t = (p.age as f32 + partial) / (p.lifetime as f32 + 1.0);
-                    rgb = std::array::from_fn(|i| from[i] + (to[i] - from[i]) * t);
-                }
-                _ => {}
-            }
-            let block = ParticleLevel::block_at(p.position);
-            let packed = light_at(block);
-            let (sky_light, block_light) = p.light_coords(
-                partial,
-                u32::from(packed >> 4) * 16,
-                u32::from(packed & 15) * 16,
-            );
-            let light = sky_light | block_light << 8;
-            let c = |v: f32| (v.clamp(0.0, 1.0) * 255.0) as u32;
-            let color = c(alpha) << 24 | c(rgb[2]) << 16 | c(rgb[1]) << 8 | c(rgb[0]);
-            let (du, dv) = (r.u1 - r.u0, r.v1 - r.v0);
-            let (u0, v0, u1, v1) = (
-                r.u0 + du * p.uv[0],
-                r.v0 + dv * p.uv[1],
-                r.u0 + du * p.uv[2],
-                r.v0 + dv * p.uv[3],
-            );
-            let packed_layer = if layer {
-                crate::gfx::TRANSLUCENT_PARTICLE_OVERLAY
-            } else {
-                0
-            } | u32::from(hdr_tier(p.ty)) << 16;
-            let emit_quad = |out: &mut Vec<Vertex>, rx: FVec3, ry: FVec3| {
-                let corners = [
-                    (center + rx - ry, [u1, v1]),
-                    (center + rx + ry, [u1, v0]),
-                    (center - rx + ry, [u0, v0]),
-                    (center - rx - ry, [u0, v1]),
-                ];
-                for (v, uv) in corners {
-                    out.push(Vertex {
-                        normal: [0; 4],
-                        pos: v.to_array(),
-                        uv,
-                        layer: packed_layer,
-=======
                     let q_sway = Quat::from_rotation_y(sway);
                     emit_rotated_quad(
                         target,
@@ -5232,7 +5022,6 @@ impl ParticleEngine {
                         size,
                         uv,
                         layer_hdr,
->>>>>>> c666da0c
                         color,
                         light,
                     );
@@ -5273,18 +5062,6 @@ impl ParticleEngine {
                         light,
                     );
                 }
-            };
-            if world_tilted {
-                for rotation in tilted_rotations.into_iter().flatten() {
-                    emit_quad(out, rotation * FVec3::X * size, rotation * FVec3::Y * size);
-                }
-            } else if p.roll != 0.0 {
-                let (s, c) = (p.o_roll + (p.roll - p.o_roll) * partial).sin_cos();
-                let rx = (base_right * c + base_up * s) * size;
-                let ry = (base_up * c - base_right * s) * size;
-                emit_quad(out, rx, ry);
-            } else {
-                emit_quad(out, base_right * size, base_up * size);
             }
         }
     }
@@ -5384,6 +5161,18 @@ impl ParticleEngine {
                         &mut quads,
                     );
                 }
+            };
+            if world_tilted {
+                for rotation in tilted_rotations.into_iter().flatten() {
+                    emit_quad(out, rotation * FVec3::X * size, rotation * FVec3::Y * size);
+                }
+            } else if p.roll != 0.0 {
+                let (s, c) = (p.o_roll + (p.roll - p.o_roll) * partial).sin_cos();
+                let rx = (base_right * c + base_up * s) * size;
+                let ry = (base_up * c - base_right * s) * size;
+                emit_quad(out, rx, ry);
+            } else {
+                emit_quad(out, base_right * size, base_up * size);
             }
         }
         if has_gpu {
@@ -5622,374 +5411,6 @@ const CREEPER: [[f64; 2]; 12] = [
 ];
 
 #[cfg(test)]
-<<<<<<< HEAD
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_mod_particles_json_becomes_its_sprite_set() {
-        let dir =
-            std::env::temp_dir().join(format!("horizon-mod-particles-{}", std::process::id()));
-        let particles = dir.join("assets/mymod/particles");
-        std::fs::create_dir_all(&particles).unwrap();
-        std::fs::write(
-            particles.join("spark.json"),
-            br#"{"textures":["mymod:spark/1","mymod:spark/2"]}"#,
-        )
-        .unwrap();
-        assert!(particles.join("spark.json").exists());
-        let mut engine = ParticleEngine::new(&dir, &HashMap::new(), &HashSet::new());
-        let set = *engine
-            .mod_sets
-            .get("mymod:spark")
-            .expect("the set is loaded");
-        assert_eq!(engine.set_sprites[set as usize].len(), 2);
-        // The named option spawns a billboard from that set, not a vanilla type.
-        let made = engine
-            .make(
-                &ParticleOptions::named("mymod:spark"),
-                [0.0; 3],
-                [0.0; 3],
-                7,
-            )
-            .expect("a mod particle is made");
-        assert_eq!(made.set, Some(set));
-        // A name no pack knows draws nothing, like a missing vanilla sprite set.
-        assert!(
-            engine
-                .make(
-                    &ParticleOptions::named("mymod:missing"),
-                    [0.0; 3],
-                    [0.0; 3],
-                    7
-                )
-                .is_none()
-        );
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn egg_teleport_unpacks_offsets_and_preserves_seeded_draw_order() {
-        let mut engine = ParticleEngine::new(Path::new(""), &HashMap::new(), &HashSet::new());
-        engine.seed_randoms(0, 0, 0);
-        // Destination offset (-15, 7, 15); the unused top byte is ignored.
-        engine.block_teleportation([4, 12, -5], 0xff01_0f1fu32 as i32, [16, 8, 16]);
-        assert_eq!(engine.pending.len(), 128);
-        assert!(engine.pending.iter().all(|p| p.ty == ParticleType::Portal));
-        let first = &engine.pending[0];
-        assert_eq!(
-            first.position.map(f64::to_bits),
-            [0x3fd18220c05a530a, 0x402b001e6be383c1, 0xbfc76bf5c46dbe5c]
-        );
-        assert_eq!(
-            first.velocity.map(f64::to_bits),
-            [0xbfaa91aee0000000, 0x3f95c78ce0000000, 0x3f9c24a0e0000000]
-        );
-        assert_eq!(
-            engine.pending[127].position.map(f64::to_bits),
-            [0xbfd728b135cb9ef6, 0x402ddd72dc6d0019, 0x3fe0b5775a29f186]
-        );
-        assert_eq!(engine.level_random.state(), 99_413_408_083_437);
-        assert!(engine.sounds.is_empty());
-    }
-
-    #[test]
-    fn consume_teleport_unpacks_offsets_within_127() {
-        let mut engine = ParticleEngine::new(Path::new(""), &HashMap::new(), &HashSet::new());
-        engine.seed_randoms(0, 0, 0);
-        // TeleportRandomlyConsumeEffect: BlockUtil.clampedPackDifferenceInPosition
-        // of the move (-7, -3, 9) with radii 127, from (4, 12, -5) to (-3, 9, 4).
-        let data = (-7 + 127) << 16 | (-3 + 127) << 8 | (9 + 127);
-        engine.block_teleportation([4, 12, -5], data, [127, 127, 127]);
-        assert_eq!(engine.pending.len(), 128);
-        for p in &engine.pending {
-            let [x, y, z] = p.position;
-            assert!((-3.0..5.0).contains(&x), "{x}");
-            assert!((8.5..12.5).contains(&y), "{y}");
-            assert!((-5.0..5.0).contains(&z), "{z}");
-        }
-        // The same draws as the egg's: only the unpacking differs.
-        assert_eq!(engine.level_random.state(), 99_413_408_083_437);
-    }
-
-    #[test]
-    fn egg_teleport_options_roll_before_distance_rejection() {
-        for (option, count, state) in [
-            (0, 128, 99_413_408_083_437),
-            (1, 89, 244_221_347_771_501),
-            (2, 0, 99_413_408_083_437),
-        ] {
-            for distant in [false, true] {
-                let mut engine =
-                    ParticleEngine::new(Path::new(""), &HashMap::new(), &HashSet::new());
-                engine.seed_randoms(0, 0, 0);
-                if distant {
-                    engine.camera = [1000.0; 3];
-                }
-                engine.particle_level = option;
-                engine.block_teleportation([4, 12, -5], 0x010f1f, [16, 8, 16]);
-                assert_eq!(engine.pending.len(), if distant { 0 } else { count });
-                assert_eq!(engine.level_random.state(), state);
-            }
-        }
-    }
-
-    #[test]
-    fn mining_particles_follow_slab_and_trapdoor_height() {
-        for height in [0.5, 3.0 / 16.0] {
-            let boxes = [[0.0, 0.0, 0.0, 1.0, height, 1.0]];
-            let p = breaking_position(&mut LegacyRandom::new(1), [2, 97, 3], [0, 1, 0], &boxes)
-                .unwrap();
-            assert_eq!(p[1], 97.0 + height + f64::from(0.1f32));
-            for seed in 0..128 {
-                let p = breaking_position(&mut LegacyRandom::new(seed), [0; 3], [0, 0, -1], &boxes)
-                    .unwrap();
-                assert!(p[1] <= height, "crumb above shape: {p:?}");
-            }
-        }
-    }
-    #[test]
-    fn destroyed_slab_uses_its_shape_and_particle_density() {
-        let mut burst = Vec::new();
-        destroy_positions([0; 3], &[[0.0, 0.0, 0.0, 1.0, 0.5, 1.0]], |p, v| {
-            burst.push((p, v))
-        });
-        assert_eq!(burst.len(), 32);
-        assert!(burst.iter().all(|(p, _)| p[1] < 0.5));
-        assert_eq!(burst[0], ([0.125, 0.125, 0.125], [-0.375, -0.25, -0.375]));
-    }
-    #[test]
-    fn empty_outline_emits_no_terrain_particles_or_random_draws() {
-        let mut r = LegacyRandom::new(1);
-        assert_eq!(breaking_position(&mut r, [0; 3], [0, 1, 0], &[]), None);
-        assert_eq!(r.next_long(), LegacyRandom::new(1).next_long());
-        destroy_positions([0; 3], &[], |_, _| panic!("empty shape emitted a particle"));
-    }
-    #[test]
-    fn every_hit_face_consumes_three_position_draws() {
-        let boxes = [[0.25, 0.0, 0.25, 0.75, 0.5, 0.75]];
-        for face in [
-            [-1, 0, 0],
-            [1, 0, 0],
-            [0, -1, 0],
-            [0, 1, 0],
-            [0, 0, -1],
-            [0, 0, 1],
-        ] {
-            let mut random = LegacyRandom::new(42);
-            let p = breaking_position(&mut random, [0; 3], face, &boxes).unwrap();
-            let i = face.iter().position(|v| *v != 0).unwrap();
-            let expected = if face[i] < 0 {
-                boxes[0][i] - f64::from(0.1f32)
-            } else {
-                boxes[0][i + 3] + f64::from(0.1f32)
-            };
-            assert_eq!(p[i], expected);
-            let mut reference = LegacyRandom::new(42);
-            for _ in 0..3 {
-                reference.next_double();
-            }
-            assert_eq!(random.next_long(), reference.next_long());
-        }
-    }
-    #[test]
-    fn multipart_destroy_burst_uses_each_box_and_caps_widths() {
-        let boxes = [
-            [0.0, 0.0, 0.0, 1.0, 0.5, 1.0],
-            [0.0, 0.5, 0.5, 1.0, 1.0, 1.0],
-        ];
-        let mut burst = Vec::new();
-        destroy_positions([0; 3], &boxes, |p, v| burst.push((p, v)));
-        assert_eq!(burst.len(), 48);
-        assert_eq!(burst[32].0, [0.125, 0.625, 0.625]);
-        let mut tall = Vec::new();
-        destroy_positions([0; 3], &[[0.0, 0.0, 0.0, 1.0, 1.5, 1.0]], |p, _| {
-            tall.push(p)
-        });
-        assert_eq!(tall.len(), 64);
-        assert!(tall.iter().all(|p| p[1] < 1.0));
-    }
-    #[test]
-    fn spore_blossom_air_stops_at_its_particle_limit() {
-        let mut engine = ParticleEngine::new(Path::new(""), &HashMap::new(), &HashSet::new());
-        let spore = ParticleOptions::simple(ParticleType::SporeBlossomAir);
-        for i in 0..1001 {
-            engine.create(&spore, [f64::from(i % 16), 70.0, 0.0], [0.0; 3]);
-        }
-        assert_eq!(engine.pending.len(), 1000);
-        assert!(
-            engine
-                .pending
-                .iter()
-                .all(|p| p.ty == ParticleType::SporeBlossomAir)
-        );
-        // A type without a `ParticleLimit` is not capped.
-        let smoke = ParticleOptions::simple(ParticleType::Smoke);
-        for _ in 0..10 {
-            engine.create(&smoke, [0.0; 3], [0.0; 3]);
-        }
-        assert_eq!(engine.pending.len(), 1010);
-    }
-    #[test]
-    fn particle_names_round_trip() {
-        for &ty in ParticleType::ALL {
-            assert_eq!(
-                ParticleType::from_name(&format!("minecraft:{}", ty.name())),
-                Some(ty)
-            );
-        }
-        assert_eq!(ParticleType::from_name("minecraft:not_a_particle"), None);
-    }
-    #[test]
-    fn terrain_crumb_samples_a_mirrored_quarter() {
-        let mut r = LegacyRandom::new(1);
-        let p = Particle::terrain(&mut r, [0.5; 3], [0.0; 3], "block/stone".into(), 0xFFFFFF);
-        assert!((p.uv[0] - p.uv[2] - 0.25).abs() < 1e-6);
-        assert!((p.uv[3] - p.uv[1] - 0.25).abs() < 1e-6);
-        assert!((p.rgba[0] - 0.6).abs() < 1e-6);
-        // The initial speed is normalized to 0.15..0.45 * 0.4 plus 0.1 upwards.
-        let s =
-            (p.velocity[0].powi(2) + (p.velocity[1] - 0.1).powi(2) + p.velocity[2].powi(2)).sqrt();
-        assert!((0.15 * 0.4 - 1e-6..=0.45 * 0.4 + 1e-6).contains(&s));
-    }
-    #[test]
-    fn sizes_follow_vanilla_curves() {
-        let mut r = LegacyRandom::new(2);
-        let mut p = Particle::at(&mut r, ParticleType::Flame, [0.0; 3]);
-        p.size = 1.0;
-        p.lifetime = 10;
-        p.age = 5;
-        p.size_curve = Size::Flame;
-        assert!((p.quad_size(0.0) - (1.0 - 0.25 * 0.5)).abs() < 1e-6);
-        p.size_curve = Size::GrowIn;
-        p.age = 0;
-        assert!((p.quad_size(0.1) - (0.1f32 / 10.0 * 32.0)).abs() < 1e-6);
-    }
-    #[test]
-    fn lifetime_alpha_interpolates() {
-        let a = [0.0, 0.6, 0.25, 1.0];
-        assert_eq!(lifetime_alpha(a, 0, 40, 0.0), 0.0);
-        assert!((lifetime_alpha(a, 40, 40, 0.0) - 0.6).abs() < 1e-6);
-    }
-
-    #[test]
-    fn render_culls_behind_camera_and_matches_rolled_billboard_basis() {
-        let mut atlas = HashMap::new();
-        atlas.insert(
-            "particle/flame".to_owned(),
-            Rect {
-                u0: 0.0,
-                v0: 0.0,
-                u1: 1.0,
-                v1: 1.0,
-                w: 8,
-                h: 8,
-            },
-        );
-        let mut particles = ParticleEngine::new(Path::new(""), &atlas, &HashSet::new());
-        let mut front = Particle::blank(ParticleType::Flame, [0.0, 64.0, 5.0]);
-        front.sprite = Sprite::Named("particle/flame".to_owned());
-        front.size = 0.5;
-        front.o_roll = 0.25;
-        front.roll = 0.75;
-        let mut behind = Particle::blank(ParticleType::Flame, [0.0, 64.0, -5.0]);
-        behind.sprite = Sprite::Named("particle/flame".to_owned());
-        behind.size = 0.5;
-        particles.particles.push(front);
-        particles.particles.push(behind);
-
-        let light_calls = std::cell::Cell::new(0usize);
-        let mut out = Vec::new();
-        // yaw=0, pitch=0 faces +Z, so z=+5 is in front and z=-5 is behind.
-        particles.render(
-            DVec3::new(0.0, 64.0, 0.0),
-            0.0,
-            0.0,
-            0.5,
-            &|_| {
-                light_calls.set(light_calls.get() + 1);
-                0xFF
-            },
-            &mut out,
-        );
-        assert_eq!(out.len(), 4, "only the front particle should emit 4 vertices");
-        assert_eq!(light_calls.get(), 1, "culled particle must not query world light");
-
-        let base = Quat::from_rotation_y(std::f32::consts::PI);
-        let rot = base * Quat::from_rotation_z(0.5);
-        let center = FVec3::new(0.0, 0.0, 5.0);
-        let size = particles.particles[0].quad_size(0.5);
-        for (v, n) in out
-            .iter()
-            .zip([(1.0, -1.0), (1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0)])
-        {
-            let expected = center + rot * FVec3::new(n.0, n.1, 0.0) * size;
-            for axis in 0..3 {
-                assert!((v.pos[axis] - expected[axis]).abs() < 1e-5);
-            }
-        }
-    }
-
-    #[test]
-    fn render_with_planes_culls_side_top_bottom_near_and_far_particles() {
-        let mut atlas = HashMap::new();
-        atlas.insert(
-            "particle/flame".to_owned(),
-            Rect {
-                u0: 0.0,
-                v0: 0.0,
-                u1: 1.0,
-                v1: 1.0,
-                w: 8,
-                h: 8,
-            },
-        );
-        let mut particles = ParticleEngine::new(Path::new(""), &atlas, &HashSet::new());
-        // Camera at (0, 64, 0) looking +Z; 6-plane box frustum:
-        // x in [-4, 4], y in [-4, 4], z in [1, 20].
-        let planes: [[f32; 4]; 6] = [
-            [1.0, 0.0, 0.0, 4.0],   // left:   x >= -4
-            [-1.0, 0.0, 0.0, 4.0],  // right:  x <=  4
-            [0.0, 1.0, 0.0, 4.0],   // bottom: y >= -4
-            [0.0, -1.0, 0.0, 4.0],  // top:    y <=  4
-            [0.0, 0.0, 1.0, -1.0],  // near:   z >=  1
-            [0.0, 0.0, -1.0, 20.0], // far:    z <= 20
-        ];
-        for pos in [
-            [0.0, 64.0, 10.0],  // inside -> kept
-            [4.2, 64.0, 10.0],  // straddling right plane (size 0.5 -> radius ~0.707) -> kept
-            [-10.0, 64.0, 10.0], // outside left -> culled
-            [10.0, 64.0, 10.0],  // outside right -> culled
-            [0.0, 74.0, 10.0],   // outside top -> culled
-            [0.0, 54.0, 10.0],   // outside bottom -> culled
-            [0.0, 64.0, -5.0],   // behind near -> culled
-            [0.0, 64.0, 30.0],   // beyond far -> culled
-        ] {
-            let mut p = Particle::blank(ParticleType::Flame, pos);
-            p.sprite = Sprite::Named("particle/flame".to_owned());
-            p.size = 0.5;
-            particles.particles.push(p);
-        }
-        let light_calls = std::cell::Cell::new(0usize);
-        let mut out = Vec::new();
-        particles.render_with_planes(
-            DVec3::new(0.0, 64.0, 0.0),
-            0.0,
-            0.0,
-            0.0,
-            Some(&planes),
-            &|_| {
-                light_calls.set(light_calls.get() + 1);
-                0xFF
-            },
-            &mut out,
-        );
-        assert_eq!(out.len(), 8, "only the 2 visible particles should emit 8 vertices");
-        assert_eq!(light_calls.get(), 2, "culled off-screen particles must not query light");
-    }
-}
-=======
 mod tests;
 #[cfg(test)]
 mod tick_bench;
->>>>>>> c666da0c

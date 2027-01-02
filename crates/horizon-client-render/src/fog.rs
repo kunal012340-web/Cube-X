@@ -167,38 +167,6 @@ fn camera_fog_type(
             p[2].floor() as i32,
         ]
     };
-<<<<<<< HEAD
-    let cam_b = block(camera);
-    let cam_state = world.block(cam_b[0], cam_b[1], cam_b[2]);
-    let cam_fluid = camera_fluid_height(world, facts, cam_b);
-    if let Some((Fluid::Water, h)) = cam_fluid
-        && camera[1] < f64::from(cam_b[1]) + h
-    {
-        return FogType::Water;
-    }
-    let ahead = [
-        camera[0] + forward[0] * 0.05,
-        camera[1] + forward[1] * 0.05,
-        camera[2] + forward[2] * 0.05,
-    ];
-    let ahead_b = block(ahead);
-    for (p, b, cached) in [
-        (ahead, ahead_b, (ahead_b == cam_b).then_some((cam_state, cam_fluid))),
-        (camera, cam_b, Some((cam_state, cam_fluid))),
-    ] {
-        let (state, fluid) = match cached {
-            Some(c) => c,
-            None => (world.block(b[0], b[1], b[2]), camera_fluid_height(world, facts, b)),
-        };
-        match fluid {
-            Some((Fluid::Lava, h)) if p[1] <= f64::from(b[1]) + h => return FogType::Lava,
-            Some((Fluid::Lava, _)) => {}
-            _ => {
-                if &*facts.get(state).name == "minecraft:powder_snow" {
-                    return FogType::PowderSnow;
-                }
-            }
-=======
     let b = block(camera);
     if let Some((Fluid::Water, h)) = fluid(b)
         && camera[1] < f64::from(b[1]) + h
@@ -213,7 +181,6 @@ fn camera_fog_type(
             Some((Fluid::Lava, _)) => {}
             _ if powder_snow(b) => return FogType::PowderSnow,
             _ => {}
->>>>>>> c666da0c
         }
     }
     FogType::Atmospheric

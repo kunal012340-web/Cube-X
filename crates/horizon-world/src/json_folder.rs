@@ -152,8 +152,6 @@ fn prepared(dir: &Path) -> Option<Vec<File>> {
     Some(files)
 }
 
-<<<<<<< HEAD
-=======
 /// The namespace folders under a `data` folder, sorted: those on the disk and
 /// those a prepared root holds only in its data file.
 pub fn namespaces(data: &Path) -> Vec<String> {
@@ -176,7 +174,6 @@ pub fn namespaces(data: &Path) -> Vec<String> {
     out
 }
 
->>>>>>> c666da0c
 /// The `.json` files under `dir` and its subfolders, in name order: each
 /// one's path inside the folder without the extension (`a/b`) and its file.
 /// An error when `dir` itself can't be listed; a subfolder or an entry that
@@ -220,8 +217,6 @@ pub fn list(dir: &Path) -> io::Result<Vec<(String, PathBuf)>> {
     Ok(named)
 }
 
-<<<<<<< HEAD
-=======
 /// Decode an enchantment definition at its resource boundary, naming a malformed file.
 pub fn enchantment_definition(bytes: &[u8], path: &Path) -> Option<serde_json::Value> {
     match serde_json::from_slice(bytes) {
@@ -233,7 +228,6 @@ pub fn enchantment_definition(bytes: &[u8], path: &Path) -> Option<serde_json::V
     }
 }
 
->>>>>>> c666da0c
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -298,8 +292,6 @@ mod tests {
         fs::remove_dir_all(&root).unwrap();
     }
 
-<<<<<<< HEAD
-=======
     /// A prepared root's namespaces count when its data file holds them
     /// and the disk doesn't: each once, sorted, beside those on the disk.
     #[test]
@@ -320,7 +312,6 @@ mod tests {
         fs::remove_dir_all(&root).unwrap();
     }
 
->>>>>>> c666da0c
     #[test]
     fn a_folder_that_cannot_be_listed_is_an_error() {
         let dir =

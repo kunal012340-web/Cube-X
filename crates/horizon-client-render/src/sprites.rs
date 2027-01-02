@@ -175,34 +175,6 @@ impl SpriteAnimation {
     /// A frame nearest-resampled to `width` x `height`. A frame that is not square yet reads as
     /// its square (of its longer side) would: the texels the layer will hold.
     pub fn resized_pixels(&self, frame: usize, width: u32, height: u32) -> Vec<u8> {
-<<<<<<< HEAD
-        let mut out = Vec::with_capacity((width * height * 4) as usize);
-        self.resized_pixels_into(frame, width, height, &mut out);
-        out
-    }
-    pub fn resized_pixels_into(
-        &self,
-        frame: usize,
-        width: u32,
-        height: u32,
-        out: &mut Vec<u8>,
-    ) {
-        out.clear();
-        let source = self.pixels(frame);
-        let side = (source.len() / 4).isqrt() as u32;
-        if width == side && height == side {
-            out.extend_from_slice(source);
-            return;
-        }
-        out.reserve((width * height * 4) as usize);
-        for y in 0..height {
-            let sy = y * side / height * side;
-            for x in 0..width {
-                let offset = ((sy + x * side / width) * 4) as usize;
-                out.extend_from_slice(&source[offset..offset + 4]);
-            }
-        }
-=======
         let mut scratch = Vec::new();
         let len = self.frame_pixels(frame, width, height, &mut scratch).len();
         if len == 0 {
@@ -258,7 +230,6 @@ impl SpriteAnimation {
             }
         }
         scratch
->>>>>>> c666da0c
     }
     pub fn pixels(&self, frame: usize) -> &[u8] {
         self.frames.pixels(frame)

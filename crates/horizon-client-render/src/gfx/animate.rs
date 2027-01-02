@@ -479,11 +479,7 @@ impl SpriteAnimator {
                         let job: [u32; 5] = std::array::from_fn(|i| u32::from_le_bytes(words[i]));
                         for level in 0..texture.mip_level_count() {
                             let width = self.size >> level;
-<<<<<<< HEAD
-                            let pixels = mix_level_into(&mut self.mix_scratch, frames, job, width);
-=======
                             mix_level(frames, job, width, scratch);
->>>>>>> c666da0c
                             uploads.texture(
                                 encoder,
                                 wgpu::TexelCopyTextureInfo {
@@ -498,11 +494,7 @@ impl SpriteAnimator {
                                 },
                                 width,
                                 width,
-<<<<<<< HEAD
-                                pixels,
-=======
                                 scratch,
->>>>>>> c666da0c
                             );
                         }
                     }
@@ -610,29 +602,6 @@ fn pipeline(device: &wgpu::Device) -> Option<(wgpu::ComputePipeline, wgpu::BindG
 }
 
 /// `animate.wgsl` on the CPU: one `width` wide level of a job
-<<<<<<< HEAD
-/// (`[layer, current, next, millis, edge]`) from `frames`' chains.
-fn mix_level_into<'a>(
-    out: &'a mut Vec<u8>,
-    frames: &'a [u8],
-    [_, current, next, millis, edge]: [u32; 5],
-    width: u32,
-) -> &'a [u8] {
-    // Uninterpolated mip levels at or below the sprite's native edge are already
-    // stored contiguously in `frames`: borrow them directly without copying.
-    if millis == 0 && width <= edge {
-        let first_texel = if width == edge {
-            0
-        } else {
-            4 * (edge * edge - width * width) / 3
-        };
-        let start = ((current + first_texel) * 4) as usize;
-        let len = (width * width * 4) as usize;
-        return &frames[start..start + len];
-    }
-    out.clear();
-    out.reserve((width * width * 4) as usize);
-=======
 /// (`[layer, current, next, millis, edge]`) from `frames`' chains, written into `out`.
 fn mix_level(
     frames: &[u8],
@@ -643,7 +612,6 @@ fn mix_level(
     out.clear();
     out.reserve((width * width * 4) as usize);
     let inv = 1000 - millis;
->>>>>>> c666da0c
     for y in 0..width {
         for x in 0..width {
             let texel = if width >= edge {
@@ -666,9 +634,6 @@ fn mix_level(
             );
         }
     }
-<<<<<<< HEAD
-    out.as_slice()
-=======
 }
 
 /// The first level's edge of a layer's chains: its native side when that is a power of two
@@ -691,7 +656,6 @@ fn chain_budget(edge: u32, count: usize, limit: u64) -> Option<u64> {
         .sum();
     let bytes = frame.checked_mul(count as u64)?;
     (bytes <= limit).then_some(bytes)
->>>>>>> c666da0c
 }
 
 /// The mip chain a frame's layer is made of, and its first level's edge.

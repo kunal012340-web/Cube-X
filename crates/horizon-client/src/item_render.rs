@@ -872,14 +872,6 @@ pub struct ItemRenderer {
     pub models: ItemModels,
     library: Arc<ModelLibrary>,
     sprites: FileSprites,
-<<<<<<< HEAD
-    baked: Mutex<HashMap<String, Arc<BakedItemModel>>>,
-    extents: Mutex<HashMap<String, Arc<Vec<Vec3>>>>,
-    /// GUI items already drawn: the HUD vertices (and any animated glint quad UVs)
-    /// of an item at a GUI position (`gui::draw`), reused across frames.
-    pub(crate) gui_drawn: Mutex<HashMap<gui::DrawnKey, Arc<gui::GuiCachedItem>>>,
-    /// Entity model layers of the special renderers.
-=======
     baked: RwLock<FxHashMap<String, BakedEntry>>,
     /// Bumped whenever [`Self::baked`] clears at capacity so [`Self::gui_drawn`] cannot hit on a
     /// recycled `BakedItemModel` address.
@@ -910,7 +902,6 @@ pub struct ItemRenderer {
     pub(crate) gui_drawn: Mutex<gui::GuiDrawnCache>,
     /// Entity model layers of the special renderers, with the head of each skull type a native
     /// mod registered, under its kind.
->>>>>>> c666da0c
     parts: HashMap<String, ModelPart>,
     /// The default texture of each skull type a native mod registered (`SKIN_BY_TYPE`).
     skull_textures: HashMap<&'static str, &'static str>,

@@ -1742,23 +1742,8 @@ pub fn shared_tables(root: &Path, overlay: &PackOverlay) -> io::Result<Arc<LootT
 /// `DataLoadContext` of that owning load (`origin()` is always `ServerDataLoad`: the client never loads
 /// loot tables, so the hook never fires there).
 #[inline(never)]
-<<<<<<< HEAD
-pub fn native_loot_table_load(id: &str, table: &mut Value) {
-    crate::native_load_hooks::loot_table_load(id, table);
-}
-
-#[inline(never)]
-pub fn native_loot_function(kind: &str, data: &Value, ctx: &str, stack: &mut LootStack) {
-    let _ = (kind, data, ctx, stack);
-}
-
-#[inline(never)]
-pub fn native_loot_condition(kind: &str, data: &Value, ctx: &str, holds: &mut bool) {
-    let _ = (kind, data, ctx, holds);
-=======
 pub fn native_loot_table_load(context: &LoadContext, id: &str, table: &mut Value) {
     crate::native_load_hooks::loot_table_load(context, id, table);
->>>>>>> c666da0c
 }
 
 #[path = "loot/enchantment_answers.rs"]

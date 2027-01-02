@@ -21,12 +21,6 @@ pub struct ModMenuType {
     pub slots: usize,
     pub data_slots: usize,
     pub results: Vec<usize>,
-<<<<<<< HEAD
-    pub crafting: Option<ModCrafting>,
-    pub links: Option<ModLinks>,
-}
-
-=======
     /// machine feed slots declared in `inputs`.
     pub inputs: Vec<usize>,
     /// its crafting grid, if it has one (`crafting`).
@@ -68,7 +62,6 @@ impl ModMenuType {
 /// a mod menu type's linked slots: `count` container slots from `from` on,
 /// which show the slots of the containers a native mod links them to
 /// (`native_menu_links`) instead of the block entity's.
->>>>>>> c666da0c
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ModLinks {
     pub from: usize,
@@ -76,21 +69,15 @@ pub struct ModLinks {
 }
 
 impl ModLinks {
-<<<<<<< HEAD
-=======
     /// The linked container slots.
->>>>>>> c666da0c
     pub fn slots(&self) -> std::ops::Range<usize> {
         self.from..self.from + self.count
     }
 }
 
-<<<<<<< HEAD
-=======
 /// a mod menu type's crafting grid: `size`x`size` container slots from
 /// `grid` on, row by row, and the slot showing what they craft. The block
 /// entity holds the grid; the result is the menu's.
->>>>>>> c666da0c
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ModCrafting {
     pub grid: usize,
@@ -99,10 +86,7 @@ pub struct ModCrafting {
 }
 
 impl ModCrafting {
-<<<<<<< HEAD
-=======
     /// The grid's container slots.
->>>>>>> c666da0c
     pub fn grid_slots(&self) -> std::ops::Range<usize> {
         self.grid..self.grid + self.size * self.size
     }
@@ -110,42 +94,18 @@ impl ModCrafting {
 
 static MOD_MENU_TYPES: std::sync::OnceLock<Vec<ModMenuType>> = std::sync::OnceLock::new();
 
-<<<<<<< HEAD
-=======
 /// One menu type as [`register_mod_menu_types`] takes it: `(id, slots, data
 /// slots, results, inputs, crafting, links)`.
->>>>>>> c666da0c
 pub type ModMenuTypeEntry = (
     String,
     usize,
     usize,
     Vec<usize>,
-<<<<<<< HEAD
-=======
     Vec<usize>,
->>>>>>> c666da0c
     Option<ModCrafting>,
     Option<ModLinks>,
 );
 
-<<<<<<< HEAD
-pub fn register_mod_menu_types(menus: impl IntoIterator<Item = ModMenuTypeEntry>) -> bool {
-    if MOD_MENU_TYPES.get().is_some() {
-        return false;
-    }
-    let menus =
-        menus.into_iter().map(
-            |(id, slots, data_slots, results, crafting, links)| ModMenuType {
-                id: Box::leak(id.into_boxed_str()),
-                slots,
-                data_slots,
-                results,
-                crafting,
-                links,
-            },
-        );
-    MOD_MENU_TYPES.set(menus.collect()).is_ok()
-=======
 impl From<ModMenuTypeEntry> for ModMenuType {
     fn from((id, slots, data_slots, results, inputs, crafting, links): ModMenuTypeEntry) -> Self {
         Self {
@@ -170,7 +130,6 @@ pub fn register_mod_menu_types(menus: impl IntoIterator<Item = impl Into<ModMenu
     MOD_MENU_TYPES
         .set(menus.into_iter().map(Into::into).collect())
         .is_ok()
->>>>>>> c666da0c
 }
 
 /// the content mods' menu types, in registry order.

@@ -8,9 +8,6 @@
 use crate::resource_source::ResourceSource;
 use horizon_assets::palette::apply_palette;
 use serde_json::Value;
-<<<<<<< HEAD
-use std::{borrow::Cow, collections::HashMap, fs, path::Path};
-=======
 use std::collections::HashMap;
 #[cfg(test)]
 use std::path::Path;
@@ -110,7 +107,6 @@ impl TrimSlots {
         self.prepared = complete.then_some(wanted);
     }
 }
->>>>>>> c666da0c
 
 /// An RGBA image: width, height, pixels.
 pub type Image = (u32, u32, Vec<u8>);
@@ -188,23 +184,6 @@ impl TrimRegistry {
                 else {
                     continue;
                 };
-<<<<<<< HEAD
-                for f in files.flatten() {
-                    let path = f.path();
-                    if path.extension().is_none_or(|e| e != "json") {
-                        continue;
-                    }
-                    let Some(value) = fs::read(&path)
-                        .ok()
-                        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-                    else {
-                        continue;
-                    };
-                    if let Some(v) = value.get(key).and_then(Value::as_str) {
-                        let name = path.file_stem().unwrap_or_default().to_string_lossy();
-                        map.insert(format!("{namespace}:{name}"), qualified(v).into_owned());
-                    }
-=======
                 let Some(name) = name.strip_suffix(".json") else {
                     continue;
                 };
@@ -217,7 +196,6 @@ impl TrimRegistry {
                 };
                 if let Some(value) = value.get(key).and_then(Value::as_str) {
                     map.insert(format!("{namespace}:{name}"), qualified(value));
->>>>>>> c666da0c
                 }
             }
         }

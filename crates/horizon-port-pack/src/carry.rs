@@ -75,12 +75,7 @@ fn result_before_1_20_5(recipe: &Value) -> bool {
     r.get("item").is_some() && r.get("id").is_none()
 }
 
-<<<<<<< HEAD
-#[derive(Debug, Default, Serialize, Deserialize)]
-#[serde(default)]
-=======
 #[derive(Debug, Default, Serialize)]
->>>>>>> c666da0c
 pub struct Report {
     /// Made for 1.20 or older ([`old_layout`]): its data files were carried under 1.21's
     /// folder names, their JSON as it was.
@@ -465,8 +460,6 @@ pub fn renamed_assets(v: &mut Value) -> bool {
     }
 }
 
-<<<<<<< HEAD
-=======
 /// The fields of 1.21.1's triggers that hold a context-aware predicate (a
 /// list of loot conditions, or an entity predicate), `victims` a list of them.
 const CONTEXT_FIELDS: [&str; 12] = [
@@ -484,7 +477,6 @@ const CONTEXT_FIELDS: [&str; 12] = [
     "cause",
 ];
 
->>>>>>> c666da0c
 /// A 1.21.1 advancement in 26.3's shape, in place: an `enter_block`
 /// criterion names its block as `blocks`, which 26.3 reads as a block list.
 /// 26.3 skips the old `block` field, so the criterion matched any block the
@@ -1263,11 +1255,7 @@ pub fn carry(
         ));
     };
     let file = fs::File::open(jar).map_err(|e| format!("{}: {e}", jar.display()))?;
-<<<<<<< HEAD
-    let mut zip = zip::ZipArchive::new(file).map_err(|e| format!("{}: {e}", jar.display()))?;
-=======
     let mut zip = crate::zip_intake::open(file).map_err(|e| format!("{}: {e}", jar.display()))?;
->>>>>>> c666da0c
     // The previous harness verdict describes the content we are about to replace.
     let verdict = out.join("harness/result.json");
     if let Err(e) = fs::remove_file(&verdict)
@@ -1312,12 +1300,9 @@ pub fn carry(
     let owned: Vec<&str> = std::iter::once(id.as_str())
         .chain(report.namespaces.iter().map(String::as_str))
         .collect();
-<<<<<<< HEAD
-=======
     // Another namespace's carver stays outside anyway, and its id (vanilla's
     // `minecraft:cave`) still names the game's own.
     java_carvers.retain(|c, _| c.split_once(':').is_some_and(|(ns, _)| owned.contains(&ns)));
->>>>>>> c666da0c
     let mut budget = crate::entry::Budget::archive();
     for i in 0..zip.len() {
         let mut entry = zip.by_index(i).map_err(|e| e.to_string())?;
@@ -1378,8 +1363,6 @@ pub fn carry(
             {
                 report.worldgen += 1;
             }
-<<<<<<< HEAD
-=======
             // Every item tag the mod holds, in its namespaces or added to another's (`c:`).
             if let Some(("data", _, rest)) = split(&name)
                 && rest.starts_with("tags/item/")
@@ -1387,7 +1370,6 @@ pub fn carry(
             {
                 crate::worldgen::convention_tags(&v, &mut item_tag_conventions);
             }
->>>>>>> c666da0c
             if name.starts_with("assets/")
                 && (rel.starts_with("models/") || rel.starts_with("blockstates/"))
                 && name.ends_with(".json")
@@ -1479,10 +1461,7 @@ pub fn carry(
                 let modifier =
                     modifier.and_then(|v| crate::lithostitched::modifier(&v, loaded, types));
                 if let Some(("biome_modifier", file)) = &modifier {
-<<<<<<< HEAD
-=======
                     crate::worldgen::convention_tags(&file["biomes"], &mut biome_conventions);
->>>>>>> c666da0c
                     let to = format!("data/{id}/neoforge/biome_modifier/lithostitched/{path}");
                     write(
                         &inside.join(to),
@@ -2063,14 +2042,6 @@ fn recipe_off(
     }
 }
 
-<<<<<<< HEAD
-/// The item a recipe makes: `result.id` (1.21 and later), `result.item` or a bare id.
-fn recipe_result(recipe: &Value) -> Option<&str> {
-    let r = &recipe["result"];
-    r.as_str()
-        .or_else(|| r["id"].as_str())
-        .or_else(|| r["item"].as_str())
-=======
 /// The items a recipe makes, from every output key the machine converter reads
 /// (`result`, `output`, `results`, `outputs`): a bare id, an object's `id` or `item`, or a list
 /// of them.
@@ -2088,7 +2059,6 @@ fn recipe_results(recipe: &Value) -> Vec<&str> {
                 .or_else(|| v["item"].as_str())
         })
         .collect()
->>>>>>> c666da0c
 }
 
 /// Moves the recipes whose result is an undeclared item of the mod's own namespaces from
@@ -2204,8 +2174,6 @@ fn tagged_armor(inside: &Path) -> BTreeMap<String, &'static str> {
     out
 }
 
-<<<<<<< HEAD
-=======
 /// The stone block of a shape [`TEMPLATES`] guesses as oak: a slab, stairs, button or
 /// pressure plate a pickaxe mines. Other templates have no stone twin and stay as they are.
 fn stone_template(template: &'static str) -> &'static str {
@@ -2252,7 +2220,6 @@ fn tagged_pickaxe(inside: &Path) -> BTreeSet<String> {
     out
 }
 
->>>>>>> c666da0c
 /// The tags a recipe's ingredients name (`#ns:path` or `{"tag": ...}`).
 fn tags_used(v: &Value, out: &mut BTreeSet<String>) {
     match v {
@@ -2289,6 +2256,7 @@ mod tests {
     use super::*;
     use std::io::Write;
 
+<<<<<<< OURS
     #[test]
     fn recarry_invalidates_the_verdict_before_replacing_content() {
         use crate::{
@@ -2508,59 +2476,9 @@ mod tests {
         zip.finish().unwrap();
     }
 
-<<<<<<< HEAD
     fn carry_alone(jar: &Path, out: &Path) -> Result<Report, String> {
         let info = crate::jar::JarInfo {
             mod_id: "example".into(),
-=======
-    /// A mod's modifier that adds once per include becomes one file per add, beside its own;
-    /// one whose biomes no selector says exactly stays outside.
-    #[test]
-    fn mod_biome_modifiers_carry_exactly_or_stay_outside() {
-        let dir = temp_dir("mod-biome-modifiers");
-        let jar = dir.join("fish.jar");
-        write_jar(
-            &jar,
-            &[
-                (
-                    "data/example/neoforge/biome_modifier/sea.json",
-                    br##"{"type": "aquaculture:fish_spawn", "and": false,
-                        "spawn": {"type": "example:cod", "weight": 5, "minCount": 1, "maxCount": 2},
-                        "includeBiomes": ["#c:is_ocean", "#c:is_beach"],
-                        "excludeBiomes": ["#c:is_cold"]}"##,
-                ),
-                (
-                    "data/example/neoforge/biome_modifier/cold_dungeon.json",
-                    br##"{"type": "repurposed_structures:additions_temperature_modifier",
-                        "biomes": "#c:is_ocean", "feature": "example:dungeon",
-                        "step": "underground_structures", "biome_temperature_allowed": "COLD"}"##,
-                ),
-            ],
-        );
-        let out = dir.join("out");
-        let report = carry_alone(&jar, &out).unwrap();
-        let read = |name: &str| -> Value {
-            let file = out.join(format!(
-                "carry/data/example/neoforge/biome_modifier/{name}.json"
-            ));
-            serde_json::from_slice(&fs::read(file).unwrap()).unwrap()
-        };
-        assert_eq!(read("sea")["biomes"]["values"][1], "#c:is_ocean");
-        assert_eq!(read("sea_2")["biomes"]["values"][1], "#c:is_beach");
-        assert_eq!(read("sea_2")["type"], "neoforge:add_spawns");
-        assert!(
-            report
-                .unreadable
-                .contains_key("data/example/neoforge/biome_modifier/cold_dungeon.json")
-        );
-        fs::remove_dir_all(&dir).unwrap();
-    }
-
-    fn carry_alone(jar: &Path, out: &Path) -> Result<Report, String> {
-        let info = crate::jar::JarInfo {
-            mod_id: "example".into(),
-            version: "1.0".into(),
->>>>>>> c666da0c
             ..Default::default()
         };
         let pack = Pack {
@@ -2581,105 +2499,6 @@ mod tests {
         dir
     }
 
-<<<<<<< HEAD
-=======
-    /// Without the oracle a slab, stairs, button or pressure plate is guessed from its
-    /// properties alone, which are oak's: one the jar tags `mineable/pickaxe` is stone's
-    /// instead, so it doesn't burn or press like wood. One without the tag stays oak.
-    #[test]
-    fn a_pickaxe_tagged_shape_is_carried_as_stone_not_oak() {
-        let dir = temp_dir("stone-shapes");
-        let jar = dir.join("shapes.jar");
-        let slab = br#"{"variants":{"type=bottom":{"model":"minecraft:block/stone_slab"},"type=top":{"model":"minecraft:block/stone_slab_top"},"type=double":{"model":"minecraft:block/stone"}}}"#;
-        let stairs = br#"{"variants":{"facing=north,half=bottom,shape=straight":{"model":"minecraft:block/stone_stairs"}}}"#;
-        let button = br#"{"variants":{"face=floor,facing=north,powered=false":{"model":"minecraft:block/stone_button"}}}"#;
-        let plate = br#"{"variants":{"powered=false":{"model":"minecraft:block/stone_pressure_plate"},"powered=true":{"model":"minecraft:block/stone_pressure_plate_down"}}}"#;
-        write_jar(
-            &jar,
-            &[
-                ("assets/example/blockstates/test_stone_slab.json", slab),
-                ("assets/example/blockstates/test_stone_stairs.json", stairs),
-                ("assets/example/blockstates/test_stone_button.json", button),
-                ("assets/example/blockstates/test_stone_plate.json", plate),
-                ("assets/example/blockstates/test_plank_slab.json", slab),
-                (
-                    "data/minecraft/tags/block/mineable/pickaxe.json",
-                    br##"{"values":["example:test_stone_slab","example:test_stone_stairs","#example:stone_redstone"]}"##,
-                ),
-                (
-                    "data/example/tags/block/stone_redstone.json",
-                    br#"{"values":["example:test_stone_button",{"id":"example:test_stone_plate","required":false}]}"#,
-                ),
-            ],
-        );
-        let report = carry_alone(&jar, &dir.join("out")).unwrap();
-        assert_eq!(report.blocks["test_stone_slab"], "minecraft:stone_slab");
-        assert_eq!(report.blocks["test_stone_stairs"], "minecraft:stone_stairs");
-        assert_eq!(report.blocks["test_stone_button"], "minecraft:stone_button");
-        assert_eq!(
-            report.blocks["test_stone_plate"],
-            "minecraft:stone_pressure_plate"
-        );
-        assert_eq!(report.blocks["test_plank_slab"], "minecraft:oak_slab");
-    }
-
-    /// The pickaxe tag is followed as the game resolves tags: a bare `#path` is
-    /// `minecraft:`'s, a chain has no depth limit, a tag named twice is read once, and a tag's
-    /// `tags/block/` file wins over a stale `tags/blocks/` copy kept beside it.
-    #[test]
-    fn the_pickaxe_tag_resolves_as_the_game_resolves_tags() {
-        let dir = temp_dir("pickaxe-tags");
-        let jar = dir.join("tags.jar");
-        let slab = br#"{"variants":{"type=bottom":{"model":"minecraft:block/stone_slab"}}}"#;
-        let mut files: Vec<(String, Vec<u8>)> = vec![
-            (
-                "assets/example/blockstates/deep_slab.json".into(),
-                slab.to_vec(),
-            ),
-            (
-                "assets/example/blockstates/bare_slab.json".into(),
-                slab.to_vec(),
-            ),
-            (
-                "assets/example/blockstates/stale_slab.json".into(),
-                slab.to_vec(),
-            ),
-            (
-                "data/minecraft/tags/block/mineable/pickaxe.json".into(),
-                br##"{"values":["#example:t0","#example:t0","#custom_stone"]}"##.to_vec(),
-            ),
-            (
-                "data/minecraft/tags/block/custom_stone.json".into(),
-                br#"{"values":["example:bare_slab"]}"#.to_vec(),
-            ),
-            (
-                "data/minecraft/tags/blocks/mineable/pickaxe.json".into(),
-                br#"{"values":["example:stale_slab"]}"#.to_vec(),
-            ),
-        ];
-        for i in 0..12 {
-            let next = if i < 11 {
-                format!(r##"{{"values":["#example:t{}","#example:t0"]}}"##, i + 1)
-            } else {
-                r#"{"values":["example:deep_slab"]}"#.to_owned()
-            };
-            files.push((
-                format!("data/example/tags/block/t{i}.json"),
-                next.into_bytes(),
-            ));
-        }
-        let refs: Vec<(&str, &[u8])> = files
-            .iter()
-            .map(|(p, b)| (p.as_str(), b.as_slice()))
-            .collect();
-        write_jar(&jar, &refs);
-        let report = carry_alone(&jar, &dir.join("out")).unwrap();
-        assert_eq!(report.blocks["deep_slab"], "minecraft:stone_slab");
-        assert_eq!(report.blocks["bare_slab"], "minecraft:stone_slab");
-        assert_eq!(report.blocks["stale_slab"], "minecraft:oak_slab");
-    }
-
->>>>>>> c666da0c
     /// A jar made for 1.20 or older names its data folders as before 1.21 (`recipes/`,
     /// `loot_tables/`, `tags/blocks/`), which 26.3 does not read. The carry moves them to
     /// 1.21's names. Their JSON stays 1.20's (a recipe result naming `item`, which 26.3
@@ -2838,8 +2657,548 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
-<<<<<<< HEAD
+||||||| BASE
 =======
+    #[test]
+    fn recarry_invalidates_the_verdict_before_replacing_content() {
+        use crate::{
+            inventory::Record,
+            report::{self, Status},
+        };
+
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir =
+            std::env::temp_dir().join(format!("horizon-recarry-{}-{nonce}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let jar = dir.join("example.jar");
+        let payload = br#"{"variants":{"":{"model":"example:block/stone"}}}"#;
+        let mut zip = zip::ZipWriter::new(fs::File::create(&jar).unwrap());
+        zip.start_file(
+            "assets/example/blockstates/stone.json",
+            zip::write::SimpleFileOptions::default()
+                .compression_method(zip::CompressionMethod::Stored),
+        )
+        .unwrap();
+        zip.write_all(payload).unwrap();
+        zip.finish().unwrap();
+        let work = dir.join("work");
+        let out = work.join("mods/example");
+        let verdict = out.join("harness/result.json");
+        let info = crate::jar::JarInfo {
+            mod_id: "example".into(),
+            ..Default::default()
+        };
+        let run = |source: &Path| {
+            carry(
+                source,
+                &info,
+                &out,
+                None,
+                &|_| true,
+                &Pack {
+                    loaded: &|_| true,
+                    mods: &|_| false,
+                },
+                &BTreeMap::new(),
+            )
+        };
+        let records = [Record {
+            key: "example".into(),
+            class: "content".into(),
+            tier: "data".into(),
+            ..Default::default()
+        }];
+        let row = || report::build(&records, &work).pop().unwrap();
+        run(&jar).unwrap();
+        fs::create_dir_all(verdict.parent().unwrap()).unwrap();
+        let green = br#"{"checks":{"blocks":{"passed":1,"failed":0}}}"#;
+        let untouched = work.join("mods/untouched/harness/result.json");
+        fs::create_dir_all(untouched.parent().unwrap()).unwrap();
+        fs::write(&untouched, green).unwrap();
+        for aggregate in [false, true] {
+            let result = if aggregate {
+                br#"{"passed":true,"checks":{"blocks":{"passed":1,"failed":0}}}"#.as_slice()
+            } else {
+                green.as_slice()
+            };
+            fs::write(&verdict, result).unwrap();
+            assert_eq!(row().status, Status::Ported);
+            run(&jar).unwrap();
+            assert_eq!(row().status, Status::Partial);
+            assert!(row().reason.contains("harness not run"));
+            assert!(!verdict.exists());
+            assert_eq!(fs::read(&untouched).unwrap(), green);
+        }
+        fs::write(&verdict, green).unwrap();
+        // An invalid archive has not changed the old content, so its evidence stays valid.
+        let bad = dir.join("invalid.jar");
+        fs::write(&bad, b"not a zip").unwrap();
+        assert!(run(&bad).is_err());
+        assert_eq!(row().status, Status::Ported);
+        assert_eq!(fs::read(&verdict).unwrap(), green);
+
+        // Opening this ZIP succeeds, but reading its payload fails the CRC after mutation starts.
+        let mut corrupt = fs::read(&jar).unwrap();
+        let offset = corrupt
+            .windows(payload.len())
+            .position(|w| w == payload)
+            .unwrap();
+        corrupt[offset] ^= 1;
+        fs::write(&bad, corrupt).unwrap();
+        assert!(run(&bad).is_err());
+        assert_eq!(row().status, Status::Partial);
+        assert!(!verdict.exists());
+        run(&jar).unwrap();
+        fs::write(&verdict, green).unwrap();
+        assert_eq!(row().status, Status::Ported);
+
+        // An invalidation error must leave the carried content alone.
+        fs::remove_file(&verdict).unwrap();
+        fs::create_dir(&verdict).unwrap();
+        let sentinel = out.join("carry/keep.txt");
+        fs::write(&sentinel, b"keep").unwrap();
+        assert!(run(&jar).is_err());
+        assert_eq!(fs::read(&sentinel).unwrap(), b"keep");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// 1.21 named every data folder in the singular, tags' too; a jar holding only
+    /// the plural ones is made for 1.20 or older, whichever of them it ships.
+    #[test]
+    fn old_layout_reads_every_folder_1_21_renamed() {
+        let names = |list: &[&str]| list.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+        for old in [
+            "data/m/recipes/a.json",
+            "data/m/loot_tables/blocks/a.json",
+            "data/m/structures/a.nbt",
+            "data/m/advancements/a.json",
+            "data/m/tags/blocks/a.json",
+            "data/c/tags/items/a.json",
+            "data/m/tags/entity_types/a.json",
+            "data/m/functions/a.mcfunction",
+        ] {
+            assert!(
+                old_layout(&names(&[old, "assets/m/lang/en_us.json"])),
+                "{old}"
+            );
+        }
+        for new in [
+            "data/m/recipe/a.json",
+            "data/m/structure/a.nbt",
+            "data/m/tags/block/a.json",
+        ] {
+            assert!(!old_layout(&names(&[new])), "{new}");
+            // A stale plural folder beside the singular ones is a 1.21 jar.
+            assert!(
+                !old_layout(&names(&[new, "data/m/tags/blocks/a.json"])),
+                "{new}"
+            );
+        }
+        // A 1.20 jar with a tag folder misnamed in the singular (Prominence II's
+        // forcemaster-class-mod: 49 files in plural folders, 3 in `tags/entity_type/`).
+        assert!(old_layout(&names(&[
+            "data/m/recipes/a.json",
+            "data/m/recipes/b.json",
+            "data/m/tags/items/a.json",
+            "data/m/tags/entity_type/a.json",
+        ])));
+        // Folder entries are no files: a 1.21 jar listing its stale plural folders.
+        assert!(!old_layout(&names(&[
+            "data/m/recipes/",
+            "data/m/tags/blocks/",
+            "data/m/recipe/a.json",
+        ])));
+        // Folders 1.21 kept as they were say nothing either way.
+        assert!(!old_layout(&names(&["data/m/worldgen/structure/a.json"])));
+        assert!(!old_layout(&names(&["assets/m/lang/en_us.json"])));
+    }
+
+    /// Every folder 1.21 renamed, as the Minecraft Wiki's 24w19a and 24w21a notes list them,
+    /// maps to its singular name; folders 1.21 kept and folder entries map to nothing.
+    #[test]
+    fn renames_each_folder_1_21_renamed() {
+        for (old, new) in [
+            ("data/m/recipes/a.json", "data/m/recipe/a.json"),
+            (
+                "data/m/loot_tables/blocks/a.json",
+                "data/m/loot_table/blocks/a.json",
+            ),
+            ("data/m/structures/a/b.nbt", "data/m/structure/a/b.nbt"),
+            ("data/m/advancements/a.json", "data/m/advancement/a.json"),
+            ("data/m/predicates/a.json", "data/m/predicate/a.json"),
+            (
+                "data/m/item_modifiers/a.json",
+                "data/m/item_modifier/a.json",
+            ),
+            (
+                "data/m/functions/a.mcfunction",
+                "data/m/function/a.mcfunction",
+            ),
+            ("data/m/tags/blocks/a.json", "data/m/tags/block/a.json"),
+            ("data/c/tags/items/a.json", "data/c/tags/item/a.json"),
+            (
+                "data/m/tags/entity_types/a.json",
+                "data/m/tags/entity_type/a.json",
+            ),
+            ("data/m/tags/fluids/a.json", "data/m/tags/fluid/a.json"),
+            (
+                "data/m/tags/game_events/a.json",
+                "data/m/tags/game_event/a.json",
+            ),
+            (
+                "data/minecraft/tags/functions/load.json",
+                "data/minecraft/tags/function/load.json",
+            ),
+        ] {
+            assert_eq!(renamed_in_1_21(old).as_deref(), Some(new), "{old}");
+        }
+        for kept in [
+            "data/m/recipe/a.json",
+            "data/m/tags/block/a.json",
+            "data/m/tags/worldgen/biome/a.json",
+            "data/m/tags/blocksmith/a.json",
+            "data/m/worldgen/structure/a.json",
+            "data/m/recipes/",
+            "assets/m/recipes/a.json",
+        ] {
+            assert_eq!(renamed_in_1_21(kept), None, "{kept}");
+        }
+    }
+
+    fn write_jar(jar: &Path, files: &[(&str, &[u8])]) {
+        let mut zip = zip::ZipWriter::new(fs::File::create(jar).unwrap());
+        for (name, body) in files {
+            zip.start_file(*name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            zip.write_all(body).unwrap();
+        }
+        zip.finish().unwrap();
+    }
+
+    /// A mod's modifier that adds once per include becomes one file per add, beside its own;
+    /// one whose biomes no selector says exactly stays outside.
+    #[test]
+    fn mod_biome_modifiers_carry_exactly_or_stay_outside() {
+        let dir = temp_dir("mod-biome-modifiers");
+        let jar = dir.join("fish.jar");
+        write_jar(
+            &jar,
+            &[
+                (
+                    "data/example/neoforge/biome_modifier/sea.json",
+                    br##"{"type": "aquaculture:fish_spawn", "and": false,
+                        "spawn": {"type": "example:cod", "weight": 5, "minCount": 1, "maxCount": 2},
+                        "includeBiomes": ["#c:is_ocean", "#c:is_beach"],
+                        "excludeBiomes": ["#c:is_cold"]}"##,
+                ),
+                (
+                    "data/example/neoforge/biome_modifier/cold_dungeon.json",
+                    br##"{"type": "repurposed_structures:additions_temperature_modifier",
+                        "biomes": "#c:is_ocean", "feature": "example:dungeon",
+                        "step": "underground_structures", "biome_temperature_allowed": "COLD"}"##,
+                ),
+            ],
+        );
+        let out = dir.join("out");
+        let report = carry_alone(&jar, &out).unwrap();
+        let read = |name: &str| -> Value {
+            let file = out.join(format!(
+                "carry/data/example/neoforge/biome_modifier/{name}.json"
+            ));
+            serde_json::from_slice(&fs::read(file).unwrap()).unwrap()
+        };
+        assert_eq!(read("sea")["biomes"]["values"][1], "#c:is_ocean");
+        assert_eq!(read("sea_2")["biomes"]["values"][1], "#c:is_beach");
+        assert_eq!(read("sea_2")["type"], "neoforge:add_spawns");
+        assert!(
+            report
+                .unreadable
+                .contains_key("data/example/neoforge/biome_modifier/cold_dungeon.json")
+        );
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn carry_alone(jar: &Path, out: &Path) -> Result<Report, String> {
+        let info = crate::jar::JarInfo {
+            mod_id: "example".into(),
+            version: "1.0".into(),
+            ..Default::default()
+        };
+        let pack = Pack {
+            loaded: &|_| true,
+            mods: &|_| false,
+        };
+        carry(jar, &info, out, None, &|_| true, &pack, &BTreeMap::new())
+    }
+
+    fn temp_dir(tag: &str) -> std::path::PathBuf {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir =
+            std::env::temp_dir().join(format!("horizon-{tag}-{}-{nonce}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// Without the oracle a slab, stairs, button or pressure plate is guessed from its
+    /// properties alone, which are oak's: one the jar tags `mineable/pickaxe` is stone's
+    /// instead, so it doesn't burn or press like wood. One without the tag stays oak.
+    #[test]
+    fn a_pickaxe_tagged_shape_is_carried_as_stone_not_oak() {
+        let dir = temp_dir("stone-shapes");
+        let jar = dir.join("shapes.jar");
+        let slab = br#"{"variants":{"type=bottom":{"model":"minecraft:block/stone_slab"},"type=top":{"model":"minecraft:block/stone_slab_top"},"type=double":{"model":"minecraft:block/stone"}}}"#;
+        let stairs = br#"{"variants":{"facing=north,half=bottom,shape=straight":{"model":"minecraft:block/stone_stairs"}}}"#;
+        let button = br#"{"variants":{"face=floor,facing=north,powered=false":{"model":"minecraft:block/stone_button"}}}"#;
+        let plate = br#"{"variants":{"powered=false":{"model":"minecraft:block/stone_pressure_plate"},"powered=true":{"model":"minecraft:block/stone_pressure_plate_down"}}}"#;
+        write_jar(
+            &jar,
+            &[
+                ("assets/example/blockstates/test_stone_slab.json", slab),
+                ("assets/example/blockstates/test_stone_stairs.json", stairs),
+                ("assets/example/blockstates/test_stone_button.json", button),
+                ("assets/example/blockstates/test_stone_plate.json", plate),
+                ("assets/example/blockstates/test_plank_slab.json", slab),
+                (
+                    "data/minecraft/tags/block/mineable/pickaxe.json",
+                    br##"{"values":["example:test_stone_slab","example:test_stone_stairs","#example:stone_redstone"]}"##,
+                ),
+                (
+                    "data/example/tags/block/stone_redstone.json",
+                    br#"{"values":["example:test_stone_button",{"id":"example:test_stone_plate","required":false}]}"#,
+                ),
+            ],
+        );
+        let report = carry_alone(&jar, &dir.join("out")).unwrap();
+        assert_eq!(report.blocks["test_stone_slab"], "minecraft:stone_slab");
+        assert_eq!(report.blocks["test_stone_stairs"], "minecraft:stone_stairs");
+        assert_eq!(report.blocks["test_stone_button"], "minecraft:stone_button");
+        assert_eq!(
+            report.blocks["test_stone_plate"],
+            "minecraft:stone_pressure_plate"
+        );
+        assert_eq!(report.blocks["test_plank_slab"], "minecraft:oak_slab");
+    }
+
+    /// The pickaxe tag is followed as the game resolves tags: a bare `#path` is
+    /// `minecraft:`'s, a chain has no depth limit, a tag named twice is read once, and a tag's
+    /// `tags/block/` file wins over a stale `tags/blocks/` copy kept beside it.
+    #[test]
+    fn the_pickaxe_tag_resolves_as_the_game_resolves_tags() {
+        let dir = temp_dir("pickaxe-tags");
+        let jar = dir.join("tags.jar");
+        let slab = br#"{"variants":{"type=bottom":{"model":"minecraft:block/stone_slab"}}}"#;
+        let mut files: Vec<(String, Vec<u8>)> = vec![
+            (
+                "assets/example/blockstates/deep_slab.json".into(),
+                slab.to_vec(),
+            ),
+            (
+                "assets/example/blockstates/bare_slab.json".into(),
+                slab.to_vec(),
+            ),
+            (
+                "assets/example/blockstates/stale_slab.json".into(),
+                slab.to_vec(),
+            ),
+            (
+                "data/minecraft/tags/block/mineable/pickaxe.json".into(),
+                br##"{"values":["#example:t0","#example:t0","#custom_stone"]}"##.to_vec(),
+            ),
+            (
+                "data/minecraft/tags/block/custom_stone.json".into(),
+                br#"{"values":["example:bare_slab"]}"#.to_vec(),
+            ),
+            (
+                "data/minecraft/tags/blocks/mineable/pickaxe.json".into(),
+                br#"{"values":["example:stale_slab"]}"#.to_vec(),
+            ),
+        ];
+        for i in 0..12 {
+            let next = if i < 11 {
+                format!(r##"{{"values":["#example:t{}","#example:t0"]}}"##, i + 1)
+            } else {
+                r#"{"values":["example:deep_slab"]}"#.to_owned()
+            };
+            files.push((
+                format!("data/example/tags/block/t{i}.json"),
+                next.into_bytes(),
+            ));
+        }
+        let refs: Vec<(&str, &[u8])> = files
+            .iter()
+            .map(|(p, b)| (p.as_str(), b.as_slice()))
+            .collect();
+        write_jar(&jar, &refs);
+        let report = carry_alone(&jar, &dir.join("out")).unwrap();
+        assert_eq!(report.blocks["deep_slab"], "minecraft:stone_slab");
+        assert_eq!(report.blocks["bare_slab"], "minecraft:stone_slab");
+        assert_eq!(report.blocks["stale_slab"], "minecraft:oak_slab");
+    }
+
+    /// A jar made for 1.20 or older names its data folders as before 1.21 (`recipes/`,
+    /// `loot_tables/`, `tags/blocks/`), which 26.3 does not read. The carry moves them to
+    /// 1.21's names. Their JSON stays 1.20's (a recipe result naming `item`, which 26.3
+    /// skips), so the report counts the mod as partial and says why.
+    #[test]
+    fn a_jar_made_for_1_20_is_carried_under_1_21_folder_names_as_partial() {
+        use crate::{
+            inventory::Record,
+            report::{self, Status},
+        };
+
+        let dir = temp_dir("old");
+        let jar = dir.join("old.jar");
+        let old_recipe = br#"{"type":"minecraft:crafting_shapeless","ingredients":[{"item":"minecraft:stone"}],"result":{"item":"example:stone"}}"#;
+        let tag_1_20 = br#"{"values":["example:stone","example:old"]}"#;
+        let tag_1_21 = br#"{"values":["example:stone"]}"#;
+        write_jar(
+            &jar,
+            &[
+                (
+                    "assets/example/blockstates/stone.json",
+                    br#"{"variants":{"":{"model":"example:block/stone"}}}"#,
+                ),
+                ("data/example/recipes/stone.json", old_recipe),
+                (
+                    "data/example/recipes/cobble.json",
+                    br#"{"type":"minecraft:crafting_shapeless","ingredients":[{"item":"minecraft:stone"}],"result":{"id":"minecraft:cobblestone"}}"#,
+                ),
+                (
+                    "data/example/loot_tables/blocks/stone.json",
+                    br#"{"type":"minecraft:block","pools":[]}"#,
+                ),
+                ("data/example/structures/hut.nbt", b"\x0a\0\0\0"),
+                ("data/example/advancements/root.json", br#"{"criteria":{}}"#),
+                ("data/minecraft/tags/blocks/mineable/pickaxe.json", tag_1_20),
+                // The same tag under 1.21's name too: that copy is the one the game reads.
+                ("data/minecraft/tags/block/mineable/pickaxe.json", tag_1_21),
+            ],
+        );
+        let work = dir.join("work");
+        let out = work.join("mods/example");
+        let report = carry_alone(&jar, &out).unwrap();
+        assert!(report.old_layout);
+        assert_eq!(report.folders_renamed, 5);
+        let carried = out.join("carry/data");
+        for moved in [
+            "example/recipe/stone.json",
+            "example/recipe/cobble.json",
+            "example/loot_table/blocks/stone.json",
+            "example/structure/hut.nbt",
+            "example/advancement/root.json",
+        ] {
+            assert!(carried.join(moved).exists(), "{moved}");
+        }
+        for gone in [
+            "example/recipes",
+            "example/loot_tables",
+            "example/structures",
+        ] {
+            assert!(!carried.join(gone).exists(), "{gone}");
+        }
+        let pickaxe = |folder: &str| {
+            fs::read(carried.join(format!("minecraft/tags/{folder}/mineable/pickaxe.json")))
+                .unwrap()
+        };
+        assert_eq!(pickaxe("block"), tag_1_21);
+        assert_eq!(pickaxe("blocks"), tag_1_20);
+        // The 1.20 result is kept as it was, not counted as upgraded.
+        assert_eq!(report.recipes_upgraded, 1);
+        assert_eq!(report.recipes_kept, ["stone.json"]);
+        assert_eq!(report.recipes_old_result, 1);
+        let stone: Value =
+            serde_json::from_slice(&fs::read(carried.join("example/recipe/stone.json")).unwrap())
+                .unwrap();
+        assert_eq!(stone, serde_json::from_slice::<Value>(old_recipe).unwrap());
+
+        let records = [Record {
+            key: "example".into(),
+            class: "content".into(),
+            tier: "data".into(),
+            jar: Some(jar.clone()),
+            ..Default::default()
+        }];
+        // Even a green harness leaves it partial: it checks blocks and items only.
+        let verdict = out.join("harness/result.json");
+        fs::create_dir_all(verdict.parent().unwrap()).unwrap();
+        fs::write(
+            &verdict,
+            br#"{"checks":{"blocks":{"passed":1,"failed":0}}}"#,
+        )
+        .unwrap();
+        let rows = report::build(&records, &work);
+        let row = &rows[0];
+        assert_eq!(row.status, Status::Partial);
+        assert!(row.old_layout);
+        assert!(row.reason.contains("1.20 or older"), "{}", row.reason);
+        assert!(!row.reason.contains("  "), "{}", row.reason);
+        assert!(
+            row.reason
+                .contains("(1 recipe result names `item`, which 26.3 skips; NBT"),
+            "{}",
+            row.reason
+        );
+        let s = report::summary(&rows);
+        assert_eq!((s.needing, s.carried, s.partial, s.later), (1, 1, 1, 0));
+
+        // The recipe count is left out when no result names `item`, and plural past one.
+        let report_file = out.join("carry-report.json");
+        let carried_report: Value =
+            serde_json::from_slice(&fs::read(&report_file).unwrap()).unwrap();
+        for (n, says) in [(0, "(NBT in loot"), (2, "(2 recipe results name `item`")] {
+            let mut c = carried_report.clone();
+            c["recipes_old_result"] = json!(n);
+            fs::write(&report_file, serde_json::to_vec(&c).unwrap()).unwrap();
+            let reason = &report::build(&records, &work)[0].reason;
+            assert!(reason.contains(says), "{reason}");
+        }
+
+        // An older build's report of the same jar carried nothing: not one Port can carry.
+        fs::write(
+            out.join("carry-report.json"),
+            br#"{"old_layout":true,"copied":0}"#,
+        )
+        .unwrap();
+        let rows = report::build(&records, &work);
+        assert_eq!(rows[0].status, Status::NotYet);
+        assert!(rows[0].plain.contains("1.20 or older"), "{}", rows[0].plain);
+        let s = report::summary(&rows);
+        assert_eq!((s.carried, s.ready, s.later), (0, 0, 1));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A 1.21 jar's stale plural folder is not moved over its singular one.
+    #[test]
+    fn a_1_21_jar_keeps_its_stale_plural_folder_where_it_is() {
+        let dir = temp_dir("new");
+        let jar = dir.join("new.jar");
+        let (stale, current) = (br#"{"values":["a:b"]}"#, br#"{"values":["a:c"]}"#);
+        write_jar(
+            &jar,
+            &[
+                ("data/example/tags/items/gems.json", stale),
+                ("data/example/tags/item/gems.json", current),
+                ("data/example/tags/item/ores.json", current),
+            ],
+        );
+        let out = dir.join("out");
+        let report = carry_alone(&jar, &out).unwrap();
+        assert!(!report.old_layout);
+        assert_eq!(report.folders_renamed, 0);
+        let tag = |folder: &str| {
+            fs::read(out.join(format!("carry/data/example/tags/{folder}/gems.json"))).unwrap()
+        };
+        assert_eq!(tag("item"), current);
+        assert_eq!(tag("items"), stale);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
     /// A 1.21.1 mod's carvers and configured features land in 26.3's folders
     /// (`worldgen/carver`, `worldgen/feature`), the only ones the game reads,
     /// with `config` unwrapped; its biomes name their carvers as a list, as
@@ -2956,7 +3315,7 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
->>>>>>> c666da0c
+>>>>>>> THEIRS
     /// YUNG's pools carry comments, which Minecraft's lenient reader skips;
     /// the carry holds them as plain JSON. A comment marker inside a string
     /// stays, and text that is not JSON without its comments is refused.
@@ -3712,8 +4071,6 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
-<<<<<<< HEAD
-=======
     /// A mod's own processing recipes become machine declarations the content
     /// loader reads, grouped by recipe type; another mod's type stays out, and a
     /// recipe the game would refuse (an undeclared result) leaves its machine out.
@@ -3786,7 +4143,6 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
->>>>>>> c666da0c
     /// Without the oracle every item is a stick: the ones the vanilla armour tags name (directly
     /// or through the mod's own tag) are worn in their slot, one to a stack.
     #[test]
@@ -4209,13 +4565,8 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
-<<<<<<< HEAD
-    /// NeoForge loads a recipe only when its `neoforge:conditions` pass. The oracle's recipes are the ones
-    /// that did: those are upgraded like any vanilla recipe, the others stay outside, as NeoForge left them out.
-=======
     /// The oracle's recipes that passed `neoforge:conditions` are upgraded like any vanilla recipe;
     /// recipes absent from the oracle stay outside.
->>>>>>> c666da0c
     #[test]
     fn conditional_recipes_are_the_ones_neoforge_loaded() {
         let dir = std::env::temp_dir().join(format!(
@@ -4352,23 +4703,14 @@ mod tests {
             ["lost_seeds"]
         );
         let carried = out.join("carry");
-<<<<<<< HEAD
-        let package = horizon_mods::Package::read(&carried).unwrap();
-        let content = horizon_mods::Content::read(&carried, &package.manifest).unwrap();
-=======
         let package = horizon_mod_package::Package::read(&carried).unwrap();
         let content = horizon_mod_package::Content::read(&carried, &package.manifest).unwrap();
->>>>>>> c666da0c
         let item = content
             .items
             .iter()
             .find(|i| i.id == "gem:cabbage_seeds")
             .unwrap();
-<<<<<<< HEAD
-        assert_eq!(item.place_block.as_deref(), Some("gem:cabbages"));
-=======
         assert_eq!(item.block.as_deref(), Some("gem:cabbages"));
->>>>>>> c666da0c
         fs::remove_dir_all(&dir).unwrap();
     }
 

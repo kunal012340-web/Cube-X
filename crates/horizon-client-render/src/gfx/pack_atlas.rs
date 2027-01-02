@@ -787,18 +787,6 @@ pub fn game_terrain(
 }
 
 impl PackAtlas {
-<<<<<<< HEAD
-    pub fn terrain_inputs_with_ids(
-        &self,
-        flat: bool,
-        block_ids: bool,
-    ) -> horizon_shaders::GbuffersInputs {
-        let mut declarations = String::from(
-            "layout(location = 0) in vec3 hz_v_pos;\nlayout(location = 1) in uvec2 hz_v_uv;\n\
-             layout(location = 2) in uint hz_v_layer;\nlayout(location = 3) in vec4 hz_v_color;\n\
-             layout(location = 4) in uvec2 hz_v_light;\n",
-        );
-=======
     /// Indexed section draws already include the arena base (`SectionLists::draw_paged`'s
     /// `base_vertex`) in `gl_VertexIndex`. Only the origin differs from flat draws.
     pub fn terrain_inputs(&self, input: TerrainInput) -> horizon_shaders::GbuffersInputs {
@@ -819,7 +807,6 @@ impl PackAtlas {
                  layout(location = 9) in uvec2 hz_owner;\n",
             )
         };
->>>>>>> c666da0c
         let origin = if flat {
             declarations.push_str(
                 "layout(set = 1, binding = 0) readonly buffer HzBlockSlots { uint hz_block_slots[]; };\n\
@@ -905,46 +892,6 @@ impl PackAtlas {
             // Degenerate triangles or UVs have no frame.
             body.push_str("    hz_Normal = vec3(0.0, 1.0, 0.0);\n    hz_tangent = vec4(1.0, 0.0, 0.0, 1.0);\n");
             body.push_str(FACE);
-<<<<<<< HEAD
-        } else {
-            body.push_str(
-                "    uint hz_face = min((uint(round(hz_v_color.a * 255.0)) >> 4u) & 7u, 5u);\n    \
-                 vec3 hz_faces[6] = vec3[6](\n        \
-                     vec3(0.0, -1.0, 0.0),\n        \
-                     vec3(0.0, 1.0, 0.0),\n        \
-                     vec3(0.0, 0.0, -1.0),\n        \
-                     vec3(0.0, 0.0, 1.0),\n        \
-                     vec3(-1.0, 0.0, 0.0),\n        \
-                     vec3(1.0, 0.0, 0.0)\n    \
-                 );\n    \
-                 vec4 hz_tangents[6] = vec4[6](\n        \
-                     vec4(1.0, 0.0, 0.0, -1.0),\n        \
-                     vec4(1.0, 0.0, 0.0, 1.0),\n        \
-                     vec4(-1.0, 0.0, 0.0, 1.0),\n        \
-                     vec4(1.0, 0.0, 0.0, 1.0),\n        \
-                     vec4(0.0, 0.0, 1.0, 1.0),\n        \
-                     vec4(0.0, 0.0, -1.0, 1.0)\n    \
-                 );\n    \
-                 hz_Normal = hz_faces[hz_face];\n    \
-                 hz_tangent = hz_tangents[hz_face];\n",
-            );
-        }
-        declarations.push_str("vec2 hz_cell; vec2 hz_scale; vec4 hz_tangent;\n");
-        let entity = if flat || block_ids {
-            "vec4(float(hz_block_ids[2u * hz_layer]), float(hz_block_ids[2u * hz_layer + 1u]), 0.0, 0.0)"
-        } else {
-            "vec4(-1.0, -1.0, 0.0, 0.0)"
-        };
-        // The block a face belongs to: half a block behind its centre (the quad's diagonal).
-        let mid_block = if flat {
-            "vec4((floor((hz_p0 + hz_p2) * 0.5 - 0.5 * hz_Normal) + 0.5 - hz_v_pos) * 64.0, 0.0)"
-        } else {
-            "vec4((floor(hz_v_pos - 0.5 * hz_Normal) + 0.5 - hz_v_pos) * 64.0, 0.0)"
-        };
-        let attributes = [
-            ("mc_Entity", entity),
-            ("at_midBlock", mid_block),
-=======
             body.push_str(
                 "    uint hz_quad = hz_rec ? hz_slot : hz_av;\n    \
                  uvec2 hz_source = uvec2(0u);\n    \
@@ -989,7 +936,6 @@ impl PackAtlas {
                 "float",
                 "float(15u - (uint(round(hz_v_color.a * 255.0)) & 15u))",
             ),
->>>>>>> c666da0c
             (
                 "mc_midTexCoord",
                 "vec4",
@@ -1008,16 +954,12 @@ impl PackAtlas {
             attributes,
             after: String::new(),
             alpha_test: None,
-<<<<<<< HEAD
-            ..Default::default()
-=======
             parts: None,
             item_id_declared: false,
             far_depth: false,
             paged_maps: false,
             water_mask: false,
             water_patches: false,
->>>>>>> c666da0c
         }
     }
 }
