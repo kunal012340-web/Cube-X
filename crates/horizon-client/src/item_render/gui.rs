@@ -197,23 +197,13 @@ pub fn draw(
     if state.is_empty() {
         return;
     }
-<<<<<<< OURS
     // An item drawn where it was drawn before gives the same base vertices (and
     // for foil items, the same clipped glint triangles with updated scroll UVs):
     // reuse them instead of submitting, sorting and clipping its quads again.
-    let key = DrawnKey::of(state, renderer, sprites, x, y);
-||||||| BASE
-    // A static item drawn where it was drawn before gives the same vertices:
-    // take them instead of submitting, sorting and clipping its quads again.
-    let key = DrawnKey::of(state, renderer, sprites, x, y);
-=======
-    // A static item drawn where it was drawn before gives the same vertices:
-    // take them instead of submitting, sorting and clipping its quads again.
     // The GUI model batch also carries material runs; the vertex-only cache is native.
     let key = (!renderer.core_gui_enabled())
         .then(|| DrawnKey::of(state, sprites, x, y))
         .flatten();
->>>>>>> THEIRS
     if let Some(key) = &key
         && let Ok(drawn) = renderer.gui_drawn.lock()
     {

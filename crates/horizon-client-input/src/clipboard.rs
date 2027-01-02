@@ -130,15 +130,9 @@ pub trait Clipboard {
 /// It reads and writes through `&self`, as a mod's `ClientHost` reaches it.
 #[derive(Default)]
 pub struct SystemClipboard {
-<<<<<<< OURS
     #[cfg(not(target_os = "android"))]
-    system: Option<arboard::Clipboard>,
-||||||| BASE
-    system: Option<arboard::Clipboard>,
-=======
     #[cfg(not(target_os = "android"))]
     system: RefCell<Option<arboard::Clipboard>>,
->>>>>>> THEIRS
     /// The text Horizon last copied (`horizon-ctl status`).
     copied: RefCell<Option<String>>,
 }
@@ -231,21 +225,11 @@ impl Clipboard for SystemClipboard {
         if text.is_empty() {
             return;
         }
-<<<<<<< OURS
-        self.copied = Some(text.to_owned());
+        *self.copied.borrow_mut() = Some(text.to_owned());
         #[cfg(target_os = "android")]
         clipboard_set(text);
         #[cfg(not(target_os = "android"))]
-        if let Some(system) = self.system()
-            && system.set_text(text.to_owned()).is_err()
-||||||| BASE
-        self.copied = Some(text.to_owned());
-        if let Some(system) = self.system()
-            && system.set_text(text.to_owned()).is_err()
-=======
-        *self.copied.borrow_mut() = Some(text.to_owned());
         #[cfg(not(target_os = "android"))]
->>>>>>> THEIRS
         {
             let mut system = self.system();
             if let Some(board) = system.as_mut()
