@@ -1097,9 +1097,8 @@ impl FrameUniforms {
                 "screenSize" | "fsrScreenSize" => Value::f(&[size[0] as f32, size[1] as f32]),
                 "fsrRenderScale" => Value::f(&[1.0]),
                 "near" => Value::f(&[0.05]),
-                // Match the perspective far plane so shaders reconstructing linear depth from depthtex0
-                // or fading shadows at `far` never cut off at 15 blocks on mobile render distances.
-                "far" => Value::f(&[frame.depth_far.max(frame.detail_distance)]),
+                // The chunk render distance, not the distant terrain's reach.
+                "far" => Value::f(&[frame.detail_distance]),
                 "rainStrength" => Value::f(&[inputs.rain]),
                 "wetness" => Value::f(&[self.wetness]),
                 "thunderStrength" => Value::f(&[inputs.thunder]),

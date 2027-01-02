@@ -73,8 +73,6 @@ pub(crate) struct SpriteAnimator {
     size: u32,
     /// The layers the last `animate` rewrote, counted over all arrays.
     changed: Vec<u32>,
-    /// Reusable scratch buffer for CPU sprite animation blending (`Writer::Cpu`).
-    mix_scratch: Vec<u8>,
     /// Whether each sprite layer has an animation.
     is_animated: Vec<bool>,
     /// Layers whose uploaded animation chains hold a texel with alpha > 252
@@ -277,7 +275,6 @@ impl SpriteAnimator {
                 },
                 size,
                 changed: Vec::new(),
-                mix_scratch: Vec::new(),
                 is_animated,
                 opaque_alpha_layers,
                 has_modes,
@@ -361,7 +358,6 @@ impl SpriteAnimator {
             writer: Writer::Gpu { jobs, pipeline },
             size,
             changed: Vec::new(),
-            mix_scratch: Vec::new(),
             is_animated,
             opaque_alpha_layers,
             has_modes,

@@ -76,7 +76,6 @@ impl FreeList {
         } else {
             self.max_bound = self.max_bound.min(self.total);
         }
-        self.total -= len;
         Some(start)
     }
     fn give(&mut self, start: u64, len: u64) {
@@ -108,7 +107,6 @@ impl FreeList {
         let mut free = std::mem::take(&mut self.ranges).into_iter().peekable();
         let mut given = ranges.into_iter().peekable();
         let mut merged: Vec<(u64, u64)> = Vec::new();
-        let mut total = 0u64;
         loop {
             let next = match (free.peek(), given.peek()) {
                 (Some(a), Some(b)) if a.0 <= b.0 => free.next(),
@@ -117,7 +115,6 @@ impl FreeList {
                 (None, None) => break,
             };
             let (start, len) = next.expect("peeked");
-            total += len;
             match merged.last_mut() {
                 Some(last) if last.0 + last.1 == start => last.1 += len,
                 _ => merged.push((start, len)),
@@ -166,7 +163,7 @@ struct Page {
 }
 
 impl Page {
-    /// Vertices in the page's free ranges (O(1)).
+    /// Vertices in the page's free ranges.
     fn free_vertices(&self) -> u64 {
         self.free.total
     }
@@ -186,7 +183,6 @@ const SHRINK_MIN_BYTES: u64 = 64 << 20;
 /// buffer sizes): a section's vertices sit in one page.
 pub struct Arena {
     pages: Vec<Option<Page>>,
-    spare: Vec<(wgpu::Buffer, u64, bool)>,
     stride: u64,
     page_limit: u64,
     /// `page_limit` without looks, and the most slots a page's looks hold in the device's
@@ -194,8 +190,6 @@ pub struct Arena {
     plain_limit: u64,
     look_limit: u64,
     initial_capacity: u64,
-    /// Soft growth ceiling; oversized individual meshes still use the hardware limit.
-    growth_limit: u64,
     usage: wgpu::BufferUsages,
     /// A page being emptied (`Arena::close`): nothing is placed in it.
     closing: Option<u32>,
@@ -292,27 +286,14 @@ impl Arena {
             bytes = bytes.min(limits.max_storage_buffer_binding_size);
         }
         let page_limit = (bytes / stride) / GRAIN * GRAIN;
-        let growth_limit = if cfg!(all(target_os = "android", target_pointer_width = "64")) {
-            ((32 * 1024 * 1024 / stride) / GRAIN * GRAIN)
-                .max(GRAIN)
-                .min(page_limit)
-        } else if cfg!(target_os = "android") {
-            ((8 * 1024 * 1024 / stride) / GRAIN * GRAIN)
-                .max(GRAIN)
-                .min(page_limit)
-        } else {
-            page_limit
-        };
-        let capacity = capacity.next_multiple_of(GRAIN).min(growth_limit);
+        let capacity = capacity.next_multiple_of(GRAIN).min(page_limit);
         Self {
             pages: Vec::new(),
-            spare: Vec::new(),
             stride,
             page_limit,
             plain_limit: page_limit,
             look_limit: limits.max_storage_buffer_binding_size / LOOK_BYTES / GRAIN * GRAIN,
             initial_capacity: capacity,
-            growth_limit,
             usage,
             closing: None,
             spilled: false,
@@ -660,7 +641,6 @@ impl Arena {
         } else {
             1 << 20
         }
-        .min(self.growth_limit)
         .max(len)
         .min(self.page_limit);
         // A page just large enough when memory is short, for its buffer or its looks.
@@ -733,11 +713,7 @@ impl Arena {
     /// ranges can take. `None` when the arena is dense enough or already
     /// emptying a page.
     pub fn sparsest(&self) -> Option<u32> {
-        // Scale the compaction floor with `growth_limit`: mobile arenas have 8-32 MiB pages.
-        let min_free = self
-            .compact_min_free
-            .min((self.growth_limit * self.stride / 2).max(4 << 20));
-        self.sparsest_from(min_free)
+        self.sparsest_from(self.compact_min_free)
     }
     /// `sparsest` after terrain has settled: one page may be reclaimed even
     /// when less than half of the arena is free, provided its ranges fit in
@@ -1159,9 +1135,7 @@ pub(super) fn try_create(
         mapped_at_creation: false,
     });
     // Native error scopes resolve at once.
-    crate::spans::time("arena_error_scope", || pollster::block_on(scope.pop()))
-        .is_none()
-        .then_some(buffer)
+    pollster::block_on(scope.pop()).is_none().then_some(buffer)
 }
 
 #[cfg(test)]
@@ -1236,26 +1210,6 @@ mod tests {
         let range = arena.alloc(device, &mut encoder, vertices);
         queue.submit([encoder.finish()]);
         range
-    }
-
-    #[test]
-    fn mobile_sized_pages_keep_ranges_and_allow_a_large_single_mesh() {
-        let Some((device, queue)) = device() else {
-            return;
-        };
-        let mut arena = Arena::new(&device, 4, 4 * GRAIN, false);
-        arena.growth_limit = 4 * GRAIN;
-        let (first, start) = alloc(&mut arena, &device, &queue, 4 * GRAIN).unwrap();
-        queue.write_buffer(arena.buffer(first), start * 4, &23u32.to_le_bytes());
-        let (second, _) = alloc(&mut arena, &device, &queue, GRAIN).unwrap();
-        assert_ne!(first, second);
-        assert_eq!(
-            arena.pages[first as usize].as_ref().unwrap().capacity,
-            4 * GRAIN
-        );
-        assert_eq!(read(&device, &queue, arena.buffer(first), start * 4), 23);
-        let (large, offset) = alloc(&mut arena, &device, &queue, 6 * GRAIN).unwrap();
-        assert!(arena.buffer(large).size() >= (offset + 6 * GRAIN) * 4);
     }
 
     #[test]
@@ -2169,27 +2123,6 @@ mod tests {
             assert_eq!(alloc(&mut arena, &device, &queue, GRAIN), Some((0, 0)));
             assert_eq!(arena.bytes(), arena.stride * GRAIN);
         }
-    }
-
-    #[test]
-    fn free_list_tracks_total_in_o1_and_short_circuits_take() {
-        let mut free = FreeList::new(1024);
-        assert_eq!(free.total, 1024);
-        let a = free.take(512).unwrap();
-        assert_eq!(a, 0);
-        assert_eq!(free.total, 512);
-        // Request larger than total free returns None immediately.
-        assert_eq!(free.take(768), None);
-        assert_eq!(free.total, 512);
-        let b = free.take(512).unwrap();
-        assert_eq!(b, 512);
-        assert_eq!(free.total, 0);
-        assert_eq!(free.take(1), None);
-        free.give(a, 512);
-        assert_eq!(free.total, 512);
-        free.give(b, 512);
-        assert_eq!(free.total, 1024);
-        assert_eq!(free.ranges.len(), 1);
     }
 
     #[test]

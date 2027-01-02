@@ -193,42 +193,20 @@ pub struct Flat {
 /// (9,300 draws) the CPU saves 1.3 ms. The bar was 4,096 draws when they
 /// were 2.2 to 2.5 per section; a section's draw count now depends on the
 /// sides it shows the eye (`mesher::Sides`), so it counts sections.
-// Android's explicit Vulkan batching path also benefits at medium distances;
-// small views keep the ordinary draw path. Desktop retains its measured bar.
-pub const MIN_SECTIONS: usize = if cfg!(target_os = "android") {
-    512
-} else {
-    1600
-};
+pub const MIN_SECTIONS: usize = 1600;
 
 /// Whether flat draws exist: vertex shaders can read storage buffers large
 /// enough for an index page. A shader pack's terrain draws flat wherever they
 /// do; frames without one draw flat only where `for_vanilla` says.
 /// `HORIZON_FLAT_DRAWS=1` draws every frame flat, `0` none.
 pub fn wanted(adapter: &wgpu::Adapter, device: &wgpu::Device) -> bool {
-    if !cfg!(target_os = "android") {
-        return std::env::var("HORIZON_FLAT_DRAWS").as_deref() != Ok("0")
-            && supported(adapter, device);
-    }
-    match std::env::var("HORIZON_FLAT_DRAWS").as_deref() {
-        Ok("0") => return false,
-        Ok("1") => return supported(adapter, device),
-        _ => {}
-    }
-    let info = adapter.get_info();
-    (info.backend == wgpu::Backend::Metal
-        || is_broken_intel_vulkan(&info)
-        || (cfg!(target_os = "android")
-            && info.backend == wgpu::Backend::Vulkan
-            && std::env::var("HORIZON_FLAT_DRAWS").as_deref() == Ok("1")))
-        && supported(adapter, device)
+    std::env::var("HORIZON_FLAT_DRAWS").as_deref() != Ok("0") && supported(adapter, device)
 }
 
 /// Whether frames without a shader pack's terrain draw flat: where the backend
 /// emulates multi-draw (Metal, past `MIN_SECTIONS`), on Intel Gen11/Gen12's Vulkan
 /// driver, on Qualcomm's Adreno under DirectX 12, or with `HORIZON_FLAT_DRAWS=1`.
 /// Elsewhere per-section draws stay.
-/// On Android Vulkan, direct per-page batched draws stay the default (chunk displacement).
 pub fn for_vanilla(info: &wgpu::AdapterInfo) -> bool {
     std::env::var("HORIZON_FLAT_DRAWS").as_deref() == Ok("1")
         || info.backend == wgpu::Backend::Metal
@@ -321,8 +299,7 @@ fn supported(adapter: &wgpu::Adapter, device: &wgpu::Device) -> bool {
     let limits = device.limits();
     flags.contains(wgpu::DownlevelFlags::VERTEX_STORAGE | wgpu::DownlevelFlags::COMPUTE_SHADERS)
         && limits.max_storage_buffers_per_shader_stage >= 3
-        && limits.max_storage_buffer_binding_size
-            >= wgpu::Limits::default().max_storage_buffer_binding_size
+        && limits.max_storage_buffer_binding_size >= super::arena::PAGE_BYTES
 }
 
 fn storage(binding: u32, stage: wgpu::ShaderStages, read_only: bool) -> wgpu::BindGroupLayoutEntry {

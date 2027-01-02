@@ -38,53 +38,13 @@ impl Faces {
     /// falls back to the grey placeholder that an installation without the
     /// imported panorama shows.
     pub fn load(root: &ResourceSource, defaults: &ResourceSource) -> Self {
-        let faces = Self::try_load(root, defaults).unwrap_or_else(|error| {
+        Self::try_load(root, defaults).unwrap_or_else(|error| {
             log::warn!(
                 "Horizon: no title panorama ({error}); prepare the game again in the launcher \
                  (or run horizon-prepare panorama)"
             );
             Self::colour([96, 110, 111, 255])
-        });
-        #[cfg(target_os = "android")]
-        let faces =
-            if crate::android_runtime::graphics_api() == crate::graphics::GraphicsApi::OpenGl {
-                faces.reduced(256)
-            } else {
-                faces
-            };
-        faces
-    }
-
-    #[cfg(any(target_os = "android", test))]
-    fn reduced(mut self, maximum: u32) -> Self {
-        let side = self.size.min(maximum.max(1));
-        if side == self.size {
-            return self;
-        }
-        let face_bytes = (self.size * self.size * 4) as usize;
-        let mut pixels = Vec::with_capacity((side * side * 4 * 6) as usize);
-        for face in self.pixels.chunks_exact(face_bytes) {
-            for y in 0..side {
-                let (y0, y1) = (y * self.size / side, (y + 1) * self.size / side);
-                for x in 0..side {
-                    let (x0, x1) = (x * self.size / side, (x + 1) * self.size / side);
-                    let mut sum = [0u64; 4];
-                    for sy in y0..y1 {
-                        for sx in x0..x1 {
-                            let at = ((sy * self.size + sx) * 4) as usize;
-                            for channel in 0..4 {
-                                sum[channel] += u64::from(face[at + channel]);
-                            }
-                        }
-                    }
-                    let count = u64::from((x1 - x0) * (y1 - y0));
-                    pixels.extend(sum.map(|value| ((value + count / 2) / count) as u8));
-                }
-            }
-        }
-        self.size = side;
-        self.pixels = pixels;
-        self
+        })
     }
 
     /// A one-texel cube of one colour.
@@ -229,27 +189,6 @@ pub(super) struct Panorama {
     cube: Option<wgpu::BindGroup>,
 }
 
-// The same cube as CubeMap's procedural vertex indices. Passing positions
-// explicitly avoids a driver link failure on nested constant-array indexing
-// observed on GLES 3.0 Adreno 304.
-fn cube_vertices() -> [[f32; 3]; 36] {
-    let corners = [
-        [-1.0, -1.0, -1.0],
-        [1.0, -1.0, -1.0],
-        [1.0, 1.0, -1.0],
-        [-1.0, 1.0, -1.0],
-        [-1.0, -1.0, 1.0],
-        [1.0, -1.0, 1.0],
-        [1.0, 1.0, 1.0],
-        [-1.0, 1.0, 1.0],
-    ];
-    [
-        4, 7, 6, 4, 6, 5, 5, 6, 2, 5, 2, 1, 1, 2, 3, 1, 3, 0, 0, 3, 7, 0, 7, 4, 7, 3, 2, 7, 2, 6,
-        0, 4, 5, 0, 5, 1,
-    ]
-    .map(|i| corners[i])
-}
-
 impl Panorama {
     pub(super) fn new(
         device: &wgpu::Device,
@@ -309,11 +248,6 @@ impl Panorama {
             bind_group_layouts: &[Some(&layout)],
             ..Default::default()
         });
-        let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Title panorama vertices"),
-            contents: bytemuck::cast_slice(&cube_vertices()),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Title panorama"),
             layout: Some(&pipeline_layout),
@@ -321,11 +255,7 @@ impl Panorama {
                 module: &shader,
                 entry_point: Some("vs_panorama"),
                 compilation_options: Default::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: 12,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![0 => Float32x3],
-                })],
+                buffers: &[],
             },
             primitive: wgpu::PrimitiveState {
                 cull_mode: None,
@@ -556,19 +486,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn cube_vertices_form_twelve_inward_facing_triangles() {
-        let mut faces = [0; 6];
-        for triangle in cube_vertices().chunks_exact(3) {
-            let [a, b, c] = [triangle[0], triangle[1], triangle[2]].map(glam::Vec3::from_array);
-            let normal = (b - a).cross(c - a);
-            assert_eq!(normal.length_squared(), 16.0);
-            assert!(normal.dot(a) < 0.0);
-            let axis = (0..3).find(|&i| normal[i] != 0.0).unwrap();
-            faces[axis * 2 + usize::from(normal[axis] > 0.0)] += 1;
-        }
-        assert_eq!(faces, [2; 6]);
-    }
     #[test]
     fn rotation_speed_changes_preserve_position() {
         let mut rotation = Rotation::default();

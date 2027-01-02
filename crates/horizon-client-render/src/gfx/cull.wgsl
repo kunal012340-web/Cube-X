@@ -28,7 +28,7 @@ struct Test {
 }
 @group(0) @binding(0) var<storage, read> tests: array<Test>;
 // Per test: the stamp of the frame whose test saw the box.
-@group(0) @binding(1) var<storage, read_write> results: array<atomic<u32>>;
+@group(0) @binding(1) var<storage, read_write> results: array<u32>;
 // Phase 2's draws, 5 words each, with instance counts of 0 until seen.
 @group(0) @binding(2) var<storage, read_write> phase2: array<u32>;
 // Camera-relative origin of each visible section.

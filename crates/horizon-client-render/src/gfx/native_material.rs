@@ -8,7 +8,7 @@
 //! colour. They read the terrain's group 0, the flat draws' group 1 where those run, and the
 //! pack's frame at group 3.
 
-use horizon_shader_api::{StageKind, check::CheckedStage, stages::GROUP};
+use horizon_shader_api::{check::CheckedStage, stages::GROUP};
 
 use super::displace::{Displacement, MAX_SECTIONS};
 use super::external::{DisplacementPrepare, Near, TerrainLayers};
@@ -968,7 +968,6 @@ impl NativeMaterial {
         shape: &TerrainShape<'_>,
         frame: &NativeFrame,
         stage: &CheckedStage,
-        vertex_stage: Option<&CheckedStage>,
         constants: &[(String, f64)],
         fog: bool,
         coverage: horizon_shader_api::Coverage,
@@ -1771,55 +1770,6 @@ mod tests {
         let blend = ((24.0f32 - 16.0) / 16.0).clamp(0.0, 1.0);
         let visibility = 1.0 + (unpacked - 1.0) * blend;
         assert!((visibility - 0.625).abs() < 1.0 / 65535.0);
-    }
-
-    #[test]
-    fn vertex_stage_overrides_and_helpers_link_with_material() {
-        let manifest = "schema = 1\nid = \"t\"\nname = \"T\"\nversion = \"1\"\napi = \"0.1\"\n\
-            shared = [\"common.wgsl\"]\n\
-            [vertex]\nfile = \"vertex.wgsl\"\n\
-            [material]\nfile = \"material.wgsl\"\n\
-            [[options]]\nid = \"waving_plants\"\nname = \"Waving Plants\"\ntype = \"bool\"\ndefault = true\n\
-            [[options]]\nid = \"wind_speed\"\nname = \"Wind Speed\"\ntype = \"float\"\ndefault = 1.0\nmin = 0.0\nmax = 4.0\n";
-        let common = "const WAVE_AMP: f32 = 0.05;\n";
-        let vertex = "override waving_plants: bool = true;\n\
-            override wind_speed: f32 = 1.0;\n\
-            fn plant_sway(p: vec3<f32>) -> vec3<f32> {\n    \
-                return p + vec3<f32>(sin(frame.time * wind_speed) * WAVE_AMP, 0.0, 0.0);\n\
-            }\n\
-            fn vertex(input: VertexInput) -> vec3<f32> {\n    \
-                if !waving_plants {\n        \
-                    return input.position;\n    \
-                }\n    \
-                return plant_sway(input.position);\n\
-            }\n";
-        let material = "override wind_speed: f32 = 1.0;\n\
-            fn material(input: MaterialInput) -> Surface {\n    \
-                return Surface(input.albedo * clamp(wind_speed, 0.5, 1.5));\n\
-            }\n";
-        let files = [
-            (MANIFEST, manifest),
-            ("common.wgsl", common),
-            ("vertex.wgsl", vertex),
-            ("material.wgsl", material),
-        ]
-        .map(|(n, t)| (n.to_owned(), t.as_bytes().to_vec()))
-        .into();
-        let report = check(&Pack::from_files(files).unwrap()).unwrap();
-        let vs = report.stages.iter().find(|s| s.kind == StageKind::Vertex);
-        let ms = report
-            .stages
-            .iter()
-            .find(|s| s.kind == StageKind::Material)
-            .unwrap();
-        let m = module(ms, vs, &[], &[]).expect("material + vertex with waving_plants compiles");
-        let values = [
-            ("waving_plants".into(), 1.0),
-            ("wind_speed".into(), 2.0),
-        ];
-        let constants = present_constants(&m, &values);
-        assert!(constants.contains(&("waving_plants", 1.0)));
-        assert!(constants.contains(&("wind_speed", 2.0)));
     }
 
     #[test]

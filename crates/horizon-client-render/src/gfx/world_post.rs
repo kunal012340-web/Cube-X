@@ -674,7 +674,6 @@ impl Post {
         always: bool,
         pack: bool,
     ) -> Option<(wgpu::TextureView, wgpu::TextureView)> {
-        self.pack_active = always;
         if self.scale == 1.0 && !self.antialias && !self.taa_on && !always {
             self.target = None;
             return None;
@@ -1146,15 +1145,6 @@ impl Post {
         group: &wgpu::BindGroup,
         pipeline: &wgpu::RenderPipeline,
         timing: Option<&mut super::pack_timing::PassTiming>,
-    ) {
-        self.finish_in_rect(encoder, screen, group, None);
-    }
-    pub fn finish_in_rect(
-        &self,
-        encoder: &mut wgpu::CommandEncoder,
-        screen: &wgpu::TextureView,
-        group: &wgpu::BindGroup,
-        rect: Option<[u32; 4]>,
     ) {
         let attachments = [Some(wgpu::RenderPassColorAttachment {
             view: screen,

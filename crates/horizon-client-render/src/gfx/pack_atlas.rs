@@ -815,11 +815,6 @@ impl PackAtlas {
             "hz_slot_origins[hz_block_slots[hz_slot >> 6u]]"
         } else {
             declarations.push_str("layout(location = 5) in vec4 hz_v_origin;\n");
-            if block_ids {
-                declarations.push_str(
-                    "layout(set = 3, binding = 0) readonly buffer HzBlockIds { int hz_block_ids[]; };\n",
-                );
-            }
             "hz_v_origin"
         };
         if pull {

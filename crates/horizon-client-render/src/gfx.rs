@@ -40,10 +40,6 @@ const CRUMBLING_BLEND: wgpu::BlendState = wgpu::BlendState {
 const TERRAIN_ATTRIBUTES: [wgpu::VertexAttribute; 5] =
     wgpu::vertex_attr_array![0=>Float32x3,1=>Uint16x2,2=>Uint16,4=>Uint8x2,3=>Unorm8x4];
 
-mod entity_source;
-mod terrain_source;
-use terrain_source::terrain_shader;
-
 /// entity.wgsl after the OverlayTexture constants it reads.
 fn entity_shader() -> String {
     world_warp::with_warp(
@@ -341,65 +337,7 @@ use section_fade::{
     CHUNK_VISIBILITY_THRESHOLD, FadeInputs, chunk_visibility, fade_millis, section_instance,
     section_visibility,
 };
-pub use pack_post::PackPost;
 pub use view::{View, ViewSet};
-
-/// Cloneable GPU state for building `pack_post::PackPost` off the Android UI thread.
-pub struct ShaderPackBuildContext {
-    device: wgpu::Device,
-    queue: wgpu::Queue,
-    adapter: wgpu::Adapter,
-    screen_format: wgpu::TextureFormat,
-    atlas: Option<(wgpu::TextureView, [u32; 2])>,
-    lightmap: wgpu::TextureView,
-    flat_layout: Option<wgpu::BindGroupLayout>,
-    pack_terrain_flat: bool,
-    celestial: Option<wgpu::TextureView>,
-    clouds: wgpu::BindGroupLayout,
-}
-
-impl ShaderPackBuildContext {
-    pub fn build(self, post: horizon_shaders::Post, block_ids: &[i32]) -> pack_post::PackPost {
-        let instance = wgpu::vertex_attr_array![5=>Float32x4];
-        let vertex = wgpu::VertexBufferLayout {
-            array_stride: std::mem::size_of::<TerrainVertex>() as u64,
-            step_mode: wgpu::VertexStepMode::Vertex,
-            attributes: &TERRAIN_ATTRIBUTES,
-        };
-        let instances = wgpu::VertexBufferLayout {
-            array_stride: 16,
-            step_mode: wgpu::VertexStepMode::Instance,
-            attributes: &instance,
-        };
-        let buffers = [Some(vertex), Some(instances)];
-        let flat = self.pack_terrain_flat;
-        let world = pack_post::World {
-            atlas: self.atlas.clone(),
-            lightmap: self.lightmap,
-            terrain: self.atlas.as_ref().map(|_| pack_post::Geometry {
-                buffers: if flat { &buffers[..1] } else { &buffers },
-                table: self.flat_layout.as_ref().filter(|_| flat),
-                depth_write: true,
-                atlas: None,
-                ids: None,
-                cull: true,
-            }),
-            block_ids,
-            celestial: self.celestial,
-            clouds: Some(&self.clouds),
-            weather: true,
-            hand: true,
-        };
-        pack_post::PackPost::new(
-            &self.device,
-            &self.queue,
-            &self.adapter,
-            post,
-            self.screen_format,
-            world,
-        )
-    }
-}
 
 /// Window.getAppropriateLineWidth, in framebuffer pixels.
 pub fn outline_width(width: u32) -> f32 {
@@ -776,14 +714,7 @@ mod end_sky;
 pub mod entity_skin;
 pub mod external;
 mod flat;
-<<<<<<< HEAD
-#[cfg(target_os = "android")]
-mod frame_scale;
-mod frame_timing;
-
-=======
 mod frame_export;
->>>>>>> c666da0c
 mod frame_gen;
 #[cfg(any(test, feature = "test-support"))]
 mod lightmap_test_support;
@@ -833,13 +764,8 @@ mod native_sky;
 mod occlusion;
 mod oit;
 mod oit_features;
-<<<<<<< HEAD
-#[cfg(any(target_os = "android", test))]
-mod opaque_output;
-=======
 pub(crate) mod output;
 mod output_apply;
->>>>>>> c666da0c
 mod pack_atlas;
 mod pack_center_depth;
 pub mod pack_draw;
@@ -879,9 +805,9 @@ pub mod submit;
 mod sunrise_fan;
 mod timing;
 pub mod translucency;
-pub mod video;
 pub(crate) mod upload;
 mod upload_retry;
+pub mod video;
 use upload_retry::UploadRetries;
 pub mod cube_capture;
 mod view;
@@ -1465,7 +1391,6 @@ const MAX_OUTLINE_EDGES: u64 = 256;
 /// Staging buffer size for section meshes: a frame of uploads while
 /// exploring fits in a few.
 const SECTION_UPLOAD_CHUNK: u64 = 4 << 20;
-pub mod upload_budget;
 /// Section copies are submitted early past this many staged bytes, which
 /// bounds the staging memory frames that are not drawn can hold.
 const SECTION_COPY_LIMIT: u64 = 64 << 20;
@@ -1685,8 +1610,6 @@ pub struct Frame<'a> {
     /// `Screen.extractBlurredBackground`: blur the frame by this radius
     /// (`menuBackgroundBlurriness`) before the screen is drawn over it.
     pub menu_blur: Option<f32>,
-    /// Reuse `MenuBlur`'s cached blurred world backdrop while a pausing menu is open.
-    pub menu_blur_cache: bool,
     /// `Options.chunkSectionFadeInTime`, in seconds: how long a section takes to fade in once
     /// uploaded (0 draws it whole at once).
     pub chunk_fade: f32,
@@ -1711,20 +1634,6 @@ struct BorderUniform {
     /// `WorldWarp::uniform` of the frame's warp.
     warp: world_warp::WarpUniform,
 }
-/// Shared GPU handles and presentation format for preparing a replacement.
-/// A background context owns no window surface; the event thread retains it.
-pub struct ReplacementContext {
-    instance: wgpu::Instance,
-    adapter: wgpu::Adapter,
-    device: wgpu::Device,
-    queue: wgpu::Queue,
-    surface: Option<wgpu::Surface<'static>>,
-    device_lost: Arc<std::sync::atomic::AtomicBool>,
-    config: wgpu::SurfaceConfiguration,
-    present_modes: Vec<wgpu::PresentMode>,
-    hdr_output: Option<hdr::Output>,
-}
-
 /// A frame to save as a PNG: F2's screenshot, an agent's `game_screenshot`,
 /// or the icon the Select World list shows.
 pub struct ScreenshotRequest {
@@ -2007,8 +1916,6 @@ pub struct Renderer {
     /// (see `startup_step`).
     first_frame: FirstFrame,
     gpu_timer: Option<timing::GpuTimer>,
-    gpu_stages: Option<frame_timing::FrameTiming>,
-    gpu_stages_enabled: bool,
     /// GPU frame times (ms) read back since the caller last drained them.
     pub gpu_times: Vec<f32>,
     /// The last lightmap written, RGBA rows of sky level by block level
@@ -2039,26 +1946,10 @@ pub struct Renderer {
     /// operation fails on a lost device (no error scope sees it).
     device_lost: Arc<std::sync::atomic::AtomicBool>,
     pub config: wgpu::SurfaceConfiguration,
-<<<<<<< HEAD
-    solid: wgpu::RenderPipeline,
-    /// No-discard opaque and alpha-cutout pipelines for Android Vulkan.
-    opaque_terrain: Option<(wgpu::RenderPipeline, wgpu::RenderPipeline)>,
-    opaque_terrain_on: bool,
-    static_cutout: Option<wgpu::RenderPipeline>,
-    static_cutout_on: bool,
-    settled_terrain: Option<(wgpu::RenderPipeline, wgpu::RenderPipeline)>,
-    settled_terrain_on: bool,
-    /// Android Vulkan only; packs keep their original sky/material ordering.
-    late_sky: Option<LateSky>,
-    late_sky_on: bool,
-    /// Last frame's opaque/cutout/order-sensitive draw counts; None uses the ordinary path.
-    pub terrain_pass_draws: Option<[u32; 3]>,
-=======
     solid: SolidPipeline,
     /// `solid` split in two passes for the world pass (terrain.wgsl's `opaque_quad`).
     solid_opaque: SolidPipeline,
     solid_cutout: SolidPipeline,
->>>>>>> c666da0c
     translucent: wgpu::RenderPipeline,
     /// Flat section draws (`flat`), where multi-draw is emulated.
     flat: Option<flat::Flat>,
@@ -2234,7 +2125,6 @@ pub struct Renderer {
     video: video::Layer,
     /// `RenderPipelines.WORLD_BORDER` and its buffers.
     border_pipeline: wgpu::RenderPipeline,
-    border_bindings: wgpu::BindGroupLayout,
     border_group: wgpu::BindGroup,
     border_uniform: wgpu::Buffer,
     border_vertices: wgpu::Buffer,
@@ -2482,19 +2372,10 @@ pub struct Renderer {
     layout: crate::chunk::ColumnLayout,
     /// Resolution scale, FXAA and TAA (Horizon settings).
     world_post: world_post::Post,
-<<<<<<< HEAD
-    #[cfg(target_os = "android")]
-    frame_scale: Option<frame_scale::FrameScale>,
-    #[cfg(target_os = "android")]
-    opaque_output: Option<opaque_output::OpaqueOutput>,
-    #[cfg(target_os = "android")]
-    startup: Option<crate::android_runtime::graphics_startup::Startup>,
-=======
     /// Frame generation (Horizon setting).
     frame_gen: frame_gen::FrameGen,
     /// The entities' texture atlas (`entity_group`'s), for frame generation's motion.
     entity_atlas: wgpu::TextureView,
->>>>>>> c666da0c
     /// HDR output (Horizon setting): `Some` while the swapchain is HDR.
     hdr: Option<hdr::Hdr>,
     /// Which pixels of each block sprite may shine in HDR output (terrain.wgsl's
@@ -2705,14 +2586,6 @@ fn layer_split_in(
         ));
     }
     Ok(split)
-}
-fn instance_buffer_usage(limits: &wgpu::Limits) -> wgpu::BufferUsages {
-    let base = wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST;
-    if limits.max_storage_buffers_per_shader_stage > 0 {
-        base | wgpu::BufferUsages::STORAGE
-    } else {
-        base
-    }
 }
 /// Sprite arrays terrain.wgsl binds (`sprites`, `sprites_1`...).
 pub(crate) const SPRITE_ARRAYS: u32 = 8;
@@ -3193,510 +3066,6 @@ fn mip_chain(
     debug_assert_eq!(out.len(), chain_bytes * layers as usize);
     (out, levels)
 }
-<<<<<<< HEAD
-/// The wgpu instance options, without wgpu's validation of indirect draws
-/// in release builds. That validation (meant for untrusted WebGPU content)
-/// copies every indirect draw through a compute pass before the render pass
-/// and costs about a tenth of `render`'s CPU time on Metal. The only indirect
-/// draws are the section draws `render` writes from resident sections, in
-/// bounds by construction: index counts within `indices`, vertices within
-/// the section's arena range, first instances below the origins written that
-/// frame. Debug builds keep validating them; `WGPU_VALIDATION_INDIRECT_CALL=1`
-/// turns it back on. DirectX 12 keeps it too: there wgpu-core's validation
-/// pass is also what passes each draw's first instance to shaders reading
-/// `instance_index`, and DirectX 12 is the fallback, where working matters
-/// more than CPU time.
-/// `allow_nonconformant` offers the adapters wgpu hides for reporting no Vulkan
-/// conformance version: Mesa's hasvk, which drives Ivy Bridge and Haswell,
-/// reports 0.0.0.0 while it works. `open_device` asks for them only on a second
-/// try at a backend that had no adapter at all.
-fn instance_descriptor(
-    backends: wgpu::Backends,
-    window: Option<&Arc<Window>>,
-    allow_nonconformant: bool,
-) -> wgpu::InstanceDescriptor {
-    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
-    if let Some(window) = window {
-        descriptor = descriptor.with_display_handle(Box::new(WindowDisplay(window.clone())));
-    }
-    descriptor.backends = backends.with_env();
-    let dx12 = cfg!(windows) && descriptor.backends.contains(wgpu::Backends::DX12);
-    if !cfg!(debug_assertions) && !dx12 {
-        descriptor
-            .flags
-            .remove(wgpu::InstanceFlags::VALIDATION_INDIRECT_CALL);
-    }
-    let mut descriptor = descriptor.with_env();
-    if allow_nonconformant {
-        descriptor
-            .flags
-            .insert(wgpu::InstanceFlags::ALLOW_UNDERLYING_NONCOMPLIANT_ADAPTER);
-    }
-    descriptor
-}
-/// The window's display connection, so the OpenGL backend creates its EGL
-/// display from the X11 or Wayland connection the window lives on. Without
-/// one, wgpu-hal falls back to `EGL_MESA_platform_surfaceless`, whose configs
-/// cannot present to a window; the backend then reports the surface as
-/// incompatible and the game has no OpenGL to fall back to (`gl not
-/// compatible with provided surface`).
-#[derive(Debug, Clone)]
-struct WindowDisplay(Arc<Window>);
-impl wgpu::rwh::HasDisplayHandle for WindowDisplay {
-    fn display_handle(
-        &self,
-    ) -> std::result::Result<wgpu::rwh::DisplayHandle<'_>, wgpu::rwh::HandleError> {
-        wgpu::rwh::HasDisplayHandle::display_handle(&*self.0)
-    }
-}
-/// The backends to open a device on, each tried in turn until one gives a
-/// device. `api` is the player's choice (`GraphicsApi::with_env` applied);
-/// `os` is `std::env::consts::OS`; `wgpu_backend`: whether `WGPU_BACKEND` is set,
-/// which picks the backends itself. Auto tries Vulkan, then DirectX 12 on Windows,
-/// then OpenGL (Windows and Linux) for GPUs with neither driver, each when the one
-/// before has no surface, adapter or device. A native crash in the driver can't be
-/// caught in the game; the launcher switches the setting to DirectX 12 after one at
-/// the renderer's start (#746). macOS has Metal only.
-fn backend_order(api: GraphicsApi, os: &str, wgpu_backend: bool) -> Vec<wgpu::Backends> {
-    use wgpu::Backends;
-    if os == "macos" || wgpu_backend {
-        return vec![Backends::default()];
-    }
-    let windows = os == "windows";
-    let android = os == "android";
-    match api {
-        GraphicsApi::Auto if windows => vec![Backends::VULKAN, Backends::DX12, Backends::GL],
-        GraphicsApi::Auto => vec![Backends::VULKAN, Backends::GL],
-        GraphicsApi::Dx12 if windows => vec![Backends::DX12],
-        GraphicsApi::Vulkan if android => vec![Backends::VULKAN, Backends::GL],
-        GraphicsApi::Vulkan | GraphicsApi::Dx12 => vec![Backends::VULKAN],
-        GraphicsApi::OpenGl => vec![Backends::GL],
-    }
-}
-fn backends_name(backends: wgpu::Backends) -> &'static str {
-    match backends {
-        wgpu::Backends::VULKAN => "Vulkan",
-        wgpu::Backends::DX12 => "DirectX 12",
-        wgpu::Backends::GL => "OpenGL",
-        _ => "graphics",
-    }
-}
-/// Whether an adapter renders on the CPU (WARP, llvmpipe).
-fn is_software(kind: wgpu::DeviceType) -> bool {
-    kind == wgpu::DeviceType::Cpu
-}
-/// Whether an adapter is a PowerVR/Imagination GPU (e.g. IMG BXM-8-256 on Dimensity 7025 / HONOR X9c Smart).
-/// On Android, vendor Vulkan drivers for PowerVR GPUs frequently crash during swapchain or
-/// pipeline initialization, whereas OpenGL ES is stable.
-pub(crate) fn is_powervr_adapter(name: &str, vendor: u32, driver: &str) -> bool {
-    let name = name.to_ascii_lowercase();
-    let driver = driver.to_ascii_lowercase();
-    vendor == 0x1010
-        || name.contains("powervr")
-        || name.contains("imagination")
-        || name.starts_with("img ")
-        || name.contains("bxm")
-        || name.contains("axm")
-        || name.contains("cxt")
-        || name.contains("dxt")
-        || name.contains("a-series")
-        || name.contains("b-series")
-        || name.contains("c-series")
-        || name.contains("d-series")
-        || name.contains("rogue")
-        || name.contains("ge8")
-        || name.contains("ge9")
-        || name.contains("gm8")
-        || name.contains("gm9")
-        || name.contains("gx6")
-        || name.contains("gt7")
-        || driver.contains("powervr")
-        || driver.contains("imgtec")
-        || driver.contains("imagination")
-        || driver.starts_with("img ")
-        || driver.contains("pvr")
-}
-
-/// Legacy mobile GPUs that need conservative feature/limit clamping (PowerVR Rogue/GE8xxx/IMG,
-/// Utgard/Midgard Mali-400/450/T-series, Unisoc/Spreadtrum). Capable Vulkan 1.1+ mobile GPUs
-/// (Mali-G52/G57/G68/G76/G77/G78, Adreno) are NOT clamped so they retain full native Vulkan
-/// limits, alignment, GPU batching, and indirect multi-draw.
-pub(crate) fn is_conservative_mobile_adapter(name: &str, vendor: u32, driver: &str) -> bool {
-    if is_powervr_adapter(name, vendor, driver) {
-        return true;
-    }
-    let name = name.to_ascii_lowercase();
-    let driver = driver.to_ascii_lowercase();
-    name.contains("mali-t")
-        || name.contains("mali-400")
-        || name.contains("mali-450")
-        || name.contains("unisoc")
-        || name.contains("spreadtrum")
-        || driver.contains("unisoc")
-        || driver.contains("spreadtrum")
-        || driver.contains("sprd")
-}
-
-/// Computes the requested device features for an adapter, clamping optional extensions off
-/// on compatibility mode, legacy conservative mobile GPUs (PowerVR, Mali-400/450/T, Unisoc),
-/// and mobile GLES 3.0, while keeping `INDIRECT_FIRST_INSTANCE` and shader features on
-/// capable Vulkan 1.1+ mobile GPUs (Mali-G52/G57/G68/G76, Adreno).
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn requested_device_features(
-    adapter_features: wgpu::Features,
-    mobile: bool,
-    compatibility: bool,
-    conservative_mobile: bool,
-    gl: bool,
-    gpu_timer_features: wgpu::Features,
-    cull_features: wgpu::Features,
-    oit_features: wgpu::Features,
-) -> wgpu::Features {
-    if compatibility || (mobile && (conservative_mobile || gl)) {
-        return wgpu::Features::empty();
-    }
-    let timer = if mobile {
-        wgpu::Features::empty()
-    } else {
-        gpu_timer_features
-    };
-    let cull = if mobile {
-        wgpu::Features::empty()
-    } else {
-        cull_features
-    };
-    let desktop_only = if mobile {
-        wgpu::Features::empty()
-    } else {
-        wgpu::Features::MAPPABLE_PRIMARY_BUFFERS
-    };
-    let indirect = wgpu::Features::INDIRECT_FIRST_INSTANCE;
-    let shader_pack = wgpu::Features::TEXTURE_FORMAT_16BIT_NORM
-        | wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES
-        | wgpu::Features::RG11B10UFLOAT_RENDERABLE
-        | wgpu::Features::SUBGROUP
-        | wgpu::Features::VERTEX_WRITABLE_STORAGE
-        | wgpu::Features::CLEAR_TEXTURE
-        | wgpu::Features::TEXTURE_ATOMIC;
-    timer | cull | oit_features | (adapter_features & (desktop_only | indirect | shader_pack))
-}
-
-/// Whether terrain section draws should batch via `multi_draw_indexed_indirect`.
-/// On desktop, enabled whenever the device supports `INDIRECT_FIRST_INSTANCE` and
-/// `INDIRECT_EXECUTION`. On Android, enabled on capable Vulkan 1.1+ GPUs (e.g.
-/// Mali-G52/G57/G68/G76, Adreno) when `gpu_batching` is on and neither compatibility
-/// mode, conservative legacy-GPU clamping, nor GLES is active.
-pub(crate) fn multi_draw_enabled(
-    device_features: wgpu::Features,
-    downlevel_flags: wgpu::DownlevelFlags,
-    mobile: bool,
-    gpu_batching: bool,
-    compatibility: bool,
-    conservative_mobile: bool,
-    gl: bool,
-) -> bool {
-    let hardware_ready = device_features.contains(wgpu::Features::INDIRECT_FIRST_INSTANCE)
-        && downlevel_flags.contains(wgpu::DownlevelFlags::INDIRECT_EXECUTION);
-    if !hardware_ready {
-        return false;
-    }
-    if mobile {
-        gpu_batching && !compatibility && !conservative_mobile && !gl
-    } else {
-        true
-    }
-}
-
-/// Strictly clamps downlevel/compatibility limits against `adapter_limits` so `request_device`
-/// never exceeds any vendor limit, never demands tighter buffer alignments than supported,
-/// preserves sprite array layer capacity up to `SPRITE_SPLIT`, and caps 32-bit buffer sizes.
-pub(crate) fn mobile_compat_limits_for_arch(
-    adapter_limits: &wgpu::Limits,
-    gl: bool,
-    is_32bit: bool,
-) -> wgpu::Limits {
-    let base = if gl {
-        wgpu::Limits::downlevel_webgl2_defaults()
-    } else {
-        wgpu::Limits::downlevel_defaults()
-    };
-    let max_buffer_cap = if is_32bit {
-        (128u64 << 20).min(base.max_buffer_size)
-    } else {
-        base.max_buffer_size
-    };
-    let max_storage_cap = if is_32bit {
-        (64u64 << 20).min(base.max_storage_buffer_binding_size)
-    } else {
-        base.max_storage_buffer_binding_size
-    };
-    wgpu::Limits {
-        max_texture_dimension_1d: adapter_limits.max_texture_dimension_1d,
-        max_texture_dimension_2d: adapter_limits.max_texture_dimension_2d,
-        max_texture_dimension_3d: adapter_limits.max_texture_dimension_3d,
-        max_texture_array_layers: adapter_limits.max_texture_array_layers.min(SPRITE_SPLIT),
-        max_bind_groups: base.max_bind_groups.min(adapter_limits.max_bind_groups),
-        max_bind_groups_plus_vertex_buffers: base
-            .max_bind_groups_plus_vertex_buffers
-            .min(adapter_limits.max_bind_groups_plus_vertex_buffers),
-        max_bindings_per_bind_group: base
-            .max_bindings_per_bind_group
-            .min(adapter_limits.max_bindings_per_bind_group),
-        max_dynamic_uniform_buffers_per_pipeline_layout: base
-            .max_dynamic_uniform_buffers_per_pipeline_layout
-            .min(adapter_limits.max_dynamic_uniform_buffers_per_pipeline_layout),
-        max_dynamic_storage_buffers_per_pipeline_layout: base
-            .max_dynamic_storage_buffers_per_pipeline_layout
-            .min(adapter_limits.max_dynamic_storage_buffers_per_pipeline_layout),
-        max_sampled_textures_per_shader_stage: base
-            .max_sampled_textures_per_shader_stage
-            .min(adapter_limits.max_sampled_textures_per_shader_stage),
-        max_samplers_per_shader_stage: base
-            .max_samplers_per_shader_stage
-            .min(adapter_limits.max_samplers_per_shader_stage),
-        max_storage_buffers_per_shader_stage: base
-            .max_storage_buffers_per_shader_stage
-            .min(adapter_limits.max_storage_buffers_per_shader_stage),
-        max_storage_textures_per_shader_stage: base
-            .max_storage_textures_per_shader_stage
-            .min(adapter_limits.max_storage_textures_per_shader_stage),
-        max_uniform_buffers_per_shader_stage: base
-            .max_uniform_buffers_per_shader_stage
-            .min(adapter_limits.max_uniform_buffers_per_shader_stage),
-        max_binding_array_elements_per_shader_stage: base
-            .max_binding_array_elements_per_shader_stage
-            .min(adapter_limits.max_binding_array_elements_per_shader_stage),
-        max_binding_array_acceleration_structure_elements_per_shader_stage: base
-            .max_binding_array_acceleration_structure_elements_per_shader_stage
-            .min(adapter_limits.max_binding_array_acceleration_structure_elements_per_shader_stage),
-        max_binding_array_sampler_elements_per_shader_stage: base
-            .max_binding_array_sampler_elements_per_shader_stage
-            .min(adapter_limits.max_binding_array_sampler_elements_per_shader_stage),
-        max_uniform_buffer_binding_size: base
-            .max_uniform_buffer_binding_size
-            .min(adapter_limits.max_uniform_buffer_binding_size),
-        max_storage_buffer_binding_size: max_storage_cap
-            .min(adapter_limits.max_storage_buffer_binding_size),
-        max_vertex_buffers: base.max_vertex_buffers.min(adapter_limits.max_vertex_buffers),
-        max_buffer_size: max_buffer_cap.min(adapter_limits.max_buffer_size),
-        max_vertex_attributes: base
-            .max_vertex_attributes
-            .min(adapter_limits.max_vertex_attributes),
-        max_vertex_buffer_array_stride: base
-            .max_vertex_buffer_array_stride
-            .min(adapter_limits.max_vertex_buffer_array_stride),
-        max_inter_stage_shader_variables: base
-            .max_inter_stage_shader_variables
-            .min(adapter_limits.max_inter_stage_shader_variables),
-        min_uniform_buffer_offset_alignment: base
-            .min_uniform_buffer_offset_alignment
-            .max(adapter_limits.min_uniform_buffer_offset_alignment),
-        min_storage_buffer_offset_alignment: base
-            .min_storage_buffer_offset_alignment
-            .max(adapter_limits.min_storage_buffer_offset_alignment),
-        max_color_attachments: base
-            .max_color_attachments
-            .min(adapter_limits.max_color_attachments),
-        max_color_attachment_bytes_per_sample: base
-            .max_color_attachment_bytes_per_sample
-            .min(adapter_limits.max_color_attachment_bytes_per_sample),
-        max_compute_workgroup_storage_size: base
-            .max_compute_workgroup_storage_size
-            .min(adapter_limits.max_compute_workgroup_storage_size),
-        max_compute_invocations_per_workgroup: base
-            .max_compute_invocations_per_workgroup
-            .min(adapter_limits.max_compute_invocations_per_workgroup),
-        max_compute_workgroup_size_x: base
-            .max_compute_workgroup_size_x
-            .min(adapter_limits.max_compute_workgroup_size_x),
-        max_compute_workgroup_size_y: base
-            .max_compute_workgroup_size_y
-            .min(adapter_limits.max_compute_workgroup_size_y),
-        max_compute_workgroup_size_z: base
-            .max_compute_workgroup_size_z
-            .min(adapter_limits.max_compute_workgroup_size_z),
-        max_compute_workgroups_per_dimension: base
-            .max_compute_workgroups_per_dimension
-            .min(adapter_limits.max_compute_workgroups_per_dimension),
-        max_immediate_size: base.max_immediate_size.min(adapter_limits.max_immediate_size),
-        max_non_sampler_bindings: base
-            .max_non_sampler_bindings
-            .min(adapter_limits.max_non_sampler_bindings),
-        max_task_workgroup_total_count: base
-            .max_task_workgroup_total_count
-            .min(adapter_limits.max_task_workgroup_total_count),
-        max_task_workgroups_per_dimension: base
-            .max_task_workgroups_per_dimension
-            .min(adapter_limits.max_task_workgroups_per_dimension),
-        max_mesh_workgroup_total_count: base
-            .max_mesh_workgroup_total_count
-            .min(adapter_limits.max_mesh_workgroup_total_count),
-        max_mesh_workgroups_per_dimension: base
-            .max_mesh_workgroups_per_dimension
-            .min(adapter_limits.max_mesh_workgroups_per_dimension),
-        max_task_invocations_per_workgroup: base
-            .max_task_invocations_per_workgroup
-            .min(adapter_limits.max_task_invocations_per_workgroup),
-        max_task_invocations_per_dimension: base
-            .max_task_invocations_per_dimension
-            .min(adapter_limits.max_task_invocations_per_dimension),
-        max_mesh_invocations_per_workgroup: base
-            .max_mesh_invocations_per_workgroup
-            .min(adapter_limits.max_mesh_invocations_per_workgroup),
-        max_mesh_invocations_per_dimension: base
-            .max_mesh_invocations_per_dimension
-            .min(adapter_limits.max_mesh_invocations_per_dimension),
-        max_task_payload_size: base
-            .max_task_payload_size
-            .min(adapter_limits.max_task_payload_size),
-        max_mesh_output_vertices: base
-            .max_mesh_output_vertices
-            .min(adapter_limits.max_mesh_output_vertices),
-        max_mesh_output_primitives: base
-            .max_mesh_output_primitives
-            .min(adapter_limits.max_mesh_output_primitives),
-        max_mesh_output_layers: base
-            .max_mesh_output_layers
-            .min(adapter_limits.max_mesh_output_layers),
-        max_mesh_multiview_view_count: base
-            .max_mesh_multiview_view_count
-            .min(adapter_limits.max_mesh_multiview_view_count),
-        max_blas_primitive_count: base
-            .max_blas_primitive_count
-            .min(adapter_limits.max_blas_primitive_count),
-        max_blas_geometry_count: base
-            .max_blas_geometry_count
-            .min(adapter_limits.max_blas_geometry_count),
-        max_tlas_instance_count: base
-            .max_tlas_instance_count
-            .min(adapter_limits.max_tlas_instance_count),
-        max_acceleration_structures_per_shader_stage: base
-            .max_acceleration_structures_per_shader_stage
-            .min(adapter_limits.max_acceleration_structures_per_shader_stage),
-        max_buffers_and_acceleration_structures_per_shader_stage: base
-            .max_buffers_and_acceleration_structures_per_shader_stage
-            .min(adapter_limits.max_buffers_and_acceleration_structures_per_shader_stage),
-        max_multiview_view_count: base
-            .max_multiview_view_count
-            .min(adapter_limits.max_multiview_view_count),
-        max_ray_dispatch_count: base
-            .max_ray_dispatch_count
-            .min(adapter_limits.max_ray_dispatch_count),
-        max_ray_recursion_depth: base
-            .max_ray_recursion_depth
-            .min(adapter_limits.max_ray_recursion_depth),
-    }
-}
-
-/// Clamps adapter limits safely for mobile compatibility / GLES 3.0 fallback without
-/// requesting unsupported extensions or exceeding vendor limits.
-pub(crate) fn mobile_compat_limits(adapter_limits: &wgpu::Limits, gl: bool) -> wgpu::Limits {
-    mobile_compat_limits_for_arch(adapter_limits, gl, cfg!(target_pointer_width = "32"))
-}
-
-/// Computes a drawable surface extent clamped to `max_dim`, returning `None` when either side
-/// is zero (minimized window or Android `ANativeWindow` tearing down/rebuilding on pause/resume/rotation).
-pub(crate) fn clamped_surface_extent(width: u32, height: u32, max_dim: u32) -> Option<[u32; 2]> {
-    if width == 0 || height == 0 || max_dim == 0 {
-        return None;
-    }
-    Some([width.min(max_dim), height.min(max_dim)])
-}
-#[cfg(target_os = "android")]
-fn is_powervr(info: &wgpu::AdapterInfo) -> bool {
-    is_powervr_adapter(&info.name, info.vendor, &info.driver)
-}
-/// A device and what it came from.
-struct Opened {
-    instance: wgpu::Instance,
-    surface: Option<wgpu::Surface<'static>>,
-    adapter: wgpu::Adapter,
-    device: wgpu::Device,
-    queue: wgpu::Queue,
-    device_lost: Arc<std::sync::atomic::AtomicBool>,
-}
-/// Logs the adapter and records it for telemetry and crash reports.
-fn describe_adapter(adapter: &wgpu::Adapter) {
-    let info = adapter.get_info();
-    log::info!(
-        "Horizon renderer: {} ({:?}, {:?})",
-        info.name,
-        info.backend,
-        info.device_type
-    );
-    crate::telemetry::set_gpu(crate::telemetry::Gpu {
-        name: info.name.clone(),
-        vendor: horizon_telemetry::system::gpu_vendor(&info.name, info.vendor).to_owned(),
-        kind: crate::telemetry::gpu_kind(&format!("{:?}", info.device_type)).to_owned(),
-        driver: format!("{} {}", info.driver, info.driver_info)
-            .trim()
-            .to_owned(),
-        backend: format!("{:?}", info.backend),
-    });
-    crate::crash::set_detail(
-        "Graphics Adapter",
-        format!(
-            "{} ({:?}, {:?}), driver {} {}",
-            info.name, info.backend, info.device_type, info.driver, info.driver_info
-        ),
-    );
-}
-/// Whether an adapter's texture arrays hold the block textures Horizon puts
-/// in one array.
-fn check_layers(adapter: &wgpu::Adapter, layers: u32) -> Result<u32> {
-    Ok(layer_split(
-        adapter.limits().max_texture_array_layers,
-        adapter.get_info().backend == wgpu::Backend::Gl,
-        requested_split(),
-        layers,
-    )?)
-}
-fn check_device_layers(
-    device: &wgpu::Device,
-    adapter: &wgpu::Adapter,
-    layers: u32,
-) -> Result<u32> {
-    Ok(layer_split(
-        device.limits().max_texture_array_layers,
-        adapter.get_info().backend == wgpu::Backend::Gl,
-        requested_split(),
-        layers,
-    )?)
-}
-
-/// Whether the swapchain can take a window of `width` x `height`: each side from 1 to the
-/// device's `max_texture_dimension_2d` (`max`), else `Surface::configure` panics. 0 is a
-/// minimized window. Past `max`: Windows lets a program size a window up to 65535 pixels
-/// (`SetWindowPos`), a 984x65496 client area, when an RTX 5080 takes 32768. Vanilla's
-/// `Window.onFramebufferResize` likewise keeps the last size for one that is not positive.
-fn drawable_size(width: u32, height: u32, max: u32) -> bool {
-    (1..=max).contains(&width) && (1..=max).contains(&height)
-}
-/// The swapchain format: a non-sRGB target, because vanilla blends and tints in gamma
-/// space, and 8-bit, because wgpu gives `Rgba16Float` the linear `ExtendedSrgb` color
-/// space: the compositor would read these gamma-encoded values as linear light and wash
-/// every colour out.
-fn surface_format(
-    formats: &[wgpu::TextureFormat],
-    default: wgpu::TextureFormat,
-) -> wgpu::TextureFormat {
-    [
-        wgpu::TextureFormat::Bgra8Unorm,
-        wgpu::TextureFormat::Rgba8Unorm,
-    ]
-    .into_iter()
-    .find(|f| formats.contains(f))
-    .or_else(|| formats.iter().copied().find(|f| !f.is_srgb()))
-    .unwrap_or(default)
-}
-/// Opens a device on the first of `backend_order`'s backends that gives one.
-/// Offscreen rendering needs no surface, so it can use a GPU the window's
-/// display cannot present from (a headless compositor).
-async fn open_device(
-    window: &Arc<Window>,
-    offscreen: bool,
-    api: GraphicsApi,
-=======
 
 /// The mip chain of `layers` layers from `pixels` that start at layer `first`,
 /// written into `out` (exactly `chain_bytes` per layer): each layer's base
@@ -3706,7 +3075,6 @@ fn mip_chain_layers(
     size: u32,
     settings: &[crate::mipmap::Settings],
     first: u32,
->>>>>>> c666da0c
     layers: u32,
     levels: u32,
     layer_bytes: usize,
@@ -3743,200 +3111,8 @@ fn mip_chain_layers(
         debug_assert_eq!(cursor, dst.len());
     }
 }
-<<<<<<< HEAD
-/// Opens a device on `backends` alone: its surface, adapter and device, or what
-/// stopped it. `allow_nonconformant` is `open_with_retry`'s second try; a
-/// software adapter is taken only when `allow_cpu`.
-async fn open_backend(
-    backends: wgpu::Backends,
-    window: &Arc<Window>,
-    offscreen: bool,
-    allow_nonconformant: bool,
-    layers: u32,
-    allow_cpu: bool,
-) -> std::result::Result<Opened, NoDevice> {
-    let name = backends_name(backends);
-    let instance = wgpu::Instance::new(instance_descriptor(
-        backends,
-        Some(window),
-        allow_nonconformant,
-    ));
-    let surface = if offscreen {
-        None
-    } else {
-        match instance.create_surface(window.clone()) {
-            Ok(surface) => Some(surface),
-            Err(e) => return Err(NoDevice::Failed(format!("{name} surface: {e}"))),
-        }
-    };
-    let adapter = match instance
-        .request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            compatible_surface: surface.as_ref(),
-            force_fallback_adapter: false,
-            ..Default::default()
-        })
-        .await
-    {
-        Ok(adapter) => adapter,
-        Err(e) => return Err(NoDevice::NoAdapter(format!("{name}: {e}"))),
-    };
-    // NoAdapter, so `open_with_retry` asks again: with the non-conformant
-    // adapters shown, wgpu ranks a real GPU (hasvk on Ivy Bridge or Haswell)
-    // above a software one. The second try's error is final either way.
-    if !allow_cpu && is_software(adapter.get_info().device_type) {
-        return Err(NoDevice::NoAdapter(format!(
-            "{name}: only a software adapter ({})",
-            adapter.get_info().name
-        )));
-    }
-    describe_adapter(&adapter);
-    let info = adapter.get_info();
-    #[cfg(target_os = "android")]
-    if backends == wgpu::Backends::VULKAN && is_powervr(&info) {
-        return Err(NoDevice::Failed(format!(
-            "{name}: PowerVR/IMG Vulkan driver ({}) is unstable on Android; falling back to OpenGL ES",
-            info.name
-        )));
-    }
-    let limits = adapter.limits();
-    if let Err(e) = check_layers(&adapter, layers) {
-        return Err(NoDevice::Failed(format!("{name}: {e}")));
-    }
-    // Mappable primary buffers: section pages that no longer fit in
-    // video memory go to system memory. Shader packs' 16-bit normalized buffers (render
-    // targets with the adapter's own format features) and R11F_G11F_B10F: a float
-    // stand-in neither clamps nor drops NaN. Subgroups: shader packs' compute programs
-    // (`MC_GL_KHR_shader_subgroup_*`); storage buffers in vertex shaders, clearing and
-    // atomics on images: their buffers and images.
-    let mobile = cfg!(target_os = "android");
-    let compatibility = crate::android_runtime::compatibility();
-    let gl = info.backend == wgpu::Backend::Gl;
-    let conservative_mobile =
-        mobile && is_conservative_mobile_adapter(&info.name, info.vendor, &info.driver);
-    let use_compat_profile = compatibility || conservative_mobile || (mobile && gl);
-    let features = requested_device_features(
-        adapter.features(),
-        mobile,
-        compatibility,
-        conservative_mobile,
-        gl,
-        timing::GpuTimer::features(&adapter),
-        cull::Cull::features(&adapter),
-        oit::features(&adapter),
-    );
-    let required_limits = if use_compat_profile {
-        mobile_compat_limits(&limits, gl)
-    } else {
-        limits.clone()
-    };
-    let driver = format!("{} {}", info.driver, info.driver_info);
-    startup_step(format_args!(
-        "requesting the device (driver {}, compat={use_compat_profile}) with features [{features}] \
-         and limits (buffers up to {} bytes, storage bindings up to {} bytes, {} texture layers)",
-        match driver.trim() {
-            "" => "unnamed",
-            driver => driver,
-        },
-        required_limits.max_buffer_size,
-        required_limits.max_storage_buffer_binding_size,
-        required_limits.max_texture_array_layers,
-    ));
-    let desc = wgpu::DeviceDescriptor {
-        // Mobile drivers can spend hundreds of milliseconds reserving a new
-        // 128-256 MiB pool block. This changes allocation granularity, not
-        // resource limits, shader features, texture quality or geometry.
-        memory_hints: if mobile {
-            wgpu::MemoryHints::MemoryUsage
-        } else {
-            wgpu::MemoryHints::Performance
-        },
-        label: Some(if use_compat_profile {
-            "Horizon device (compat)"
-        } else {
-            "Horizon device"
-        }),
-        required_features: features,
-        required_limits,
-        ..Default::default()
-    };
-    #[cfg(not(target_os = "macos"))]
-    let opened = match info.backend {
-        wgpu::Backend::Vulkan if !(mobile && use_compat_profile) => {
-            horizon_hdr::open_vulkan_device(&adapter, &desc)
-        }
-        _ => None,
-    };
-    #[cfg(target_os = "macos")]
-    let opened = None;
-    let opened = match opened {
-        Some(opened) => opened,
-        None => adapter.request_device(&desc).await,
-    };
-    // Graceful degradation for Android / mobile GPUs (Mali-G52, Unisoc, PowerVR, legacy GLES 3.0):
-    // if full features/limits fail device creation, retry in compatibility mode with empty optional
-    // features and strictly clamped downlevel limits before falling back to the next backend (GLES 3.0).
-    let opened = match opened {
-        Ok(ok) => Ok(ok),
-        Err(first_err) if mobile && !use_compat_profile => {
-            log::warn!(
-                "Horizon renderer: {name} device open failed with full features ({first_err}); \
-                 retrying {name} in compatibility mode"
-            );
-            let compat_limits = mobile_compat_limits(&limits, gl);
-            let compat_desc = wgpu::DeviceDescriptor {
-                memory_hints: wgpu::MemoryHints::MemoryUsage,
-                label: Some("Horizon device (compat)"),
-                required_features: wgpu::Features::empty(),
-                required_limits: compat_limits,
-                ..Default::default()
-            };
-            adapter.request_device(&compat_desc).await.map_err(|_| first_err)
-        }
-        Err(e) => Err(e),
-    };
-    match opened {
-        Ok((device, queue)) => {
-            let device_lost = Arc::new(std::sync::atomic::AtomicBool::new(false));
-            let lost = device_lost.clone();
-            device.set_device_lost_callback(move |reason, message| {
-                // A device destroyed on purpose was not lost.
-                if reason == wgpu::DeviceLostReason::Destroyed {
-                    return;
-                }
-                log::warn!(
-                    "Horizon renderer: the graphics device was lost ({reason:?}: {message})"
-                );
-                lost.store(true, std::sync::atomic::Ordering::Relaxed);
-            });
-            Ok(Opened {
-                instance,
-                surface,
-                adapter,
-                device,
-                queue,
-                device_lost,
-            })
-        }
-        Err(e) => Err(NoDevice::Failed(format!("{name} device: {e}"))),
-    }
-}
-/// What to tell a player whose system offers no usable graphics adapter.
-/// Vulkan is loaded at run time (the game links no graphics library), so a
-/// missing driver shows here rather than as a missing-DLL dialog.
-#[cfg(target_os = "windows")]
-const NO_GPU_DRIVER: &str = "No graphics driver with Vulkan, DirectX 12 or OpenGL found: Horizon needs \
-     a GPU driver with one of them. Install the latest driver for your NVIDIA, AMD or Intel GPU and \
-     start the game again";
-#[cfg(target_os = "macos")]
-const NO_GPU_DRIVER: &str = "No Metal graphics device found";
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
-const NO_GPU_DRIVER: &str = "No Vulkan or OpenGL graphics driver found: Horizon needs the Vulkan loader \
-     (libvulkan.so.1) and a Vulkan driver for your GPU (Mesa's, or NVIDIA's), or OpenGL through EGL";
-=======
 mod device;
 pub use device::*;
->>>>>>> c666da0c
 /// Logs a step of the renderer's start, for a native crash in the graphics
 /// driver: it leaves no panic or crash report, so the log's last line is the
 /// only sign of where the game stopped. The log file is written unbuffered;
@@ -4034,55 +3210,7 @@ impl Renderer {
         request: output::FrameRequest,
         display: output::DisplayReading,
     ) -> Result<Self> {
-<<<<<<< HEAD
-        Self::new_with_context(
-            window,
-            offscreen,
-            sprite_pixels,
-            sprite_size,
-            sprite_minimum_size,
-            layers,
-            sprite_mips,
-            animations,
-            hud_atlas,
-            glint,
-            glint_armor,
-            forcefield,
-            panorama_faces,
-            prepared,
-            previous.map(Self::replacement_context),
-            api,
-        )
-        .await
-    }
-    /// Build GPU resources without borrowing the renderer still drawing the menu.
-    #[allow(clippy::too_many_arguments)]
-    pub async fn new_with_context(
-        window: Arc<Window>,
-        offscreen: bool,
-        sprite_pixels: &[u8],
-        sprite_size: u32,
-        sprite_minimum_size: u32,
-        layers: u32,
-        sprite_mips: &[crate::mipmap::Settings],
-        animations: &[SpriteAnimation],
-        hud_atlas: (&[u8], u32, u32),
-        glint: (&[u8], u32, u32),
-        glint_armor: (&[u8], u32, u32),
-        forcefield: (&[u8], u32),
-        panorama_faces: &panorama::Faces,
-        prepared: Option<PreparedTextures>,
-        mut previous: Option<ReplacementContext>,
-        api: GraphicsApi,
-    ) -> Result<Self> {
-        #[cfg(target_os = "android")]
-        let startup = (!offscreen && api != GraphicsApi::OpenGl)
-            .then(crate::android_runtime::graphics_startup::begin)
-            .flatten();
-
-=======
         shader_loop_proofs();
->>>>>>> c666da0c
         let Opened {
             instance,
             surface,
@@ -4102,7 +3230,11 @@ impl Renderer {
                     surface: if offscreen {
                         None
                     } else {
-                        let spare = renderer.surface.take();
+                        let spare = renderer
+                            .spare_surface
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner)
+                            .take();
                         Some(match spare {
                             Some(surface) => surface,
                             None => renderer.instance.create_surface(window.clone())?,
@@ -4127,16 +3259,6 @@ impl Renderer {
                 .await?
             }
         };
-<<<<<<< HEAD
-        // Computed once from the opened device's limits (which may be clamped in
-        // compatibility mode): the sprite arrays, shaders, and pack atlas all share it.
-        let split = check_device_layers(&device, &adapter, layers)?;
-        if split < sprite_split() {
-            log::info!("Horizon: {split} block textures per array (the GPU's limit)");
-        }
-        #[cfg(target_os = "android")]
-        crate::android_runtime::configure_atlas_limit(device.limits().max_texture_dimension_2d);
-=======
         // A device that is already lost, one `previous` handed over included, makes every
         // resource built below invalid, so building them is work nobody can use (#15464).
         // Report the loss, which the game answers with a renderer on a new device.
@@ -4155,90 +3277,10 @@ impl Renderer {
         // The shaders built below read the count; a replacement that fails puts the
         // kept renderer's back.
         let mut bound = BoundArrays::set(&BOUND_SPRITE_ARRAYS, bound_arrays);
->>>>>>> c666da0c
         let info = adapter.get_info();
         surface_setup::log_sprite_split(&info, split, layers);
         let size = window.inner_size();
         let max_side = device.limits().max_texture_dimension_2d;
-<<<<<<< HEAD
-        let mut initial_surface_unconfigured = false;
-        let (config, present_modes, hdr_output) = if let Some(surface) = &surface {
-            let mut config = surface
-                .get_default_config(
-                    &adapter,
-                    size.width.clamp(1, max_side),
-                    size.height.clamp(1, max_side),
-                )
-                .ok_or("surface has no supported configuration")?;
-            let caps = surface.get_capabilities(&adapter);
-            #[cfg(target_os = "android")]
-            if caps.alpha_modes.contains(&wgpu::CompositeAlphaMode::Opaque) {
-                config.alpha_mode = wgpu::CompositeAlphaMode::Opaque;
-            }
-            config.format = surface_format(&caps.formats, config.format);
-            config.view_formats = vec![config.format.remove_srgb_suffix()];
-            // Screenshots copy the presented frame back from the swapchain.
-            if caps.usages.contains(wgpu::TextureUsages::COPY_SRC) {
-                config.usage |= wgpu::TextureUsages::COPY_SRC;
-            }
-            config.present_mode = previous
-                .as_ref()
-                .map(|renderer| renderer.config.present_mode)
-                .filter(|mode| caps.present_modes.contains(mode))
-                .unwrap_or_else(|| {
-                    if cfg!(target_os = "android") {
-                        if caps.present_modes.contains(&wgpu::PresentMode::Immediate) {
-                            wgpu::PresentMode::Immediate
-                        } else if caps.present_modes.contains(&wgpu::PresentMode::Mailbox) {
-                            wgpu::PresentMode::Mailbox
-                        } else {
-                            wgpu::PresentMode::Fifo
-                        }
-                    } else if caps.present_modes.contains(&wgpu::PresentMode::Mailbox) {
-                        wgpu::PresentMode::Mailbox
-                    } else {
-                        wgpu::PresentMode::Fifo
-                    }
-                });
-            if previous.is_none() {
-                startup_step(format_args!(
-                    "device ready; configuring the surface ({}x{} {:?}, {:?})",
-                    config.width, config.height, config.format, config.present_mode
-                ));
-            }
-            let presentation = {
-                #[cfg(target_os = "android")]
-                {
-                    let physical = window.outer_size();
-                    clamped_surface_extent(physical.width, physical.height, max_side).map(|[w, h]| {
-                        let mut presentation = config.clone();
-                        presentation.width = w;
-                        presentation.height = h;
-                        presentation
-                    })
-                }
-                #[cfg(not(target_os = "android"))]
-                {
-                    clamped_surface_extent(config.width, config.height, max_side).map(|[w, h]| {
-                        let mut presentation = config.clone();
-                        presentation.width = w;
-                        presentation.height = h;
-                        presentation
-                    })
-                }
-            };
-            if let Some(presentation) = presentation {
-                if let Err(e) = Self::configure(&device, surface, &presentation, None, &device_lost)
-                {
-                    log::warn!(
-                        "Horizon renderer: initial surface configure failed ({e}); will retry"
-                    );
-                    initial_surface_unconfigured = true;
-                }
-            } else {
-                initial_surface_unconfigured = true;
-            }
-=======
         let configured = match (&surface, configured) {
             (Some(_), Some(configured)) => Some(configured),
             (Some(surface), None) => Some(set_up_surface(
@@ -4255,7 +3297,6 @@ impl Renderer {
             (None, _) => None,
         };
         let (config, present_modes, hdr_output) = if let Some((config, caps)) = configured {
->>>>>>> c666da0c
             let hdr_output = hdr::output(&caps);
             if previous.is_none() {
                 log::info!(
@@ -4341,18 +3382,6 @@ impl Renderer {
         if previous.is_none() {
             startup_step(format_args!("creating the pipelines"));
         }
-<<<<<<< HEAD
-        let gpu_timer = if cfg!(target_os = "android") {
-            None
-        } else {
-            timing::GpuTimer::new(&device, &queue)
-        };
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("Horizon terrain"),
-            source: wgpu::ShaderSource::Wgsl(terrain_shader(
-                adapter.get_info().backend == wgpu::Backend::Gl,
-            )),
-=======
         // A renderer on the same device takes the previous one's shader
         // modules, layouts and pipelines where they come out the same.
         let reuse = previous.map_or_else(Default::default, |r| r.reuse.clone());
@@ -4372,7 +3401,6 @@ impl Renderer {
         let shader = kept.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Horizon terrain"),
             source: wgpu::ShaderSource::Wgsl(terrain_shader().into()),
->>>>>>> c666da0c
         });
         let entry = |binding, visibility, ty| wgpu::BindGroupLayoutEntry {
             binding,
@@ -4438,26 +3466,6 @@ impl Renderer {
             step_mode: wgpu::VertexStepMode::Instance,
             attributes: &debug_line_attributes,
         })];
-<<<<<<< HEAD
-        let specialized_pipeline = |layout: &wgpu::PipelineLayout,
-                                    label: &str,
-                                    vertex: &str,
-                                    fragment: &str,
-                                    buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
-                                    topology: wgpu::PrimitiveTopology,
-                                    cull: Option<wgpu::Face>,
-                                    depth_write: bool,
-                                    depth_test: bool,
-                                    blend: Option<wgpu::BlendState>,
-                                    settled: bool| {
-            let mut constants = sprite_constants.to_vec();
-            if settled {
-                constants.extend([("TERRAIN_FILTERING", 0.0), ("TERRAIN_FULLY_VISIBLE", 1.0)]);
-            } else if cfg!(target_os = "android") {
-                constants.push(("TERRAIN_FILTERING", 0.0));
-            }
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-=======
         // The solid terrain's fragment constants without HDR output's lighting, for the
         // frames HDR is off (`SolidPipeline`).
         let plain_constants = [
@@ -4487,16 +3495,12 @@ impl Renderer {
                 linear_light && hud.is_none(),
             ));
             let desc = wgpu::RenderPipelineDescriptor {
->>>>>>> c666da0c
                 label: Some(label),
                 layout: Some(layout),
                 vertex: wgpu::VertexState {
                     module: &shader,
                     entry_point: Some(vertex),
-                    compilation_options: wgpu::PipelineCompilationOptions {
-                        constants: &constants,
-                        ..Default::default()
-                    },
+                    compilation_options: Default::default(),
                     buffers,
                 },
                 primitive: wgpu::PrimitiveState {
@@ -4613,30 +3617,6 @@ impl Renderer {
                 ..pair(fragment, 1)
             }
         };
-        let pipeline_in = |layout: &wgpu::PipelineLayout,
-                           label: &str,
-                           vertex: &str,
-                           fragment: &str,
-                           buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
-                           topology: wgpu::PrimitiveTopology,
-                           cull: Option<wgpu::Face>,
-                           depth_write: bool,
-                           depth_test: bool,
-                           blend: Option<wgpu::BlendState>| {
-            specialized_pipeline(
-                layout,
-                label,
-                vertex,
-                fragment,
-                buffers,
-                topology,
-                cull,
-                depth_write,
-                depth_test,
-                blend,
-                false,
-            )
-        };
         let pipeline = |label: &str,
                         vertex: &str,
                         fragment: &str,
@@ -4646,11 +3626,6 @@ impl Renderer {
                         depth_write: bool,
                         depth_test: bool,
                         blend: Option<wgpu::BlendState>| {
-            if adapter.get_info().backend == wgpu::Backend::Gl {
-                startup_step(format_args!(
-                    "creating GLES pipeline {label} ({vertex}/{fragment})"
-                ));
-            }
             pipeline_in(
                 &layout,
                 label,
@@ -4673,110 +3648,6 @@ impl Renderer {
             &terrain_buffers,
             wgpu::Face::Back,
         );
-<<<<<<< HEAD
-        // Keep opaque terrain free of discard so mobile hidden-surface removal can reject occluded pixels.
-        let opaque_terrain = (cfg!(target_os = "android")
-            && adapter.get_info().backend == wgpu::Backend::Vulkan)
-            .then(|| {
-                let checks = GpuChecks::push(&device);
-                let internal = device.push_error_scope(wgpu::ErrorFilter::Internal);
-                let pipelines = (
-                    pipeline(
-                        "Terrain opaque",
-                        "vs_terrain_opaque",
-                        "fs_opaque",
-                        &terrain_buffers,
-                        tri,
-                        Some(wgpu::Face::Back),
-                        true,
-                        true,
-                        None,
-                    ),
-                    pipeline(
-                        "Terrain cutout",
-                        "vs_terrain_cutout",
-                        "fs_solid",
-                        &terrain_buffers,
-                        tri,
-                        Some(wgpu::Face::Back),
-                        true,
-                        true,
-                        None,
-                    ),
-                );
-                let internal = pollster::block_on(internal.pop());
-                if let Some(error) = internal.or(checks.pop()) {
-                    log::warn!(
-                        "Opaque terrain pipelines unavailable, retaining single pass: {error}"
-                    );
-                    None
-                } else {
-                    Some(pipelines)
-                }
-            })
-            .flatten();
-        let static_cutout = opaque_terrain.as_ref().and_then(|_| {
-            let checks = GpuChecks::push(&device);
-            let internal = device.push_error_scope(wgpu::ErrorFilter::Internal);
-            let candidate = pipeline(
-                "Terrain cutout without LOD fade",
-                "vs_terrain_cutout",
-                "fs_cutout_static",
-                &terrain_buffers,
-                tri,
-                Some(wgpu::Face::Back),
-                true,
-                true,
-                None,
-            );
-            if let Some(error) = pollster::block_on(internal.pop()).or(checks.pop()) {
-                log::warn!("Static cutout pipeline unavailable; retaining fade shader: {error}");
-                None
-            } else {
-                Some(candidate)
-            }
-        });
-        let settled_terrain = opaque_terrain.as_ref().and_then(|_| {
-            let checks = GpuChecks::push(&device);
-            let internal = device.push_error_scope(wgpu::ErrorFilter::Internal);
-            let make = |label, vertex, fragment| {
-                specialized_pipeline(
-                    &layout,
-                    label,
-                    vertex,
-                    fragment,
-                    &terrain_buffers,
-                    tri,
-                    Some(wgpu::Face::Back),
-                    true,
-                    true,
-                    None,
-                    true,
-                )
-            };
-            let pair = (
-                make("Settled opaque terrain", "vs_terrain_opaque", "fs_opaque"),
-                make(
-                    "Settled cutout terrain",
-                    "vs_terrain_cutout",
-                    "fs_cutout_static",
-                ),
-            );
-            if let Some(error) = pollster::block_on(internal.pop()).or(checks.pop()) {
-                log::warn!("Settled terrain unavailable; retaining ordinary shader: {error}");
-                None
-            } else {
-                Some(pair)
-            }
-        });
-        crate::mesher::group_parts(opaque_terrain.is_some());
-        // The water mirror's camera sees the world from the other side of the plane, which
-        // flips the winding: its solid terrain culls the front.
-        let solid_mirror = pipeline(
-            "Terrain solid (mirrored)",
-            "vs_terrain",
-            "fs_solid_mirror",
-=======
         // `solid` in two passes (terrain.wgsl's `opaque_quad`, `mesher::Part`), for the
         // world pass without a shader pack: no cutout first, through a shader that never
         // discards, then the rest.
@@ -4785,7 +3656,6 @@ impl Renderer {
             "Terrain solid opaque",
             "vs_terrain_opaque",
             "fs_opaque",
->>>>>>> c666da0c
             &terrain_buffers,
             wgpu::Face::Back,
         );
@@ -5122,12 +3992,6 @@ impl Renderer {
             ),
         };
         let mut mip_levels = 1;
-        let sprite_compute = animate::SpriteAnimator::compute(&adapter, &device);
-        let sprite_storage = if sprite_compute {
-            wgpu::TextureUsages::STORAGE_BINDING
-        } else {
-            wgpu::TextureUsages::empty()
-        };
         let gl = adapter.get_info().backend == wgpu::Backend::Gl;
         // Keep every colour layer's companion, split by the same device limit. Native
         // material stages read the first array; terrain packs stitch all of them.
@@ -5202,7 +4066,7 @@ impl Renderer {
                             | wgpu::TextureUsages::COPY_DST
                             // Shader packs' atlas copies them (pack_atlas.rs).
                             | wgpu::TextureUsages::COPY_SRC
-                            | sprite_storage,
+                            | wgpu::TextureUsages::STORAGE_BINDING,
                         view_formats: &[],
                         texture_binding_view_dimension: None,
                     },
@@ -5227,7 +4091,7 @@ impl Renderer {
             sprite_mips,
             &sprite_textures,
             split,
-            sprite_compute,
+            animate::SpriteAnimator::compute(&adapter, &device),
         );
         // Animated layers upload their own mip chains (whose alpha can
         // exceed the raw frames' above); fold in what those chains hold.
@@ -5285,12 +4149,8 @@ impl Renderer {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
-        let emission_stats = hdr_stats::EmissionStats::new(
-            &device,
-            split,
-            sprite_textures.len() as u32,
-            adapter.get_info().backend == wgpu::Backend::Gl,
-        );
+        let emission_stats =
+            hdr_stats::EmissionStats::new(&device, split, sprite_textures.len() as u32);
         let group = terrain_group(
             &device,
             "Horizon terrain resources",
@@ -5355,7 +4215,9 @@ impl Renderer {
         let instances = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Section origins"),
             size: instance_capacity * 16,
-            usage: instance_buffer_usage(&device.limits()),
+            usage: wgpu::BufferUsages::VERTEX
+                | wgpu::BufferUsages::COPY_DST
+                | wgpu::BufferUsages::STORAGE,
             mapped_at_creation: false,
         });
         let prepared_instance_capacity = 64;
@@ -5409,9 +4271,6 @@ impl Renderer {
             atlas_pixels,
         );
         let atlas_view = atlas.create_view(&Default::default());
-        if gl {
-            startup_step(format_args!("creating GLES HUD renderer"));
-        }
         // vanilla's `GlintSampler`: enchanted_glint_item as its own texture,
         // repeated per pixel (`clamp: false`), linear without mipmaps
         // (`blur: true`).
@@ -5479,20 +4338,10 @@ impl Renderer {
             hud_coverage,
         )?;
         hud.atlas_texture = Some(atlas.clone());
-<<<<<<< HEAD
-        let entity_source = entity_shader();
-        let entity_source = if adapter.get_info().backend == wgpu::Backend::Gl {
-            terrain_source::gles_uniforms(&self::entity_source::legacy_overlay(&entity_source))
-        } else {
-            entity_source
-        };
-        let entity_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-=======
         let entity_step = crate::spans::startup::step("renderer.entity_pipelines");
         let entity_shader = kept.create_shader_module(wgpu::ShaderModuleDescriptor {
->>>>>>> c666da0c
             label: Some("Horizon entities"),
-            source: wgpu::ShaderSource::Wgsl(entity_source.into()),
+            source: wgpu::ShaderSource::Wgsl(entity_shader().into()),
         });
         let static_entity_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Horizon static block entities"),
@@ -6430,23 +5279,6 @@ impl Renderer {
                     solid_in(layout, label, vertex, fragment, &[], cull)
                 },
             )
-<<<<<<< HEAD
-        });
-        let sorted_indices = arena::Arena::indices(&device, 1 << 16, flat.is_some());
-        let base_vertex = adapter
-            .get_downlevel_capabilities()
-            .flags
-            .contains(wgpu::DownlevelFlags::BASE_VERTEX);
-        let multi_draw = multi_draw_enabled(
-            device.features(),
-            adapter.get_downlevel_capabilities().flags,
-            cfg!(target_os = "android"),
-            crate::android_runtime::gpu_batching(),
-            crate::android_runtime::compatibility(),
-            is_conservative_mobile_adapter(&info.name, info.vendor, &info.driver),
-            info.backend == wgpu::Backend::Gl,
-        );
-=======
         } else {
             None
         };
@@ -6563,7 +5395,6 @@ impl Renderer {
         if let (Some(flat), Some(arena)) = (&mut flat, &translucent_arena) {
             flat.set_translucent_page_vertices(arena.page_vertices());
         }
->>>>>>> c666da0c
         // Without indirect draws (OpenGL before 4.0 without indirect execution, or
         // before 4.2 + GL_ARB_shader_draw_parameters without indirect first instance)
         // even creating an indirect buffer fails; one draw per section reads
@@ -6585,15 +5416,8 @@ impl Renderer {
         let cull_env = std::env::var("HORIZON_GPU_CULL");
         let cull_non_hiz_override = matches!(cull_env.as_deref(), Ok("shader" | "early"));
         let adapter_info = adapter.get_info();
-<<<<<<< HEAD
-        let cull = cull::Cull::supported(&adapter, &device)
-            .filter(|_| !cfg!(target_os = "android"))
-            .filter(|_| !crate::android_runtime::compatibility())
-            .filter(|_| gpu_culling_requested(&adapter_info, cull_env.as_deref().ok()))
-=======
         let mut cull = cull::Cull::supported(&adapter, &device)
             .filter(|_| occlusion_culling_requested(&adapter_info, cull_env.as_deref().ok()))
->>>>>>> c666da0c
             .map(|depth_test| match cull_env.as_deref() {
                 Ok("shader") => cull::DepthTest::InShader,
                 Ok("compute") if cull::compute_hiz_supported(&adapter, &device) => {
@@ -6715,22 +5539,6 @@ impl Renderer {
                 on_off(gpu_timer.is_some()),
             ));
         }
-<<<<<<< HEAD
-        let surface_extent = {
-            #[cfg(target_os = "android")]
-            {
-                let p = window.outer_size();
-                match clamped_surface_extent(p.width, p.height, max_side) {
-                    Some([w, h]) => (u64::from(w) << 32) | u64::from(h),
-                    None => 0,
-                }
-            }
-            #[cfg(not(target_os = "android"))]
-            {
-                (u64::from(config.width) << 32) | u64::from(config.height)
-            }
-        };
-=======
         let mut world_primitives =
             world_primitives::WorldPrimitives::new(&device, (frame_format, linear_light));
         world_primitives.reserve(
@@ -6741,7 +5549,6 @@ impl Renderer {
         );
         let views = world_views::Kept::new(flipped, translucent_flipped, entity_pipeline_with);
         bound.kept = true;
->>>>>>> c666da0c
         Ok(Self {
             world_warp: None,
             msaa,
@@ -6762,8 +5569,6 @@ impl Renderer {
                 FirstFrame::Drawn
             },
             gpu_timer,
-            gpu_stages: None,
-            gpu_stages_enabled: false,
             gpu_times: Vec::new(),
             lightmap_pixels: [0; 16 * 16 * 4],
             last_wait: std::time::Duration::ZERO,
@@ -6880,7 +5685,6 @@ impl Renderer {
             panorama,
             video: Default::default(),
             border_pipeline,
-            border_bindings,
             border_group,
             border_uniform,
             border_vertices,
@@ -6999,12 +5803,6 @@ impl Renderer {
             visible_lods: Vec::new(),
             shadow_lods: Vec::new(),
             shadow_visible: Vec::new(),
-            shadow_boxed: Vec::new(),
-            shadow_seen: Default::default(),
-            shadow_translucent: Vec::new(),
-            lod_leaving_columns: Default::default(),
-            line_scratch: Vec::new(),
-            screen_vertices: Vec::new(),
             translucent_draws: Vec::new(),
             origins: Vec::new(),
             draws: Vec::new(),
@@ -7029,17 +5827,8 @@ impl Renderer {
             occlusion: occlusion::Occlusion::new(crate::chunk::MIN_Y, crate::chunk::HEIGHT / 16),
             layout: crate::chunk::ColumnLayout::VANILLA,
             world_post,
-<<<<<<< HEAD
-            #[cfg(target_os = "android")]
-            frame_scale: None,
-            #[cfg(target_os = "android")]
-            opaque_output: None,
-            #[cfg(target_os = "android")]
-            startup,
-=======
             frame_gen: frame_gen::FrameGen::new(frame_gen_supported),
             entity_atlas: atlas_view.clone(),
->>>>>>> c666da0c
             hdr: None,
             hdr_lighting_setting: true,
             ray_tracing_mode: settings.ray_tracing,
@@ -7448,156 +6237,23 @@ impl Renderer {
             texture_binding_view_dimension: None,
         })
     }
-<<<<<<< HEAD
-    /// Share GPU handles without handing the live window surface to a worker.
-    pub fn background_context(&self) -> ReplacementContext {
-        ReplacementContext {
-            instance: self.instance.clone(),
-            adapter: self.adapter.clone(),
-            device: self.device.clone(),
-            queue: self.queue.clone(),
-            surface: None,
-            device_lost: self.device_lost.clone(),
-            config: self.config.clone(),
-            present_modes: self.present_modes.clone(),
-            hdr_output: self.hdr_output,
-        }
-    }
-    fn replacement_context(&self) -> ReplacementContext {
-        let mut context = self.background_context();
-        context.surface = self
-            .spare_surface
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .take();
-        context
-    }
-    /// Only the event thread transfers/configures the live Android surface.
-    pub fn activate_replacement(&mut self, previous: &mut Self) -> Result<()> {
-        if previous.suspended {
-            return Err("cannot attach a renderer while the window is suspended".into());
-        }
-        let _ = previous.device.poll(wgpu::PollType::wait_indefinitely());
-        previous.in_flight.clear();
-        previous.release_surface();
-        self.surface = previous
-            .spare_surface
-            .get_mut()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .take();
-        self.offscreen = None;
-        self.suspended = false;
-        if cfg!(target_os = "android") || self.config.present_mode != previous.config.present_mode {
-            self.surface_unconfigured = true;
-        }
-        if self.surface.is_none() {
-            self.recreate_surface()?;
-        }
-        let size = self.window.inner_size();
-        self.resize(size.width, size.height);
-        Ok(())
-    }
-    /// Set the live surface aside for a replacement on the same device.
-=======
-    /// Hand the window surface over to the renderer that replaces this one on
-    /// the same device (it takes `spare_surface`).
-    #[horizon_mod_api_macros::replaceable]
->>>>>>> c666da0c
-    pub fn release_surface(&mut self) {
-        self.frame_gen.stop();
-        self.stop_display_reader();
-        self.queue.wait();
-        *self
-            .spare_surface
-            .get_mut()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) =
-            self.surface.take().and_then(|s| Arc::try_unwrap(s).ok());
-    }
-    /// Android destroys the native window when backgrounded. Its surface may
-    /// be reused for an in-process renderer handoff, but never after suspension.
+    /// Drops the window surface while Android has no native window. [`Self::recreate_surface`]
+    /// attaches a new one.
     #[cfg(target_os = "android")]
     pub fn suspend_surface(&mut self) {
-        self.suspended = true;
-        self.in_flight.clear();
-        let _ = self.device.poll(wgpu::PollType::Poll);
-        self.surface = None;
+        self.release_surface();
         self.spare_surface
             .get_mut()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .take();
-    }
-    /// Reattach a window after surface loss or a failed renderer replacement.
-    pub fn recreate_surface(&mut self) -> Result<()> {
-        self.queue.wait();
-        if self.offscreen.is_some() {
-            return Ok(());
-        }
-        // The surface set aside for a replacement that failed, else a new one
-        // (Wayland allows only one tearing-control object per window surface,
-        // so the old one goes first).
-        let spare = self
-            .spare_surface
-            .get_mut()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .take();
-        self.frame_gen.stop_to_configure();
-        self.stop_display_reader();
-        self.surface = None;
         self.suspended = true;
-        self.surface_unconfigured = true;
-        #[cfg(target_os = "android")]
-        let spare = {
-            drop(spare);
-            None
-        };
-        let surface = match spare {
-            Some(surface) => surface,
-            None => self.instance.create_surface(self.window.clone())?,
-        };
-<<<<<<< HEAD
-        let configured = if let Some(sc) = self.drawable_surface_config() {
-            Self::configure(
-                &self.device,
-                &surface,
-                &sc,
-                self.hdr.as_ref(),
-                &self.device_lost,
-            )
-            .map(|()| [sc.width, sc.height])
-        } else {
-            Err("surface extent not yet drawable".into())
-        };
-        match configured {
-            Ok([w, h]) => {
-                self.surface_extent.store(
-                    (u64::from(w) << 32) | u64::from(h),
-                    std::sync::atomic::Ordering::Relaxed,
-                );
-                self.surface_unconfigured = false;
-            }
-            Err(e) => {
-                log::warn!(
-                    "Horizon renderer: the new window surface did not configure ({e}); retrying"
-                );
-                self.surface_unconfigured = true;
-            }
-        }
-        let depth_size = self.depth.texture().size();
-        if depth_size.width != self.config.width || depth_size.height != self.config.height {
-            self.depth = Self::depth(&self.device, &self.config);
-            self.invalidate_menu_blur();
-        }
-        self.surface = Some(surface);
-        self.suspended = false;
-        Ok(())
     }
-    /// Update the loading/title screen's HUD atlas, glint and panorama textures
-    /// in place without tearing down the live swapchain surface or recompiling
-    /// the world's pipelines.
+    /// Swaps in the launcher's UI atlas and panorama on a live renderer, so Android can
+    /// draw menus before the game's world assets exist.
     pub fn set_loading_ui(
         &mut self,
         atlas: &crate::hud::HudAtlas,
-        panorama_faces: &panorama::Faces,
+        panorama_faces: &Arc<panorama::Faces>,
     ) -> Result<()> {
         let limit = self.device.limits().max_texture_dimension_2d;
         if atlas.width.max(atlas.height) > limit {
@@ -7625,6 +6281,7 @@ impl Renderer {
                     | wgpu::TextureUsages::COPY_DST
                     | wgpu::TextureUsages::COPY_SRC,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             },
             wgpu::util::TextureDataOrder::LayerMajor,
             &atlas.pixels,
@@ -7647,6 +6304,7 @@ impl Renderer {
                 format: wgpu::TextureFormat::Rgba8Unorm,
                 usage: wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             },
             wgpu::util::TextureDataOrder::LayerMajor,
             glint_pixels,
@@ -7680,6 +6338,7 @@ impl Renderer {
                 format: wgpu::TextureFormat::Rgba8Unorm,
                 usage: wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             },
             wgpu::util::TextureDataOrder::LayerMajor,
             glint_armor_pixels,
@@ -7687,10 +6346,12 @@ impl Renderer {
         let glint_armor_view = glint_armor_texture.create_view(&Default::default());
         let mut hud = HudRenderer::new(
             &self.device,
-            self.config.format.remove_srgb_suffix(),
+            self.output.frame.overlay_format,
             &atlas_view,
             &glint_view,
+            &glint_armor_view,
             &glint_sampler,
+            self.output.frame.hud_layer,
         )?;
         hud.atlas_texture = Some(atlas_tex);
         hud.sprite_animations = atlas
@@ -7698,7 +6359,6 @@ impl Renderer {
             .iter()
             .map(|(rect, animation)| (*rect, animation.clone(), (usize::MAX, 0, 0)))
             .collect();
-        hud.set_text_shader(&self.device, atlas.text_shader.as_deref());
         self.hud = hud;
         let atlas_sampler = self.device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("Atlas"),
@@ -7784,232 +6444,44 @@ impl Renderer {
             &self.device,
             &self.queue,
             self.config.format.remove_srgb_suffix(),
-            panorama_faces,
+            panorama_faces.clone(),
         );
         Ok(())
     }
-    /// Returns true if `layers` uses the same `(SPRITE_ARRAYS, SPRITE_SPLIT)` specialization
-    /// constants as the terrain pipelines already compiled on `self`.
-    pub fn matches_sprite_layout(&self, layers: u32) -> bool {
-        let Ok(split) = check_layers(&self.adapter, layers) else {
-            return false;
-        };
-        let sprite_arrays = layers.div_ceil(split).max(1);
-        self.terrain_sprites == [f64::from(sprite_arrays), f64::from(split)]
+    /// Hand the window surface over to the renderer that replaces this one on
+    /// the same device (it takes `spare_surface`).
+    #[horizon_mod_api_macros::replaceable]
+    pub fn release_surface(&mut self) {
+        self.frame_gen.stop();
+        self.stop_display_reader();
+        self.queue.wait();
+        *self
+            .spare_surface
+            .get_mut()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) =
+            self.surface.take().and_then(|s| Arc::try_unwrap(s).ok());
     }
-    /// Upgrade a loading/menu renderer in place with the world's block sprites, LabPBR maps,
-    /// sprite animator, and world border texture without recompiling pipelines, spawning a
-    /// competing GPU worker thread, or detaching the live Android swapchain surface.
-    #[allow(clippy::too_many_arguments)]
-    pub fn set_world_assets(
-        &mut self,
-        sprite_pixels: &[u8],
-        sprite_size: u32,
-        sprite_minimum_size: u32,
-        layers: u32,
-        sprite_mips: &[crate::mipmap::Settings],
-        animations: &[SpriteAnimation],
-        forcefield: (&[u8], u32),
-        prepared: Option<PreparedTextures>,
-    ) -> Result<()> {
-        let split = check_layers(&self.adapter, layers)?;
-        let prepared = match prepared {
-            Some(prepared) => prepared.resplit(layers, split),
-            None => PreparedTextures::with_split(
-                sprite_pixels,
-                sprite_size,
-                layers,
-                sprite_mips,
-                forcefield,
-                split,
-            ),
+    /// Reattach a window after surface loss or a failed renderer replacement.
+    pub fn recreate_surface(&mut self) -> Result<()> {
+        self.queue.wait();
+        if self.offscreen.is_some() {
+            return Ok(());
+        }
+        // The surface set aside for a replacement that failed, else a new one
+        // (Wayland allows only one tearing-control object per window surface,
+        // so the old one goes first).
+        let spare = self
+            .spare_surface
+            .get_mut()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
+        self.frame_gen.stop_to_configure();
+        self.stop_display_reader();
+        self.surface = None;
+        let surface = match spare {
+            Some(surface) => surface,
+            None => self.instance.create_surface(self.window.clone())?,
         };
-        let mut mip_levels = 1;
-        let sprite_compute = animate::SpriteAnimator::compute(&self.adapter, &self.device);
-        let sprite_storage = if sprite_compute {
-            wgpu::TextureUsages::STORAGE_BINDING
-        } else {
-            wgpu::TextureUsages::empty()
-        };
-        let gl = self.info.backend == wgpu::Backend::Gl;
-        let pbr_maps = prepared
-            .pbr
-            .map(|(normals, specular, levels, pbr_layers, size)| {
-                let kept = pbr_layers.min(self.device.limits().max_texture_array_layers);
-                let count = array_layers(kept, gl);
-                [("LabPBR normals", normals), ("LabPBR specular", specular)].map(
-                    |(label, mut data)| {
-                        let layer_bytes = data.len() / pbr_layers as usize;
-                        data.resize(layer_bytes * count as usize, 0);
-                        self.device.create_texture_with_data(
-                            &self.queue,
-                            &wgpu::TextureDescriptor {
-                                label: Some(label),
-                                size: wgpu::Extent3d {
-                                    width: size,
-                                    height: size,
-                                    depth_or_array_layers: count,
-                                },
-                                mip_level_count: levels,
-                                sample_count: 1,
-                                dimension: wgpu::TextureDimension::D2,
-                                format: wgpu::TextureFormat::Rgba8Unorm,
-                                usage: wgpu::TextureUsages::TEXTURE_BINDING,
-                                view_formats: &[],
-                            },
-                            wgpu::util::TextureDataOrder::LayerMajor,
-                            &data,
-                        )
-                    },
-                )
-            });
-        let sprite_textures: Vec<wgpu::Texture> = prepared
-            .sprites
-            .into_iter()
-            .enumerate()
-            .map(|(array, (mut mips, levels))| {
-                let first = array as u32 * split;
-                let used = layers.saturating_sub(first).clamp(1, split);
-                let count = array_layers(used, gl);
-                mips.resize(mips.len() / used as usize * count as usize, 0);
-                mip_levels = levels;
-                self.device.create_texture_with_data(
-                    &self.queue,
-                    &wgpu::TextureDescriptor {
-                        label: Some("Block sprites"),
-                        size: wgpu::Extent3d {
-                            width: sprite_size,
-                            height: sprite_size,
-                            depth_or_array_layers: count,
-                        },
-                        mip_level_count: levels,
-                        sample_count: 1,
-                        dimension: wgpu::TextureDimension::D2,
-                        format: wgpu::TextureFormat::Rgba8Unorm,
-                        usage: wgpu::TextureUsages::TEXTURE_BINDING
-                            | wgpu::TextureUsages::COPY_DST
-                            | wgpu::TextureUsages::COPY_SRC
-                            | sprite_storage,
-                        view_formats: &[],
-                    },
-                    wgpu::util::TextureDataOrder::LayerMajor,
-                    &mips,
-                )
-            })
-            .collect();
-        let animations = animate::SpriteAnimator::new(
-            &self.device,
-            animations,
-            sprite_size,
-            sprite_mips,
-            &sprite_textures,
-            split,
-            sprite_compute,
-        );
-        let active_layer_words = animations.active_layer_words();
-        let sprite_views = sprite_views(&sprite_textures, &self.sprite_unused, None);
-        let emission_stats =
-            hdr_stats::EmissionStats::new(&self.device, split, sprite_textures.len() as u32, gl);
-        self.group = terrain_group(
-            &self.device,
-            "Horizon terrain resources",
-            &self.terrain_layout,
-            &self.globals,
-            &sprite_views,
-            &self.sprite_sampler,
-            &self.lightmap_view,
-            &self.lightmap_sampler,
-            &emission_stats.view,
-        );
-        self.crosshair_group = terrain_group(
-            &self.device,
-            "Debug crosshair resources",
-            &self.terrain_layout,
-            &self.crosshair_globals,
-            &sprite_views,
-            &self.sprite_sampler,
-            &self.lightmap_view,
-            &self.lightmap_sampler,
-            &emission_stats.view,
-        );
-        self.mirror_group = terrain_group(
-            &self.device,
-            "Water mirror resources",
-            &self.terrain_layout,
-            &self.mirror_globals,
-            &sprite_views,
-            &self.sprite_sampler,
-            &self.lightmap_view,
-            &self.lightmap_sampler,
-            &emission_stats.view,
-        );
-        let forcefield_size = forcefield.1;
-        let (forcefield_mips, forcefield_levels) = prepared.forcefield;
-        let forcefield_texture = self.device.create_texture_with_data(
-            &self.queue,
-            &wgpu::TextureDescriptor {
-                label: Some("Forcefield"),
-                size: wgpu::Extent3d {
-                    width: forcefield_size,
-                    height: forcefield_size,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: forcefield_levels,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::Rgba8Unorm,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-                view_formats: &[],
-            },
-            wgpu::util::TextureDataOrder::LayerMajor,
-            &forcefield_mips,
-        );
-        let forcefield_view = forcefield_texture.create_view(&Default::default());
-        let forcefield_sampler = self.device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("Forcefield"),
-            address_mode_u: wgpu::AddressMode::Repeat,
-            address_mode_v: wgpu::AddressMode::Repeat,
-            min_filter: wgpu::FilterMode::Linear,
-            mag_filter: wgpu::FilterMode::Nearest,
-            mipmap_filter: wgpu::MipmapFilterMode::Linear,
-            ..Default::default()
-        });
-        self.border_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("World border resources"),
-            layout: &self.border_bindings,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: self.globals.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(&forcefield_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::Sampler(&forcefield_sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: self.border_uniform.as_entire_binding(),
-                },
-            ],
-        });
-        self.pbr_maps = pbr_maps;
-        self.sprite_textures = sprite_textures;
-        self.mip_levels = mip_levels;
-        self.mipmaps = mip_levels - 1;
-        self.sprite_split = split;
-        self.animations = animations;
-        self.active_animated_layers = vec![0; active_layer_words];
-        self.animated_layers_state = (u64::MAX, 0, 0, 0, (0, 0, 0), 0);
-        self.sprite_minimum_size = sprite_minimum_size;
-        self.emission_stats = emission_stats;
-        self.arena.prewarm(&self.device);
-        self.queue.submit([]);
-        let _ = self.device.poll(wgpu::PollType::Poll);
-=======
         let configured = Self::configure(
             &self.device,
             &surface,
@@ -8026,7 +6498,6 @@ impl Renderer {
         self.surface_unconfigured = configured.is_err();
         self.surface = Some(Arc::new(surface));
         self.surface_recreated();
->>>>>>> c666da0c
         Ok(())
     }
     /// The world's depth, which occlusion culling's test and post effects may read.
@@ -8115,21 +6586,6 @@ impl Renderer {
             return;
         }
         let max = self.device.limits().max_texture_dimension_2d;
-        #[cfg(target_os = "android")]
-        if self.surface.is_none() && self.offscreen.is_none() {
-            // A resize can precede Resumed. Keep the windowed renderer suspended
-            // until its new ANativeWindow exists; absence is not offscreen intent.
-            if let Some([w, h]) = clamped_surface_extent(width, height, max)
-                && [self.config.width, self.config.height] != [w, h]
-            {
-                self.config.width = w;
-                self.config.height = h;
-                self.depth = Self::depth(&self.device, &self.config);
-                self.invalidate_menu_blur();
-            }
-            self.suspended = true;
-            return;
-        }
         self.suspended = !drawable_size(width, height, max);
         if self.suspended {
             return;
@@ -8146,25 +6602,8 @@ impl Renderer {
         self.config.width = width;
         self.config.height = height;
         if self.surface.is_some() {
-            #[cfg(target_os = "android")]
-            let need_surface = {
-                let p = self.window.outer_size();
-                let extent = match clamped_surface_extent(p.width, p.height, max) {
-                    Some([w, h]) => (u64::from(w) << 32) | u64::from(h),
-                    None => 0,
-                };
-                self.surface_unconfigured
-                    || self
-                        .surface_extent
-                        .load(std::sync::atomic::Ordering::Relaxed)
-                        != extent
-            };
-            #[cfg(not(target_os = "android"))]
-            let need_surface = size_changed || self.surface_unconfigured;
-            if need_surface {
-                self.configure_surface();
-            }
-        } else if size_changed {
+            self.configure_surface();
+        } else {
             self.offscreen = Some(Self::offscreen_target(&self.device, &self.config));
         }
         self.remake_depth();
@@ -8186,60 +6625,7 @@ impl Renderer {
         if on && self.flat.is_none() {
             return Err("flat section draws are off on this device".into());
         }
-        if on && let Some(flat) = &mut self.flat {
-            // Explicit developer comparisons must exercise the flat path even
-            // on backends whose automatic vanilla threshold disables it.
-            flat.min_sections = 0;
-        }
         self.flat_on = on;
-        Ok(())
-    }
-    /// Developer A/B control: direct and indirect draws use the same section geometry.
-    pub fn set_indirect_draws(&mut self, on: bool) -> Result<()> {
-        if on
-            && !(self
-                .device
-                .features()
-                .contains(wgpu::Features::INDIRECT_FIRST_INSTANCE)
-                && self
-                    .adapter
-                    .get_downlevel_capabilities()
-                    .flags
-                    .contains(wgpu::DownlevelFlags::INDIRECT_EXECUTION))
-        {
-            return Err("indirect section draws are unavailable on this device".into());
-        }
-        self.multi_draw = on;
-        Ok(())
-    }
-    /// Developer A/B control; unavailable backends retain their ordinary pipeline.
-    pub fn set_static_cutout(&mut self, on: bool) -> Result<()> {
-        if on && self.static_cutout.is_none() {
-            return Err("static cutout unavailable".into());
-        }
-        self.static_cutout_on = on;
-        Ok(())
-    }
-    pub fn set_settled_terrain(&mut self, on: bool) -> Result<()> {
-        if on && self.settled_terrain.is_none() {
-            return Err("settled terrain unavailable".into());
-        }
-        self.settled_terrain_on = on;
-        Ok(())
-    }
-    pub fn set_opaque_terrain(&mut self, on: bool) -> Result<()> {
-        if on && self.opaque_terrain.is_none() {
-            return Err("split opaque terrain is unavailable on this backend".into());
-        }
-        self.opaque_terrain_on = on;
-        Ok(())
-    }
-    /// Developer-only comparison, with the ordinary path retained for packs and mirrors.
-    pub fn set_late_sky(&mut self, on: bool) -> Result<()> {
-        if on && self.late_sky.is_none() {
-            return Err("late sky unavailable".into());
-        }
-        self.late_sky_on = on;
         Ok(())
     }
     /// Whether one of Horizon's own packs reads the water mirror, which needs the frame's
@@ -8645,10 +7031,9 @@ impl Renderer {
             _ => (page, start + solid_slots),
         };
         let sorted_indices = if translucent > 0 {
-            let indices = crate::spans::time("upload_index_alloc", || {
+            let indices =
                 self.sorted_indices
-                    .alloc(&self.device, encoder, u64::from(translucent) * 6)
-            });
+                    .alloc(&self.device, encoder, u64::from(translucent) * 6);
             if indices.is_none() {
                 release_main(&mut self.arena);
                 if let Some(arena) = &mut self.translucent_arena {
@@ -8786,7 +7171,7 @@ impl Renderer {
         if self.section_copy_bytes >= SECTION_COPY_LIMIT
             && let Some(copies) = self.take_section_copies()
         {
-            crate::spans::time("upload_submit", || self.queue.submit([copies]));
+            self.queue.submit([copies]);
         }
         let has_opaque_translucent = mesh.translucent.as_chunks::<4>().0.iter().any(|q| {
             let layer = (q[0].layer & 0x7fff) as usize;
@@ -8847,47 +7232,6 @@ impl Renderer {
         first: u32,
         count: u32,
     ) {
-<<<<<<< HEAD
-        let (draws, pages) = (&self.draws[..], &self.draw_pages[..]);
-        let (mut i, end) = (first as usize, (first + count) as usize);
-        let mut bound_index_page: Option<Option<u32>> = None;
-        while i < end {
-            let (page, index_page) = pages[i];
-            let run = pages[i..end]
-                .iter()
-                .take_while(|&&p| p == (page, index_page))
-                .count();
-            pass.set_vertex_buffer(0, self.arena.buffer(page).slice(..));
-            if bound_index_page != Some(index_page) {
-                let indices = index_page.map_or(&self.indices, |p| self.sorted_indices.buffer(p));
-                pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
-                bound_index_page = Some(index_page);
-            }
-            if !self.base_vertex {
-                // GLES 3.0 lacks base-vertex draws. Rebase the bound attribute
-                // stream instead, keeping section-local indices and instance origins.
-                for d in &draws[i..i + run] {
-                    let offset = u64::from(d[3]) * std::mem::size_of::<TerrainVertex>() as u64;
-                    pass.set_vertex_buffer(0, self.arena.buffer(page).slice(offset..));
-                    pass.draw_indexed(d[2]..d[2] + d[0], 0, d[4]..d[4] + 1);
-                }
-            } else if self.multi_draw {
-                let offset = (i - base as usize) as u64 * 20;
-                pass.multi_draw_indexed_indirect(indirect, offset, run as u32);
-            } else {
-                for d in &draws[i..i + run] {
-                    pass.draw_indexed(d[2]..d[2] + d[0], d[3] as i32, d[4]..d[4] + 1);
-                }
-            }
-            i += run;
-        }
-        if pages[first as usize..end]
-            .iter()
-            .any(|(_, sorted)| sorted.is_some())
-        {
-            pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
-        }
-=======
         self.draw_sections_from(pass, indirect, base, first, count, false);
     }
     /// `draw_sections` through the solid pipelines that read the arena page themselves
@@ -8928,7 +7272,6 @@ impl Renderer {
             looks: self.look_groups.as_ref(),
         };
         lists.draw(pass, indirect, base, first, count, pulled);
->>>>>>> c666da0c
     }
     fn release_section(&mut self, key: SectionKey) {
         if let Some(s) = self.sections.remove(key) {
@@ -8951,35 +7294,12 @@ impl Renderer {
             self.sorted_indices
                 .release(page, start, u64::from(s.translucent) * 6);
         }
-<<<<<<< HEAD
-        self.arena
-            .release(s.page, s.start, u64::from(s.solid + s.translucent) * 4);
-    }
-    /// Video memory the arena keeps because fragmentation holds its pages
-    /// partly used (a render distance that went down, far tiles that were
-    /// replaced): moves the meshes off the sparsest page, a few MiB a frame,
-    /// and `Arena::trim` returns the page once it is empty. Frames with the
-    /// arena in system memory (video memory full) are slow, so this is what
-    /// keeps the terrain in video memory.
-    fn compact_arena(&mut self) {
-        // Copied per frame: a page empties over a few frames, with no hitch.
-        // Mobile GPUs share LPDDR bandwidth with smaller 8-32 MiB arena pages,
-        // so cap per-frame compaction to avoid stalls while walking between chunks.
-        const BUDGET: u64 = if cfg!(target_os = "android") {
-            4 << 20
-        } else {
-            32 << 20
-        };
-        if self.arena.closing().is_none()
-            && let Some(page) = self.arena.sparsest()
-=======
         let (main, translucent) = s.vertex_ranges(self.translucent_arena.is_some());
         if let Some((page, start, vertices)) = main {
             self.arena.release(page, start, vertices);
         }
         if let (Some(arena), Some((page, start, vertices))) =
             (&mut self.translucent_arena, translucent)
->>>>>>> c666da0c
         {
             arena.release(page, start, vertices);
         }
@@ -9973,35 +8293,11 @@ impl Renderer {
             horizon_hdr::set_metadata(&self.device, surface, peak, black);
         }
     }
-<<<<<<< HEAD
-    /// The swapchain's configuration: `config` (what every pipeline draws in), or
-    /// HDR10 or scRGB while HDR output is on.
-    fn surface_config(&self) -> wgpu::SurfaceConfiguration {
-        let mut config = self.config.clone();
-        let max_dim = self.device.limits().max_texture_dimension_2d.max(1);
-        #[cfg(target_os = "android")]
-        if self.offscreen.is_none() {
-            let physical = self.window.outer_size();
-            config.width = physical.width.clamp(1, max_dim);
-            config.height = physical.height.clamp(1, max_dim);
-        }
-        #[cfg(not(target_os = "android"))]
-        {
-            config.width = config.width.clamp(1, max_dim);
-            config.height = config.height.clamp(1, max_dim);
-        }
-        if let Some(hdr) = &self.hdr {
-            config.format = hdr.output.format();
-            config.view_formats = vec![hdr.output.format()];
-            config.color_space = hdr.output.color_space();
-            config.usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
-=======
     /// This renderer's output as applied, with what its destination offers and reports.
     pub fn output(&self) -> output::EffectiveOutput {
         output::EffectiveOutput {
             msaa: self.msaa_offered(),
             ..self.output_with_rays()
->>>>>>> c666da0c
         }
     }
     /// What this renderer's display last reported: a renderer made again for the window
@@ -10025,25 +8321,6 @@ impl Renderer {
     /// Whether HDR output is on: the setting, where the display offers it.
     pub fn hdr_on(&self) -> bool {
         self.output.hdr_on()
-    }
-    /// Returns a surface configuration only when the underlying window has a non-zero
-    /// drawable extent, clamped to `max_texture_dimension_2d`.
-    fn drawable_surface_config(&self) -> Option<wgpu::SurfaceConfiguration> {
-        let max_dim = self.device.limits().max_texture_dimension_2d;
-        #[cfg(target_os = "android")]
-        let [width, height] = if self.offscreen.is_none() {
-            let physical = self.window.outer_size();
-            clamped_surface_extent(physical.width, physical.height, max_dim)?
-        } else {
-            clamped_surface_extent(self.config.width, self.config.height, max_dim)?
-        };
-        #[cfg(not(target_os = "android"))]
-        let [width, height] =
-            clamped_surface_extent(self.config.width, self.config.height, max_dim)?;
-        let mut config = self.surface_config();
-        config.width = width;
-        config.height = height;
-        Some(config)
     }
     /// The F3 screen's HDR line while the setting is on: the swapchain HDR presents to with
     /// its paper white and peak, or that the surface offers none.
@@ -10190,10 +8467,6 @@ impl Renderer {
         self.world_post.taa = taa;
         self.world_post.upscale = if taa { upscale.clamp(1.0, 4.0) } else { 1.0 };
     }
-    pub fn world_render_size(&self) -> [u32; 2] {
-        [self.config.width, self.config.height]
-            .map(|v| ((v as f32 * self.world_post.scale).round() as u32).clamp(1, 8192))
-    }
     /// Runs `post` over the world from now on (`None`: no pack), for the dimension `dimension`;
     /// `block_ids` gives each source state its model and fluid material ids (two values
     /// per state); emission and ownership come from the mesher's quad records.
@@ -10272,40 +8545,6 @@ impl Renderer {
             )
             .map(|p| p.with_attribute_ids(|| block_ids.to_vec()))
         });
-<<<<<<< HEAD
-        self.install_built_shader_pack(dimension, post)
-    }
-
-    /// Captures the cloneable GPU handles needed to build `pack_post::PackPost` on a background
-    /// worker thread on Android so `vkCreateGraphicsPipelines` never stalls `android_main`.
-    pub fn shader_pack_build_context(&self) -> ShaderPackBuildContext {
-        ShaderPackBuildContext {
-            device: self.device.clone(),
-            queue: self.queue.clone(),
-            adapter: self.adapter.clone(),
-            screen_format: self.config.format.remove_srgb_suffix(),
-            atlas: self.pack_atlas.as_ref().map(|a| (a.view.clone(), a.size())),
-            lightmap: self.lightmap_view.clone(),
-            flat_layout: self.flat.as_ref().map(|f| f.draw_layout.clone()),
-            pack_terrain_flat: self.pack_terrain_flat,
-            celestial: self
-                .hud
-                .atlas_texture
-                .as_ref()
-                .map(|t| t.create_view(&Default::default())),
-            clouds: self.cloud_bindings.clone(),
-        }
-    }
-
-    /// Installs a `PackPost` built on a background worker thread.
-    pub fn install_built_shader_pack(
-        &mut self,
-        dimension: i32,
-        post: Option<pack_post::PackPost>,
-    ) -> Option<(Vec<String>, Vec<String>)> {
-        if post.is_none() {
-            self.pack_atlas = None;
-=======
         self.retire_pack_loading();
         self.install_shader_pack(dimension, post.transpose())
     }
@@ -10332,7 +8571,6 @@ impl Renderer {
             // A pack built on its own thread, or before the option changed, starts with the
             // atlas sampler the player's anisotropic filtering asks for (#23294).
             post.set_texture_filtering(&self.device, self.texture_filtering, self.max_anisotropy);
->>>>>>> c666da0c
         }
         let report = post.as_ref().map(|p| {
             let programs = p.programs().into_iter().map(str::to_owned).collect();
@@ -10703,13 +8941,6 @@ impl Renderer {
         if self.external.is_none() {
             self.world_held = false;
         }
-    }
-    /// Whether the loaded `shaders/` pack has at least one active pass.
-    pub fn has_active_shader_pack(&self) -> bool {
-        self.pack_post
-            .as_ref()
-            .and_then(|(_, p)| p.as_ref())
-            .is_some_and(pack_post::PackPost::has_any_pass)
     }
     /// Drops the running shader pack, of either kind.
     pub fn drop_shader_packs(&mut self) {
@@ -11106,87 +9337,6 @@ impl Renderer {
         }
     }
 
-<<<<<<< HEAD
-    fn pack_terrain_inputs(&mut self) -> Option<horizon_shaders::GbuffersInputs> {
-        if self.pack_atlas.is_none() {
-            let mut encoder = self.device.create_command_encoder(&Default::default());
-            let layers = self
-                .sprite_textures
-                .iter()
-                .map(|t| t.depth_or_array_layers())
-                .sum();
-            self.pack_atlas = pack_atlas::PackAtlas::new(
-                &self.device,
-                &mut encoder,
-                &self.sprite_textures,
-                self.sprite_split,
-                layers,
-                self.sprite_textures[0].width(),
-            );
-            self.queue.submit([encoder.finish()]);
-        }
-        // Flat draws whenever the device has them (`render` keeps them on with a pack).
-        self.pack_terrain_flat = self.flat.is_some() && self.flat_on;
-        let vertex_storage = self
-            .adapter
-            .get_downlevel_capabilities()
-            .flags
-            .contains(wgpu::DownlevelFlags::VERTEX_STORAGE)
-            && !std::env::var("HORIZON_SHADER_PACK_WITHOUT")
-                .unwrap_or_default()
-                .split(',')
-                .any(|w| w.trim() == "vertex-storage");
-        Some(self.pack_atlas.as_ref()?.terrain_inputs_with_ids(
-            self.pack_terrain_flat,
-            self.pack_terrain_flat || vertex_storage,
-        ))
-    }
-    /// Times the shader pack's passes on the GPU while `on` (the F3 overlay is open), or always
-    /// with `HORIZON_SHADER_PACK_TIMING`.
-    /// Additional GPU scopes for opt-in Android reports; ordinary frames add no queries.
-    pub fn set_detailed_gpu_timing(&mut self, on: bool) {
-        if self.gpu_stages_enabled == on {
-            return;
-        }
-        self.gpu_stages_enabled = on;
-        self.gpu_stages = on
-            .then(|| frame_timing::FrameTiming::new(&self.device, &self.queue))
-            .flatten();
-    }
-    pub fn gpu_stage_distributions(&self) -> Vec<(&'static str, f32, f32, f32, usize)> {
-        self.gpu_stages
-            .as_ref()
-            .map(|s| s.distributions())
-            .unwrap_or_default()
-    }
-    pub fn gpu_stage_times(&self) -> Vec<(&'static str, f32, f32, usize)> {
-        self.gpu_stages
-            .as_ref()
-            .map(frame_timing::FrameTiming::summaries)
-            .unwrap_or_default()
-    }
-    pub fn set_pass_timing(&mut self, on: bool) {
-        self.pass_timing = on || pack_timing::PassTiming::logging();
-    }
-    /// The running shader pack's timer, of either kind.
-    fn pass_timer<'a>(
-        pack: &'a mut Option<(i32, Option<pack_post::PackPost>)>,
-        native: &'a mut Option<native_pack::NativePack>,
-    ) -> Option<&'a mut Option<pack_timing::PassTiming>> {
-        match (pack, native) {
-            (Some((_, Some(post))), _) => Some(&mut post.timing),
-            (_, Some(native)) => Some(&mut native.timing),
-            _ => None,
-        }
-    }
-    /// Each pass of the running shader pack with its median GPU time in milliseconds, while
-    /// they are timed (`set_pass_timing`).
-    pub fn shader_pass_times(&self) -> Vec<(String, f32)> {
-        let timer = match (&self.pack_post, &self.native) {
-            (Some((_, Some(post))), _) => post.timing.as_ref(),
-            (_, Some(native)) => native.timing.as_ref(),
-            _ => None,
-=======
     fn pack_terrain_inputs(
         &mut self,
     ) -> std::result::Result<Option<horizon_shaders::GbuffersInputs>, pack_post::Refused> {
@@ -11201,7 +9351,6 @@ impl Renderer {
             flat,
             mip_option: self.mipmap_option,
             anisotropy_bit,
->>>>>>> c666da0c
         };
         // The queue first waits for the frame on the submit thread, so the device can be
         // waited for.
@@ -11256,13 +9405,7 @@ impl Renderer {
     /// its sampler follows the change, and the pack reloads when its stitched atlas's padding
     /// for the anisotropy changes.
     pub fn set_texture_filtering(&mut self, filtering: i32, bit: i32) {
-        // Mobile TBDR GPUs (e.g. Mali-G52) stall heavily on 9-tap RGSS across
-        // overlapping foliage layers; use standard mipmapped sampling there.
-        let filtering = if cfg!(target_os = "android") && filtering == 1 {
-            0
-        } else {
-            filtering.clamp(0, 2) as u32
-        };
+        let filtering = filtering.clamp(0, 2) as u32;
         let anisotropy = if filtering == 2 {
             sampler_anisotropy(bit)
         } else {
@@ -12100,31 +10243,15 @@ impl Renderer {
                 return self.refuse(NotDrawn::NoRoom);
             }
         }
-        #[cfg(target_os = "android")]
-        {
-            let _ = self.device.poll(wgpu::PollType::Poll);
-            let max_in_flight = if self.pack_post.as_ref().is_some_and(|p| p.1.is_some())
-                || self.native.is_some()
-            {
-                1
-            } else {
-                2
-            };
-            while self.in_flight.len() > max_in_flight {
-                let index = self.in_flight.pop_front();
-                let _ = self.device.poll(wgpu::PollType::Wait {
-                    submission_index: index,
-                    timeout: Some(std::time::Duration::from_millis(8)),
-                });
-            }
-        }
         let started = Instant::now();
         if self.first_frame == FirstFrame::Acquire {
             // Once: a minimized window acquires nothing for a while.
             startup_step(format_args!("acquiring the first frame"));
             self.first_frame = FirstFrame::Submit;
         }
-        if self.surface_unconfigured && self.surface.is_some() {
+        if self.surface_unconfigured
+            && let Some(surface) = &self.surface
+        {
             // Acquiring from it would panic: configure it again, or skip the
             // frame. A lost device never configures it.
             if self.device_lost.load(std::sync::atomic::Ordering::Relaxed) {
@@ -12143,6 +10270,7 @@ impl Renderer {
             {
                 return self.refuse(NotDrawn::Unconfigured);
             }
+            self.surface_unconfigured = false;
         }
         laps.lap("r_prepare");
         // Frame generation: its present thread acquires and presents, this frame draws
@@ -12255,29 +10383,12 @@ impl Renderer {
         let (surface_frame, reconfigure) = match acquired {
             None => (None, false),
             Some(wgpu::CurrentSurfaceTexture::Success(f)) => (Some(f), false),
-<<<<<<< HEAD
-            Some(wgpu::CurrentSurfaceTexture::Suboptimal(f)) => {
-                #[cfg(target_os = "android")]
-                let reconfigure = {
-                    let p = self.window.outer_size();
-                    let max_dim = self.device.limits().max_texture_dimension_2d;
-                    clamped_surface_extent(p.width, p.height, max_dim)
-                        .is_some_and(|expected| [f.texture.width(), f.texture.height()] != expected)
-                };
-                #[cfg(not(target_os = "android"))]
-                let reconfigure = true;
-                (Some(f), reconfigure)
-            }
-            Some(wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded) => {
-                return Ok(false);
-=======
             Some(wgpu::CurrentSurfaceTexture::Suboptimal(f)) => (Some(f), true),
             Some(wgpu::CurrentSurfaceTexture::Timeout) => {
                 return self.refuse(NotDrawn::AcquireTimeout);
             }
             Some(wgpu::CurrentSurfaceTexture::Occluded) => {
                 return self.refuse(NotDrawn::Occluded);
->>>>>>> c666da0c
             }
             Some(wgpu::CurrentSurfaceTexture::Outdated) => {
                 self.configure_surface();
@@ -12314,65 +10425,10 @@ impl Renderer {
         // once.
         let backstop = checks.is_none().then(|| GpuChecks::push(&self.device));
         let size = [self.config.width, self.config.height];
-        #[cfg(target_os = "android")]
-        let scaled_presentation = surface_frame.as_ref().is_some_and(|f| {
-            let physical = [f.texture.width(), f.texture.height()];
-            physical != size
-                || winit::platform::android::native_content_rect(physical)
-                    != [0, 0, physical[0], physical[1]]
-        });
-        #[cfg(not(target_os = "android"))]
-        let scaled_presentation = false;
         let target_texture = match (&surface_frame, &mut self.hdr) {
             (_, Some(hdr)) => hdr.frame(&self.device, size),
             _ if let Some((real, _)) = &fg_frames => self
                 .readback
-<<<<<<< HEAD
-                .target(
-                    &self.device,
-                    &f.texture,
-                    self.screenshot.is_some() && !scaled_presentation,
-                )
-                .unwrap_or_else(|| f.texture.clone()),
-            (None, _) => self.offscreen.clone().ok_or("no offscreen target")?,
-        };
-        #[cfg(target_os = "android")]
-        let target_texture = if self.hdr.is_none() && scaled_presentation {
-            self.frame_scale
-                .get_or_insert_with(|| {
-                    frame_scale::FrameScale::new(
-                        &self.device,
-                        self.config.format.remove_srgb_suffix(),
-                    )
-                })
-                .frame(&self.device, size)
-        } else {
-            self.frame_scale = None;
-            target_texture
-        };
-        // One command buffer for the frame, after the section copies staged
-        // since the last one: Metal commits every command buffer wgpu-core
-        // makes (one per run of copies and two per pass) on its own.
-        let section_copies = self.section_copies.take();
-        let has_section_copies = section_copies.is_some();
-        let mut encoder = section_copies.unwrap_or_else(|| {
-            self.device
-                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                    label: Some("Horizon frame"),
-                })
-        });
-        let menu_blur = frame.menu_blur.filter(|radius| {
-            (*radius > 0.0 || frame.menu_blur_cache)
-                && self.config.usage.contains(wgpu::TextureUsages::COPY_SRC)
-        });
-        if menu_blur.is_none() {
-            self.invalidate_menu_blur();
-        }
-        if frame.menu_blur_cache
-            && self.screenshot.is_none()
-            && menu_blur.is_some_and(|r| self.has_cached_menu_blur(r))
-        {
-=======
                 .target(&self.device, real, self.output.frame.format, false)
                 .unwrap_or_else(|| real.clone()),
             // A screenshot of a swapchain without COPY_SRC (OpenGL), and a float frame
@@ -12437,94 +10493,11 @@ impl Renderer {
         if frame.gui_only {
             self.frame_serial += 1;
             self.show_stats(self.frame_serial, [0; 3]);
->>>>>>> c666da0c
             self.hud.prepare(
                 &self.device,
                 &mut self.uploads,
                 &mut encoder,
                 frame.hud,
-<<<<<<< HEAD
-                [self.config.width, self.config.height],
-            );
-            let view_target = target_texture.create_view(&wgpu::TextureViewDescriptor {
-                format: Some(self.config.format.remove_srgb_suffix()),
-                ..Default::default()
-            });
-            if let Some(blur) = &self.menu_blur {
-                let _ = blur.blit_cached(&self.queue, &mut encoder, &view_target);
-            }
-            let blur_at = frame.hud.blur_at;
-            self.hud.draw_range(
-                &mut encoder,
-                &view_target,
-                &self.depth,
-                frame.hud,
-                [self.config.width, self.config.height],
-                blur_at..frame.hud.vertices.len() as u32,
-            );
-            self.uploads.finish(&encoder);
-            if has_section_copies {
-                self.section_copy_bytes = 0;
-                self.section_uploads.finish(&encoder);
-            }
-            if let Some(f) = &surface_frame {
-                self.readback
-                    .present(&self.device, &mut encoder, &f.texture);
-            }
-            if let (Some(hdr), Some(f)) = (&self.hdr, &surface_frame) {
-                hdr.present(&self.queue, &mut encoder, &f.texture, !frame.title);
-            }
-            #[cfg(target_os = "android")]
-            if let (Some(scale), Some(frame)) = (&self.frame_scale, &surface_frame) {
-                scale.present(&mut encoder, &frame.texture);
-            }
-            #[cfg(target_os = "android")]
-            if self.config.alpha_mode != wgpu::CompositeAlphaMode::Opaque
-                && let Some(surface) = &surface_frame
-            {
-                let format = self.surface_config().format.remove_srgb_suffix();
-                let output = self
-                    .opaque_output
-                    .get_or_insert_with(|| opaque_output::OpaqueOutput::new(&self.device, format));
-                if output.format != format {
-                    *output = opaque_output::OpaqueOutput::new(&self.device, format);
-                }
-                output.present(&mut encoder, &surface.texture);
-            }
-            let commands = crate::spans::time("encode", || encoder.finish());
-            let submission = crate::spans::time("submit", || self.queue.submit([commands]));
-            let present = Instant::now();
-            if let Some(surface_frame) = surface_frame {
-                #[cfg(target_os = "android")]
-                self.in_flight.push_back(submission);
-                if self.config.present_mode == wgpu::PresentMode::Fifo {
-                    self.window.pre_present_notify();
-                }
-                self.queue.present(surface_frame);
-                if reconfigure {
-                    self.configure_surface();
-                }
-            } else {
-                self.in_flight.push_back(submission);
-                if !self.paced_elsewhere {
-                    self.wait_in_flight();
-                }
-            }
-            self.last_wait += present.elapsed();
-            self.last_encode = started.elapsed().saturating_sub(self.last_wait);
-            return Ok(true);
-        }
-        #[cfg(target_os = "android")]
-        if let Some(timer) = &mut self.gpu_timer {
-            timer.begin(&mut encoder);
-        }
-        if let Some(stages) = &mut self.gpu_stages {
-            stages.begin_prepare(&mut encoder);
-        }
-        if self.animated_textures {
-            self.hud
-                .animate_sprites(&mut self.uploads, &mut encoder, frame.ticks);
-=======
                 size,
             );
             if let Some(timer) = &mut self.gpu_timer {
@@ -12576,7 +10549,6 @@ impl Renderer {
                 laps,
                 world: None,
             });
->>>>>>> c666da0c
         }
         self.update_lightmap(
             &mut encoder,
@@ -12888,16 +10860,6 @@ impl Renderer {
             .zip(eye)
             .map(|(plane, eye)| 2.0 * (plane - frame.camera.y as f32) - eye.y);
         let culling = !frame.title && frame.cave_culling;
-        // Sections wholly inside distance fog are not drawn (`fog_culled_radius`).
-        let own_fog = !fog_is_only_cover(FogCullCover::from_frame(
-            frame,
-            !self.lods.is_empty() || !self.lod_cutout.is_empty() || !self.lod_leaving.is_empty(),
-            self.native.is_some() || self.pack_post.is_some(),
-        ));
-        let visible_radius = fog_culled_radius(frame.detail_distance, frame.fog.as_ref(), own_fog);
-        // The occlusion search keeps the full radius: its graph answers `false` beyond the
-        // radius it searched, so a radius that follows the fog would hide sections for the
-        // frames a new search takes whenever the fog widens.
         if culling {
             crate::spans::time("occlusion", || {
                 self.start_occlusion(camera, frame.detail_distance)
@@ -13612,44 +11574,6 @@ impl Renderer {
                     }
                 }
             }
-        } else {
-            for (i, v) in visible.iter().enumerate() {
-                let s = self.sections.get(v.slot);
-                let first_phase = cull.as_ref().is_none_or(|c| c.first(v.slot));
-                let (draws, pages) = if first_phase {
-                    (&mut self.draws, &mut self.draw_pages)
-                } else {
-                    (&mut self.phase2_draws, &mut self.phase2_pages)
-                };
-                let start = draws.len();
-                let instances = u32::from(first_phase);
-                let mut indices = 0;
-                facing_runs_from(&s.sides, eye, mirror_low, v.origin, |first, quads| {
-                    indices += quads * 6;
-                    let base = s.start as u32 + first * 4;
-                    draws.push([quads * 6, instances, 0, base, i as u32]);
-                    pages.push((s.page, None));
-                });
-                let runs = if first_phase {
-                    &mut self.solid_runs
-                } else {
-                    &mut self.phase2_runs
-                };
-                runs.push(
-                    v.distance,
-                    s.page,
-                    start,
-                    draws.len() - start,
-                    [i as u32, v.slot, indices],
-                );
-                if let Some(c) = &mut cull
-                    && first_phase
-                {
-                    c.drawn(i, v.slot, indices);
-                }
-            }
-            self.solid_runs
-                .regroup(&mut self.draws, &mut self.draw_pages, 0);
         }
         // Phase 2's draws are tested where grouping left them.
         let runs = self
@@ -13805,9 +11729,7 @@ impl Renderer {
         let section_translucent = self.translucent_draws.len();
         for (i, v) in visible_lods.iter().enumerate() {
             let instance = visible.len() + i;
-            let Some(tile) = self.lods.get_mut(&v.key) else {
-                continue;
-            };
+            let tile = self.lods.get_mut(&v.key).expect("visible resident tile");
             let s = tile.drawn_mut();
             if let Some((index_page, index_start)) = s.sorted_indices {
                 any_opaque_translucent |= s.has_opaque_translucent;
@@ -15168,18 +13090,7 @@ impl Renderer {
                     // where vanilla frames draw flat).
                     && !gpu_frame
                     && !self.draws.is_empty()
-<<<<<<< HEAD
-                    // Preserve Android packs' existing terrain/material path.
-                    // Classic terrain/shadow programs explicitly require flat inputs.
-                    && (!cfg!(target_os = "android")
-                        || (self.native.is_none()
-                            && (self.pack_post.is_none()
-                                || pack_terrain
-                                || shadow_view.is_some())))
-                    && (self.drawn_sections >= flat.min_sections
-=======
                     && (listed >= flat.min_sections
->>>>>>> c666da0c
                         || pack_terrain
                         || shadow_view.is_some()) =>
             {
@@ -15408,7 +13319,6 @@ impl Renderer {
             format: Some(target_texture.format().remove_srgb_suffix()),
             ..Default::default()
         });
-        #[cfg(not(target_os = "android"))]
         if let Some(timer) = &mut self.gpu_timer {
             timer.begin(&mut encoder);
         }
@@ -15733,17 +13643,8 @@ impl Renderer {
                 });
                 pass.set_bind_group(0, &self.mirror_group, &[]);
                 if sky_visible && frame.skybox {
-                    match self
-                        .native
-                        .as_ref()
-                        .and_then(|n| Some((n.sky.as_ref()?, &n.frame)))
-                    {
-                        Some((sky, native)) => sky.draw(&mut pass, native),
-                        None => {
-                            pass.set_pipeline(&self.sky);
-                            pass.draw(0..3, 0..1);
-                        }
-                    }
+                    pass.set_pipeline(&self.sky);
+                    pass.draw(0..3, 0..1);
                 }
                 // The solid terrain: phase 1 plus phase 2's mirror copy (above the water plane),
                 // drawn whole before the camera's occlusion test (later, and from the camera).
@@ -16761,6 +14662,7 @@ impl Renderer {
                     pass.set_vertex_buffer(1, gpu.origin_buffer.slice(..));
                     pass.draw_indexed(0..quads * 6, 0, 0..1);
                 }
+                pass.set_bind_group(0, &self.group, &[]);
             }
             if entity_surface.is_some() && prepared {
                 drop(pass);
@@ -16833,20 +14735,15 @@ impl Renderer {
                     text_quads,
                     posed,
                 );
+                pass.set_bind_group(0, &self.group, &[]);
             }
             // FeatureRenderDispatcher.PreparedFrame.executeTranslucent: the shadows
             // come before the translucent items, which then cover them (#7026).
             if shadow_quads > 0 && !oit_on {
                 pass.stage(self.own_timing.as_mut(), "shadows");
                 pass.set_pipeline(&self.shadow_blob_pipeline);
-                if !entity_group_bound {
-                    pass.set_bind_group(0, &self.entity_group, &[]);
-                    entity_group_bound = true;
-                }
-                if !entity_vbo_bound {
-                    pass.set_vertex_buffer(0, self.entity_buffer.slice(..));
-                    entity_vbo_bound = true;
-                }
+                pass.set_bind_group(0, &self.entity_group, &[]);
+                pass.set_vertex_buffer(0, self.entity_buffer.slice(..));
                 pass.draw_indexed(
                     0..shadow_quads * 6,
                     ((base_quads
@@ -16856,6 +14753,7 @@ impl Renderer {
                         * 4) as i32,
                     0..1,
                 );
+                pass.set_bind_group(0, &self.group, &[]);
             }
             if translucent_item_quads > 0 && !oit_on {
                 pass.stage(self.own_timing.as_mut(), "translucent items");
@@ -16972,42 +14870,28 @@ impl Renderer {
             if water_mask_quads > 0 && !oit_on {
                 pass.stage(self.own_timing.as_mut(), "boat water mask");
                 pass.set_pipeline(&self.water_mask_pipeline);
-                if !entity_group_bound {
-                    pass.set_bind_group(0, &self.entity_group, &[]);
-                    entity_group_bound = true;
-                }
-                if !entity_vbo_bound {
-                    pass.set_vertex_buffer(0, self.entity_buffer.slice(..));
-                    entity_vbo_bound = true;
-                }
+                pass.set_bind_group(0, &self.entity_group, &[]);
+                pass.set_vertex_buffer(0, self.entity_buffer.slice(..));
                 pass.draw_indexed(
                     0..water_mask_quads * 6,
                     ((entity_quads + text_quads + crumbling_quads + translucent_crumbling_quads)
                         * 4) as i32,
                     0..1,
                 );
+                pass.set_bind_group(0, &self.group, &[]);
             }
             if !frame.lightning.bolts.is_empty() && !oit_on {
                 pass.stage(self.own_timing.as_mut(), "lightning");
                 pass.set_pipeline(&self.lightning_pipeline);
-                if !entity_group_bound {
-                    pass.set_bind_group(0, &self.entity_group, &[]);
-                    entity_group_bound = true;
-                }
+                pass.set_bind_group(0, &self.entity_group, &[]);
                 self.lightning.draw(&mut pass, &frame.lightning);
                 pass.set_bind_group(0, &self.group, &[]);
             }
             if swirl_quads > 0 && !oit_on {
                 pass.stage(self.own_timing.as_mut(), "energy swirl");
                 pass.set_pipeline(&self.energy_swirl_pipeline);
-                if !entity_group_bound {
-                    pass.set_bind_group(0, &self.entity_group, &[]);
-                    entity_group_bound = true;
-                }
-                if !entity_vbo_bound {
-                    pass.set_vertex_buffer(0, self.entity_buffer.slice(..));
-                    entity_vbo_bound = true;
-                }
+                pass.set_bind_group(0, &self.entity_group, &[]);
+                pass.set_vertex_buffer(0, self.entity_buffer.slice(..));
                 pass.draw_indexed(
                     0..swirl_quads * 6,
                     ((entity_quads
@@ -17018,6 +14902,7 @@ impl Renderer {
                         * 4) as i32,
                     0..1,
                 );
+                pass.set_bind_group(0, &self.group, &[]);
             }
             let additive_targets = entity_batch::AdditiveTargets {
                 entity_group: &self.entity_group,
@@ -17403,7 +15288,7 @@ impl Renderer {
                 pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
             }
             // LevelRenderer.executeTranslucentAfterTerrain: vanilla's
-            // translucent particle layer draws after translucent terrain â€”
+            // translucent particle layer draws after translucent terrain —
             // the quads write depth, so before it they would hide the glass
             // or water behind them.
             if translucent_particle_quads > 0 && !oit_on {
@@ -17608,13 +15493,6 @@ impl Renderer {
                 pass.draw(0..3, 0..1);
                 self.draw_hand(&mut pass, hand_quads, world_quads + additive_quads);
             }
-        }
-        if let Some(stages) = &mut self.gpu_stages {
-            stages.screen(
-                &self.device,
-                &mut encoder,
-                (world_view, self.config.format.remove_srgb_suffix()),
-            );
         }
         if let Some((color, depth)) = &scaled
             && pack_post
@@ -18195,25 +16073,6 @@ impl Renderer {
             }
             (None, _) => {}
         }
-        #[cfg(target_os = "android")]
-        if let (Some(scale), Some(frame)) = (&self.frame_scale, &surface_frame) {
-            scale.present(&mut encoder, &frame.texture);
-        }
-        #[cfg(target_os = "android")]
-        if self.config.alpha_mode != wgpu::CompositeAlphaMode::Opaque
-            && let Some(surface) = &surface_frame
-        {
-            // Sanitize only the final swapchain, after HDR/shader packs/scaling.
-            // Internal emissive markers and every RGB channel remain untouched.
-            let format = self.surface_config().format.remove_srgb_suffix();
-            let output = self
-                .opaque_output
-                .get_or_insert_with(|| opaque_output::OpaqueOutput::new(&self.device, format));
-            if output.format != format {
-                *output = opaque_output::OpaqueOutput::new(&self.device, format);
-            }
-            output.present(&mut encoder, &surface.texture);
-        }
         // With HDR on, a full-frame screenshot gets an HDR10 copy beside it.
         let hdr_readback = readback
             .as_ref()
@@ -18341,18 +16200,6 @@ impl Renderer {
             startup_step(format_args!("submitting the first frame"));
             self.first_frame = FirstFrame::Drawn;
         }
-<<<<<<< HEAD
-        let submission = crate::spans::time("submit", || self.queue.submit([commands]));
-        #[cfg(target_os = "android")]
-        // Reused devices start with FirstFrame::Drawn too; their new renderer
-        // still has a startup marker that must complete after its first submit.
-        if let Some(startup) = self.startup.take() {
-            self.queue
-                .on_submitted_work_done(move || startup.complete());
-        }
-        if let Some(cull) = &mut self.cull {
-            cull.submitted();
-=======
         let submission = crate::spans::time("submit", || {
             self.queue.submit(copies.into_iter().chain([commands]))
         });
@@ -18362,7 +16209,6 @@ impl Renderer {
                 .as_mut()
                 .unwrap()
                 .submitted(submission.clone());
->>>>>>> c666da0c
         }
         if let Some(read) = after.or_else(|| self.after_submit()) {
             read();
@@ -18455,8 +16301,6 @@ impl Renderer {
             if first_frame {
                 startup_step(format_args!("presenting the first frame"));
             }
-            #[cfg(target_os = "android")]
-            self.in_flight.push_back(submission);
             self.queue.present(surface_frame);
             if self.hdr.is_some()
                 && let Some(marker) = self.hdr_marker.take()
@@ -19595,16 +17439,6 @@ mod tests {
         assert!(f > 3.7, "{f}");
     }
     #[test]
-    fn instance_buffers_omit_storage_when_the_device_has_no_storage_bindings() {
-        use super::instance_buffer_usage;
-        let legacy = instance_buffer_usage(&wgpu::Limits::downlevel_webgl2_defaults());
-        assert!(legacy.contains(wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST));
-        assert!(!legacy.contains(wgpu::BufferUsages::STORAGE));
-        assert!(
-            instance_buffer_usage(&wgpu::Limits::default()).contains(wgpu::BufferUsages::STORAGE)
-        );
-    }
-    #[test]
     fn drawable_size_skips_minimized_and_oversized_windows() {
         use super::drawable_size;
         assert!(drawable_size(1280, 720, 8192));
@@ -19931,368 +17765,7 @@ mod tests {
         assert!(!is_software(wgpu::DeviceType::VirtualGpu));
     }
     #[test]
-<<<<<<< HEAD
-    fn powervr_and_android_fallback_chains_cover_legacy_gpus() {
-        use super::{
-            GraphicsApi, backend_order, is_conservative_mobile_adapter, is_powervr_adapter,
-        };
-        assert!(is_powervr_adapter("PowerVR Rogue GE8320", 0x1010, "imgtec"));
-        assert!(is_powervr_adapter("PowerVR GM9446", 0, "pvr"));
-        assert!(is_powervr_adapter("PowerVR DXT-48-1536", 0, ""));
-        assert!(is_powervr_adapter("IMG CXT-48-1536", 0, ""));
-        assert!(is_powervr_adapter("IMG A-Series AXM", 0, ""));
-        assert!(is_conservative_mobile_adapter("PowerVR Rogue GE8320", 0x1010, "imgtec"));
-        assert!(is_conservative_mobile_adapter("Mali-400 MP", 0x13b5, "ARM"));
-        assert!(is_conservative_mobile_adapter("Mali-450 MP", 0x13b5, "ARM"));
-        assert!(is_conservative_mobile_adapter("Mali-T830", 0x13b5, "ARM"));
-        assert!(is_conservative_mobile_adapter("Unisoc T606", 0, "unisoc"));
-        assert!(is_conservative_mobile_adapter("SC9863A GPU", 0, "sprd"));
-        // Capable Vulkan 1.1+ mobile GPUs must NOT be clamped to compat/downlevel mode.
-        assert!(!is_conservative_mobile_adapter("Mali-G52 MC2", 0x13b5, "ARM"));
-        assert!(!is_conservative_mobile_adapter("Mali-G51 MP4", 0x13b5, "ARM"));
-        assert!(!is_conservative_mobile_adapter("Mali-G31", 0x13b5, "ARM"));
-        assert!(!is_conservative_mobile_adapter("Mali-G57 MC2", 0x13b5, "ARM"));
-        assert!(!is_conservative_mobile_adapter("Mali-G68 MC4", 0x13b5, "ARM"));
-        assert!(!is_conservative_mobile_adapter("Mali-G76 MC4", 0x13b5, "ARM"));
-        assert!(!is_conservative_mobile_adapter("Mali-G78 MP14", 0x13b5, "ARM"));
-        assert!(!is_conservative_mobile_adapter("Adreno (TM) 750", 0x5143, "Qualcomm"));
-        assert_eq!(
-            backend_order(GraphicsApi::Auto, "android", false),
-            [wgpu::Backends::VULKAN, wgpu::Backends::GL]
-        );
-        assert_eq!(
-            backend_order(GraphicsApi::Vulkan, "android", false),
-            [wgpu::Backends::VULKAN, wgpu::Backends::GL]
-        );
-        assert_eq!(
-            backend_order(GraphicsApi::OpenGl, "android", false),
-            [wgpu::Backends::GL]
-        );
-    }
-
-    #[test]
-    fn powervr_adapter_detection() {
-        use super::is_powervr_adapter;
-        assert!(is_powervr_adapter("IMG BXM-8-256", 0x1010, "PowerVR DDK"));
-        assert!(is_powervr_adapter(
-            "PowerVR Rogue GE8320",
-            0x1010,
-            "vulkan.powervr.so"
-        ));
-        assert!(is_powervr_adapter("B-Series BXM", 0, ""));
-        assert!(is_powervr_adapter("IMG GT7400", 0, ""));
-        assert!(!is_powervr_adapter(
-            "Qualcomm Adreno 710",
-            0x5143,
-            "Qualcomm driver"
-        ));
-        assert!(!is_powervr_adapter("Mali-G57 MC2", 0x13b5, "ARM"));
-    }
-
-    #[test]
-    fn powervr_compat_limits_strictly_clamp_against_legacy_and_32bit_adapters() {
-        use super::{SPRITE_SPLIT, mobile_compat_limits, mobile_compat_limits_for_arch};
-
-        // Legacy GLES 3.0 adapter with stricter limits than downlevel_webgl2_defaults()
-        // (e.g. PowerVR GE8320 / Unisoc SC9863A on 32-bit Android).
-        let tiny_gles = wgpu::Limits {
-            max_texture_dimension_1d: 2048,
-            max_texture_dimension_2d: 2048,
-            max_texture_dimension_3d: 256,
-            max_texture_array_layers: 512,
-            max_uniform_buffers_per_shader_stage: 8,
-            max_sampled_textures_per_shader_stage: 12,
-            max_samplers_per_shader_stage: 12,
-            max_storage_buffers_per_shader_stage: 0,
-            max_storage_textures_per_shader_stage: 0,
-            max_storage_buffer_binding_size: 0,
-            max_buffer_size: 64 << 20,
-            min_uniform_buffer_offset_alignment: 512,
-            min_storage_buffer_offset_alignment: 512,
-            max_inter_stage_shader_variables: 12,
-            max_color_attachments: 4,
-            ..wgpu::Limits::downlevel_webgl2_defaults()
-        };
-        let clamped_gles = mobile_compat_limits_for_arch(&tiny_gles, true, true);
-        assert!(
-            clamped_gles.check_limits(&tiny_gles),
-            "clamped GLES limits must never exceed adapter limits"
-        );
-        assert_eq!(clamped_gles.max_texture_array_layers, 512);
-        assert_eq!(clamped_gles.max_buffer_size, 64 << 20);
-        assert_eq!(clamped_gles.min_uniform_buffer_offset_alignment, 512);
-        assert_eq!(clamped_gles.max_uniform_buffers_per_shader_stage, 8);
-        assert_eq!(clamped_gles.max_inter_stage_shader_variables, 12);
-
-        // Mali-G52 (Helio G85) Vulkan compat: preserves up to SPRITE_SPLIT layers,
-        // clamps 32-bit buffer/storage ceilings cleanly.
-        let mali_g52 = wgpu::Limits {
-            max_texture_dimension_2d: 8192,
-            max_texture_array_layers: 2048,
-            max_buffer_size: 512 << 20,
-            max_storage_buffer_binding_size: 128 << 20,
-            min_uniform_buffer_offset_alignment: 64,
-            ..wgpu::Limits::defaults()
-        };
-        let clamped_32 = mobile_compat_limits_for_arch(&mali_g52, false, true);
-        assert!(clamped_32.check_limits(&mali_g52));
-        assert_eq!(clamped_32.max_texture_array_layers, SPRITE_SPLIT);
-        assert_eq!(clamped_32.max_buffer_size, 128 << 20);
-        assert_eq!(clamped_32.max_storage_buffer_binding_size, 64 << 20);
-        assert!(clamped_32.min_uniform_buffer_offset_alignment >= 256);
-
-        let clamped_64 = mobile_compat_limits_for_arch(&mali_g52, false, false);
-        assert!(clamped_64.check_limits(&mali_g52));
-        assert_eq!(clamped_64.max_texture_array_layers, SPRITE_SPLIT);
-        assert_eq!(clamped_64.max_buffer_size, 256 << 20);
-
-        // Adapter with > SPRITE_SPLIT layers still caps to SPRITE_SPLIT in compat mode.
-        let huge = wgpu::Limits {
-            max_texture_array_layers: 8192,
-            ..wgpu::Limits::defaults()
-        };
-        let clamped_huge = mobile_compat_limits(&huge, false);
-        assert!(clamped_huge.check_limits(&huge));
-        assert_eq!(clamped_huge.max_texture_array_layers, SPRITE_SPLIT);
-    }
-
-    #[test]
-    fn powervr_and_conservative_mobile_clamp_optional_device_features() {
-        use super::requested_device_features;
-
-        let all = wgpu::Features::TIMESTAMP_QUERY
-            | wgpu::Features::SHADER_EARLY_DEPTH_TEST
-            | wgpu::Features::FLOAT32_BLENDABLE
-            | wgpu::Features::INDIRECT_FIRST_INSTANCE
-            | wgpu::Features::MAPPABLE_PRIMARY_BUFFERS
-            | wgpu::Features::SUBGROUP
-            | wgpu::Features::TEXTURE_ATOMIC
-            | wgpu::Features::VERTEX_WRITABLE_STORAGE
-            | wgpu::Features::CLEAR_TEXTURE;
-
-        // Conservative mobile (PowerVR / Mali-G52 / Unisoc), compatibility mode, and mobile GLES
-        // must request zero optional extensions.
-        assert_eq!(
-            requested_device_features(
-                all,
-                true,
-                false,
-                true,
-                false,
-                wgpu::Features::TIMESTAMP_QUERY,
-                wgpu::Features::SHADER_EARLY_DEPTH_TEST,
-                wgpu::Features::FLOAT32_BLENDABLE,
-            ),
-            wgpu::Features::empty()
-        );
-        assert_eq!(
-            requested_device_features(
-                all,
-                true,
-                true,
-                false,
-                false,
-                wgpu::Features::TIMESTAMP_QUERY,
-                wgpu::Features::SHADER_EARLY_DEPTH_TEST,
-                wgpu::Features::FLOAT32_BLENDABLE,
-            ),
-            wgpu::Features::empty()
-        );
-        assert_eq!(
-            requested_device_features(
-                all,
-                true,
-                false,
-                false,
-                true,
-                wgpu::Features::TIMESTAMP_QUERY,
-                wgpu::Features::SHADER_EARLY_DEPTH_TEST,
-                wgpu::Features::FLOAT32_BLENDABLE,
-            ),
-            wgpu::Features::empty()
-        );
-
-        // Capable Vulkan 1.1+ Android GPUs (Mali-G52/G57/G68/G76, Adreno) keep
-        // INDIRECT_FIRST_INSTANCE for GPU multi-draw batching and shader features, while
-        // omitting desktop-only TIMESTAMP_QUERY, CULL, and MAPPABLE_PRIMARY_BUFFERS.
-        let modern_android = requested_device_features(
-            all,
-            true,
-            false,
-            false,
-            false,
-            wgpu::Features::TIMESTAMP_QUERY,
-            wgpu::Features::SHADER_EARLY_DEPTH_TEST,
-            wgpu::Features::FLOAT32_BLENDABLE,
-        );
-        assert!(!modern_android.contains(wgpu::Features::TIMESTAMP_QUERY));
-        assert!(!modern_android.contains(wgpu::Features::SHADER_EARLY_DEPTH_TEST));
-        assert!(modern_android.contains(wgpu::Features::INDIRECT_FIRST_INSTANCE));
-        assert!(!modern_android.contains(wgpu::Features::MAPPABLE_PRIMARY_BUFFERS));
-        assert!(modern_android.contains(wgpu::Features::FLOAT32_BLENDABLE));
-
-        // Desktop keeps full features.
-        let desktop = requested_device_features(
-            all,
-            false,
-            false,
-            false,
-            false,
-            wgpu::Features::TIMESTAMP_QUERY,
-            wgpu::Features::SHADER_EARLY_DEPTH_TEST,
-            wgpu::Features::FLOAT32_BLENDABLE,
-        );
-        assert!(desktop.contains(wgpu::Features::TIMESTAMP_QUERY));
-        assert!(desktop.contains(wgpu::Features::INDIRECT_FIRST_INSTANCE));
-        assert!(desktop.contains(wgpu::Features::MAPPABLE_PRIMARY_BUFFERS));
-    }
-
-    #[test]
-    fn mobile_vulkan_enables_indirect_multi_draw_and_gates_legacy_gpus() {
-        use super::multi_draw_enabled;
-
-        let indirect_feat = wgpu::Features::INDIRECT_FIRST_INSTANCE;
-        let indirect_flag = wgpu::DownlevelFlags::INDIRECT_EXECUTION;
-
-        // Capable Vulkan 1.1+ mobile GPU (e.g. Mali-G52 / Adreno) with gpu_batching=true.
-        assert!(multi_draw_enabled(
-            indirect_feat,
-            indirect_flag,
-            true,
-            true,
-            false,
-            false,
-            false,
-        ));
-        // Respects gpu_batching=false on mobile.
-        assert!(!multi_draw_enabled(
-            indirect_feat,
-            indirect_flag,
-            true,
-            false,
-            false,
-            false,
-            false,
-        ));
-        // Gated off on compatibility mode, legacy conservative GPUs, and GLES.
-        assert!(!multi_draw_enabled(
-            indirect_feat,
-            indirect_flag,
-            true,
-            true,
-            true,
-            false,
-            false,
-        ));
-        assert!(!multi_draw_enabled(
-            indirect_feat,
-            indirect_flag,
-            true,
-            true,
-            false,
-            true,
-            false,
-        ));
-        assert!(!multi_draw_enabled(
-            indirect_feat,
-            indirect_flag,
-            true,
-            true,
-            false,
-            false,
-            true,
-        ));
-        // Disabled if hardware lacks INDIRECT_FIRST_INSTANCE or INDIRECT_EXECUTION.
-        assert!(!multi_draw_enabled(
-            wgpu::Features::empty(),
-            indirect_flag,
-            true,
-            true,
-            false,
-            false,
-            false,
-        ));
-        assert!(!multi_draw_enabled(
-            indirect_feat,
-            wgpu::DownlevelFlags::empty(),
-            true,
-            true,
-            false,
-            false,
-            false,
-        ));
-        // Desktop ignores mobile flags and follows hardware capability.
-        assert!(multi_draw_enabled(
-            indirect_feat,
-            indirect_flag,
-            false,
-            false,
-            false,
-            false,
-            false,
-        ));
-    }
-
-    #[test]
-    fn fill_outline_lines_matches_outline_vertices_and_reuses_scratch() {
-        use super::{fill_outline_lines, outline_vertices};
-
-        let edges = [
-            [10.0, 64.0, -5.0, 11.0, 64.0, -5.0],
-            [11.0, 64.0, -5.0, 11.0, 65.0, -5.0],
-        ];
-        let camera = glam::DVec3::new(9.5, 64.25, -4.75);
-        let expected_verts = outline_vertices(&edges, camera);
-
-        let mut scratch = Vec::new();
-        fill_outline_lines(&mut scratch, &edges, camera, 2.5, true);
-        assert_eq!(scratch.len(), 4);
-        let cap = scratch.capacity();
-        let ptr = scratch.as_ptr();
-        for (i, v) in expected_verts.iter().enumerate() {
-            assert_eq!(&scratch[i][..6], v);
-            assert_eq!(scratch[i][6].to_bits(), 0xff00_0000);
-            assert_eq!(scratch[i][7], 7.0);
-            assert_eq!(&scratch[i + 2][..6], v);
-            assert_eq!(scratch[i + 2][6].to_bits(), 0xff57_ffe1);
-            assert_eq!(scratch[i + 2][7], 2.5);
-        }
-
-        // Standard mode reuses the same backing buffer without reallocating.
-        fill_outline_lines(&mut scratch, &edges, camera, 2.5, false);
-        assert_eq!(scratch.len(), 2);
-        assert_eq!(scratch.capacity(), cap);
-        assert_eq!(scratch.as_ptr(), ptr);
-        for (i, v) in expected_verts.iter().enumerate() {
-            assert_eq!(&scratch[i][..6], v);
-            assert_eq!(scratch[i][6].to_bits(), 0x6600_0000);
-            assert_eq!(scratch[i][7], 2.5);
-        }
-    }
-
-    #[test]
-    fn powervr_surface_extent_guards_zero_and_oversized_lifecycle_transitions() {
-        use super::clamped_surface_extent;
-
-        // Pause/resume/rotation transient zero extents must not forge a 1x1 swapchain.
-        assert_eq!(clamped_surface_extent(0, 0, 4096), None);
-        assert_eq!(clamped_surface_extent(0, 1080, 4096), None);
-        assert_eq!(clamped_surface_extent(2400, 0, 4096), None);
-        assert_eq!(clamped_surface_extent(1080, 2400, 0), None);
-
-        // Oversized physical display on legacy 2048-max GLES 3.0 GPU clamps safely.
-        assert_eq!(clamped_surface_extent(2400, 1080, 2048), Some([2048, 1080]));
-        assert_eq!(clamped_surface_extent(1080, 2400, 2048), Some([1080, 2048]));
-
-        // Normal portrait <-> landscape rotation stays exact.
-        assert_eq!(clamped_surface_extent(1080, 2400, 8192), Some([1080, 2400]));
-        assert_eq!(clamped_surface_extent(2400, 1080, 8192), Some([2400, 1080]));
-    }
-    #[test]
-    fn auto_tries_vulkan_then_directx_12_then_opengl() {
-=======
     fn auto_uses_directx_12_first_on_windows_arm64() {
->>>>>>> c666da0c
         use super::{GraphicsApi, backend_order};
         use wgpu::Backends;
         let order = |api, os, arch| backend_order(api, os, arch, false);
@@ -20803,47 +18276,6 @@ mod tests {
             .and_then(|mut w| w.write())
             .unwrap_or_else(|e| panic!("{entry}: {e}"));
         }
-    }
-    #[test]
-    fn mali_1024_layers_regroups_vanilla_without_changing_mips() {
-        let limits = wgpu::Limits {
-            max_texture_array_layers: 1024,
-            ..Default::default()
-        };
-        assert!(super::layer_split(limits.max_texture_array_layers, true, None, 1291).is_ok());
-        assert!(super::layer_split(limits.max_texture_array_layers, true, None, 8193).is_err());
-        let layers = 1291;
-        let pixels: Vec<u8> = (0..layers)
-            .flat_map(|i| [i as u8, (i >> 8) as u8, 128, 255].repeat(16))
-            .collect();
-        let settings = vec![crate::mipmap::Settings::default(); layers as usize];
-        let expected = super::mip_chain(&pixels, 4, &settings, 0, layers);
-        let prepared = super::PreparedTextures::with_split(
-            &pixels,
-            4,
-            layers,
-            &settings,
-            (&[0, 0, 0, 255].repeat(16), 4),
-            2048,
-        )
-        .resplit(layers, 1024);
-        assert_eq!(prepared.split, 1024);
-        assert_eq!(
-            prepared
-                .sprites
-                .iter()
-                .map(|(b, _)| b.len() / 84)
-                .collect::<Vec<_>>(),
-            [1024, 267]
-        );
-        assert_eq!(
-            prepared
-                .sprites
-                .into_iter()
-                .flat_map(|(b, _)| b)
-                .collect::<Vec<_>>(),
-            expected.0
-        );
     }
     #[test]
     fn entity_shader_validates_with_its_overlay_constants() {

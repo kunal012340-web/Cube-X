@@ -872,6 +872,7 @@ impl Cull {
     /// The raster occlusion backend this adapter and device support (`Early` on
     /// Vulkan/GL with early depth tests, `InShader` on Metal/DX12/Adreno), if any.
     pub fn supported_raster(adapter: &wgpu::Adapter, device: &wgpu::Device) -> Option<DepthTest> {
+        // The compute culler stays off on Android; chunks draw one by one.
         if cfg!(target_os = "android") {
             return None;
         }
@@ -1618,14 +1619,6 @@ impl Cull {
     }
 }
 
-/// Mapped memory may be unaligned. Decode words directly without allocating
-/// and copying the whole readback. Cloning this iterator only copies a slice.
-fn readback_words(bytes: &[u8]) -> impl ExactSizeIterator<Item = u32> + Clone {
-    bytes
-        .chunks_exact(4)
-        .map(|b| u32::from_ne_bytes([b[0], b[1], b[2], b[3]]))
-}
-
 /// The test's shader for `depth_test`.
 fn source(depth_test: DepthTest) -> String {
     let common = include_str!("cull.wgsl");
@@ -1707,20 +1700,6 @@ mod tests {
         )
         .unwrap_or_else(|e| panic!("{entry_name} SPIR-V: {e}"));
         assert!(!spv.is_empty());
-    }
-
-    #[test]
-    fn readback_handles_unaligned_memory_and_repeat_scans() {
-        let words = [0u32, 1, u32::MAX, 123456789];
-        let mut bytes = vec![0xAA];
-        for word in words {
-            bytes.extend(word.to_ne_bytes());
-        }
-        let results = readback_words(&bytes[1..]);
-        assert_eq!(results.len(), words.len());
-        assert_eq!(results.clone().collect::<Vec<_>>(), words);
-        assert_eq!(results.collect::<Vec<_>>(), words);
-        assert_eq!(readback_words(&[]).len(), 0);
     }
 
     #[test]
