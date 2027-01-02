@@ -6,8 +6,9 @@
 //! jars they downloaded and what is carried over from them stay there and
 //! are never uploaded or committed.
 <<<<<<< OURS
-pub mod android_port;
+mod android_port;
 ||||||| BASE
+mod carry;
 =======
 mod biome_modifiers;
 >>>>>>> THEIRS

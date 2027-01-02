@@ -2009,21 +2009,12 @@ mod reuse_tests;
 mod tint_tests;
 /// Set on a terrain vertex's sprite layer when its texture alpha must be ignored.
 pub const OPAQUE_LAYER: u16 = 1 << 15;
-<<<<<<< OURS
 /// The bits of `TerrainVertex::color`'s alpha byte that hold how brightly its face shines
 /// in HDR output (`gfx/hdr.rs`): 15 minus the tier, plus 4 for one that shines all over
 /// (`WHOLE`), so the usual 0xFF means none. The byte's high nibble carries the quad's face
 /// (`fluid_face` adds the fluid marker); the shaders ignore the vertex alpha, so both
 /// travel to the material stage untouched.
 pub const EMISSION_BITS: u32 = 0x0F00_0000;
-||||||| BASE
-/// The bits of `TerrainVertex::color`'s alpha byte that hold how brightly its face shines
-/// in HDR output (`gfx/hdr.rs`): 15 minus the tier, plus 4 for one that shines all over
-/// (`WHOLE`), so the usual 0xFF means none. The byte's high nibble carries the fluid face
-/// flags (`fluid_face`); the shaders ignore the vertex alpha, so both travel to the
-/// material stage untouched.
-pub const EMISSION_BITS: u32 = 0x0F00_0000;
-=======
 /// `TerrainVertex::color`'s alpha byte, stored inverted so the usual 0xFF means nothing: bits
 /// 0..2 (`TIER_BITS`) 7 minus how brightly the face shines in HDR output (`gfx/hdr.rs`), the
 /// tier plus 4 for one that shines all over (`WHOLE`); bit 3 (`FLUID_BIT`) clear on a fluid
@@ -2033,7 +2024,6 @@ pub const EMISSION_BITS: u32 = 0x0F00_0000;
 pub const TIER_BITS: u32 = 0x0700_0000;
 pub const FLUID_BIT: u32 = 0x0800_0000;
 pub const LEVEL_BITS: u32 = 0xF000_0000;
->>>>>>> THEIRS
 /// HDR tiers, by the kind of light rather than its level: a candle's flame is as bright as
 /// a torch's, it only lights less around it. 0 stays as in SDR.
 pub const LOW: u8 = 1;

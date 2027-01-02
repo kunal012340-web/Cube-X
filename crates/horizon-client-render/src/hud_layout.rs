@@ -320,12 +320,22 @@ pub fn hotbar_origin(w: i32, h: i32) -> [i32; 2] {
     [w / 2 - 91, h - 22]
 }
 
+<<<<<<< OURS
 /// `Hud.extractItemHotbar`.
 pub fn hotbar(w: i32, h: i32, i: &HotbarInputs) -> Vec<GuiDraw> {
-<<<<<<< OURS
     hotbar_with_attack_side(w, h, i, None)
 }
+||||||| BASE
+=======
+/// `Hud.extractItemHotbar`.
+pub fn hotbar(w: i32, h: i32, i: &HotbarInputs) -> Vec<GuiDraw> {
+    let mut out = Vec::new();
+    hotbar_into(w, h, i, &mut out);
+    out
+}
+>>>>>>> THEIRS
 
+<<<<<<< OURS
 /// Optional mobile gauge side; hand and offhand item placement stay vanilla.
 pub fn hotbar_with_attack_side(
     w: i32,
@@ -333,17 +343,18 @@ pub fn hotbar_with_attack_side(
     i: &HotbarInputs,
     attack_left: Option<bool>,
 ) -> Vec<GuiDraw> {
+||||||| BASE
+/// `Hud.extractItemHotbar`.
+pub fn hotbar(w: i32, h: i32, i: &HotbarInputs) -> Vec<GuiDraw> {
+=======
+/// Appends [`hotbar`] draws to `out` without allocating a new buffer.
+pub fn hotbar_into(w: i32, h: i32, i: &HotbarInputs, out: &mut Vec<GuiDraw>) {
+>>>>>>> THEIRS
+<<<<<<< OURS
     let mut out = Vec::with_capacity(16);
 ||||||| BASE
     let mut out = Vec::new();
 =======
-    let mut out = Vec::new();
-    hotbar_into(w, h, i, &mut out);
-    out
-}
-
-/// Appends [`hotbar`] draws to `out` without allocating a new buffer.
-pub fn hotbar_into(w: i32, h: i32, i: &HotbarInputs, out: &mut Vec<GuiDraw>) {
 >>>>>>> THEIRS
     let center = w / 2;
     let [x, y] = hotbar_origin(w, h);
@@ -1397,7 +1408,6 @@ pub fn abgr(color: u32) -> u32 {
     let [a, r, g, b] = color.to_be_bytes();
     crate::hud::rgba(r, g, b, a)
 }
-<<<<<<< OURS
 
 #[cfg(test)]
 mod mobile_attack_tests {
@@ -1438,8 +1448,6 @@ mod mobile_attack_tests {
         assert!(gauge(&hotbar_with_attack_side(480, 270, &disabled, Some(true))).is_empty());
     }
 }
-||||||| BASE
-=======
 
 /// A pack colour without an alpha drawn opaque, as `ARGB.opaque` makes it (one with alpha keeps it).
 fn opaque(color: u32) -> u32 {
@@ -2292,4 +2300,3 @@ mod tests {
         assert_eq!(batch.vertices.len(), 12);
     }
 }
->>>>>>> THEIRS

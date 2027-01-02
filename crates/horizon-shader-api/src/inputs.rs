@@ -226,24 +226,8 @@ uniform! {
         /// The display's black in nits (HDR's Black Level); 0 in SDR.
         black_level: f32,
     } pad padding: [u32; 3]
-}
-
-impl Frame {
-    /// The fields 0.1's prelude declares: the struct up to `shadow_center_texel`, a prefix of
-    /// the buffer the renderer uploads.
-    pub const FIELDS_0_1: usize = 49;
-
-    /// `Frame` as the line's prelude declares it.
-    pub fn line(api: crate::Api) -> Struct {
-        let fields = match api {
-            crate::Api::V0_1 => &Self::WGSL.fields[..Self::FIELDS_0_1],
-            crate::Api::V0_2 => Self::WGSL.fields,
-        };
-        Struct {
-            fields,
-            ..Self::WGSL
-        }
 ||||||| BASE
+    }
 =======
         /// 1 while the output is HDR, else 0.
         hdr: u32,
@@ -416,6 +400,25 @@ impl Frame {
         /// a pack with `[[biomes]]` has this field.
         biome_key: u32,
         @pad biome_key_padding: [u32; 3],
+    }
+>>>>>>> THEIRS
+}
+
+impl Frame {
+    /// The fields 0.1's prelude declares: the struct up to `shadow_center_texel`, a prefix of
+    /// the buffer the renderer uploads.
+    pub const FIELDS_0_1: usize = 49;
+
+    /// `Frame` as the line's prelude declares it.
+    pub fn line(api: crate::Api) -> Struct {
+        let fields = match api {
+            crate::Api::V0_1 => &Self::WGSL.fields[..Self::FIELDS_0_1],
+            crate::Api::V0_2 => Self::WGSL.fields,
+        };
+        Struct {
+            fields,
+            ..Self::WGSL
+        }
     }
 }
 
@@ -631,7 +634,6 @@ fn layout(ty: &str) -> (usize, usize) {
         "array<vec4<f32>, 8>" => (128, 16),
         "array<vec4<f32>, 16>" => (256, 16),
         _ => panic!("no layout for {ty}"),
->>>>>>> THEIRS
     }
 }
 

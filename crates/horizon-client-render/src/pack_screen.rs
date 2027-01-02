@@ -1036,15 +1036,12 @@ impl PackScreen {
             self.filter(None);
         }
     }
-<<<<<<< OURS
     #[cfg(target_os = "android")]
     pub fn android_edit_value(&mut self, measure: &Measure) -> String {
         self.search
             .move_cursor_to(measure, self.search.value.chars().count(), false);
         self.search.value.clone()
     }
-||||||| BASE
-=======
     /// Keeps a browser icon, remembering it so [`Self::release_browser_icons`]
     /// can free it again. The installed packs' own icons are not touched.
     pub fn keep_browser_icon(&mut self, key: String, icon: Arc<[u8]>) {
@@ -1077,7 +1074,6 @@ impl PackScreen {
         // go nowhere, and Search then submitted stale text.
         self.browser.is_some()
     }
->>>>>>> THEIRS
     pub fn search_focused(&self) -> bool {
         // The browser's own box counts: the game routes typing by this.
         self.browser_typing() || (self.confirm.is_none() && self.focus == Focus::Search)

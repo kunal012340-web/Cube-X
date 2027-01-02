@@ -31,14 +31,19 @@ pub struct Faces {
 }
 
 impl Faces {
-<<<<<<< OURS
-    pub fn load(root: &Path) -> Self {
-        let faces = Self::try_load(root).unwrap_or_else(|error| {
-            log::warn!("Horizon: title panorama unavailable ({error})");
-            Self {
-                size: 1,
-                pixels: [96, 110, 111, 255].repeat(6),
-            }
+    /// The title artwork of `root` (the active resource source) over `defaults` (the
+    /// game's own resources). `CubeMapTexture` registers each face with the
+    /// resource manager, which takes the topmost pack that has it: a pack that
+    /// leaves a face alone keeps vanilla's, and only a cube no layer completes
+    /// falls back to the grey placeholder that an installation without the
+    /// imported panorama shows.
+    pub fn load(root: &ResourceSource, defaults: &ResourceSource) -> Self {
+        let faces = Self::try_load(root, defaults).unwrap_or_else(|error| {
+            log::warn!(
+                "Horizon: no title panorama ({error}); prepare the game again in the launcher \
+                 (or run horizon-prepare panorama)"
+            );
+            Self::colour([96, 110, 111, 255])
         });
         #[cfg(target_os = "android")]
         let faces =
@@ -80,31 +85,6 @@ impl Faces {
         self.size = side;
         self.pixels = pixels;
         self
-||||||| BASE
-    pub fn load(root: &Path) -> Self {
-        Self::try_load(root).unwrap_or_else(|error| {
-            log::warn!("Horizon: title panorama unavailable ({error})");
-            Self {
-                size: 1,
-                pixels: [96, 110, 111, 255].repeat(6),
-            }
-        })
-=======
-    /// The title artwork of `root` (the active resource source) over `defaults` (the
-    /// game's own resources). `CubeMapTexture` registers each face with the
-    /// resource manager, which takes the topmost pack that has it: a pack that
-    /// leaves a face alone keeps vanilla's, and only a cube no layer completes
-    /// falls back to the grey placeholder that an installation without the
-    /// imported panorama shows.
-    pub fn load(root: &ResourceSource, defaults: &ResourceSource) -> Self {
-        Self::try_load(root, defaults).unwrap_or_else(|error| {
-            log::warn!(
-                "Horizon: no title panorama ({error}); prepare the game again in the launcher \
-                 (or run horizon-prepare panorama)"
-            );
-            Self::colour([96, 110, 111, 255])
-        })
->>>>>>> THEIRS
     }
 
     /// A one-texel cube of one colour.
@@ -246,6 +226,12 @@ pub(super) struct Panorama {
     uniform: wgpu::Buffer,
 <<<<<<< OURS
     vertices: wgpu::Buffer,
+||||||| BASE
+=======
+    faces: Arc<Faces>,
+    /// The cube and its bindings, while the title screen shows.
+    cube: Option<wgpu::BindGroup>,
+>>>>>>> THEIRS
 }
 
 // The same cube as CubeMap's procedural vertex indices. Passing positions
@@ -267,12 +253,6 @@ fn cube_vertices() -> [[f32; 3]; 36] {
         0, 4, 5, 0, 5, 1,
     ]
     .map(|i| corners[i])
-||||||| BASE
-=======
-    faces: Arc<Faces>,
-    /// The cube and its bindings, while the title screen shows.
-    cube: Option<wgpu::BindGroup>,
->>>>>>> THEIRS
 }
 
 impl Panorama {

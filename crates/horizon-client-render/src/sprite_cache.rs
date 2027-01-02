@@ -61,8 +61,8 @@ pub(crate) struct SpriteCache {
 impl SpriteCache {
     /// The cache of `root`: its stored entries when still valid, else empty.
     /// `None` when the textures cannot be fingerprinted (no caching then).
+    pub fn open(root: &ResourceRoot) -> Option<Self> {
 <<<<<<< OURS
-    pub fn open(root: &Path) -> Option<Self> {
         let fingerprint = fingerprint(root)?;
         #[cfg(not(target_os = "android"))]
         let path = root.join(FILE);
@@ -79,13 +79,11 @@ impl SpriteCache {
         let entries = fs::read(&path)
             .ok()
 ||||||| BASE
-    pub fn open(root: &Path) -> Option<Self> {
         let fingerprint = fingerprint(root)?;
         let path = root.join(FILE);
         let entries = fs::read(&path)
             .ok()
 =======
-    pub fn open(root: &ResourceRoot) -> Option<Self> {
         let fingerprint = root
             .block_source()
             .fingerprint_under("assets", &["textures"])?;

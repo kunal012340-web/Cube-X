@@ -75,26 +75,6 @@ impl Entry {
     }
 }
 
-/// Whether `file` names something inside one of the folders the browser installs into, made of
-/// plain names only (no root, drive or `..`), so `home.join(file)` stays in the game folder. The
-/// list is a file in that folder, which a modpack could have put there: an entry naming any other
-/// place must never make the browser remove or rename it.
-pub fn in_folders(file: &str) -> bool {
-    let mut parts = Path::new(file).components();
-    let top = parts.next();
-    matches!(top, Some(Component::Normal(t)) if FOLDERS.iter().any(|f| t == *f))
-        && parts.clone().next().is_some()
-        && parts.all(|c| matches!(c, Component::Normal(_)))
-}
-
-impl Entry {
-    /// Where the entry's file is in the game folder `home`, when it is inside one the browser
-    /// installs into ([`in_folders`]).
-    pub fn path(&self, home: &Path) -> Option<PathBuf> {
-        in_folders(&self.file).then(|| home.join(&self.file))
-    }
-}
-
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Installed {
     /// An entry this launcher can't read (a shader pack, which older launchers installed) is
@@ -628,25 +608,6 @@ fn remove_matching(
     Ok(entry)
 }
 
-<<<<<<< OURS
-/// The newer version `entry`, installed in game folder `home`, can be updated to, if any. A
-/// registry native mod's is the newest that builds on the Horizon `home` plays.
-pub fn update_for(
-    source: &dyn Source,
-    entry: &Entry,
-    home: &Path,
-) -> Result<Option<Version>, String> {
-    #[cfg(not(target_os = "android"))]
-    if entry.source == SourceId::Horizon {
-        if let Some(update) = super::horizon::fitting_update(&entry.project, &entry.version, home) {
-            return Ok(update);
-        }
-    }
-    let _ = home;
-||||||| BASE
-/// The newer version `entry` can be updated to, if any.
-pub fn update_for(source: &dyn Source, entry: &Entry) -> Result<Option<Version>, String> {
-=======
 /// Whether `entry`'s file is still where the list says: an entry whose file
 /// was deleted (or trashed) must be installed again, not reported as done. A
 /// turned-off Java mod keeps its file under `.disabled`.
@@ -680,9 +641,20 @@ pub fn forget_missing(home: &Path, entry: &Entry) -> Result<bool, String> {
     Ok(true)
 }
 
-/// The newer version `entry` can be updated to, if any.
-pub fn update_for(source: &dyn Source, entry: &Entry) -> Result<Option<Version>, String> {
->>>>>>> THEIRS
+/// The newer version `entry`, installed in game folder `home`, can be updated to, if any. A
+/// registry native mod's is the newest that builds on the Horizon `home` plays.
+pub fn update_for(
+    source: &dyn Source,
+    entry: &Entry,
+    home: &Path,
+) -> Result<Option<Version>, String> {
+    #[cfg(not(target_os = "android"))]
+    if entry.source == SourceId::Horizon {
+        if let Some(update) = super::horizon::fitting_update(&entry.project, &entry.version, home) {
+            return Ok(update);
+        }
+    }
+    let _ = home;
     let project = source.project(&entry.project)?;
     let versions = source.versions(&project)?;
     Ok(pick(project.kind, &versions, true)

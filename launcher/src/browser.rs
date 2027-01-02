@@ -424,9 +424,9 @@ pub fn support(kind: Kind, game_versions: &[String], loaders: &[String]) -> Supp
 
 /// What a data pack does in Horizon today, said before install; the install says it for the
 /// pack's own files (`crate::datapacks::coverage`).
-<<<<<<< OURS
 pub const DATAPACK_SUPPORT: &str = "Horizon runs a data pack's functions, function tags, predicates, item modifiers, recipes, loot tables, advancements, villager trades, damage types, most tags and most worldgen (biomes, features, structures, dimensions). Other files, such as world presets, are not read yet.";
 
+<<<<<<< OURS
 pub fn datapack_support() -> &'static str {
     #[cfg(not(target_os = "android"))]
     {
@@ -438,10 +438,9 @@ pub fn datapack_support() -> &'static str {
     }
 }
 ||||||| BASE
-pub const DATAPACK_SUPPORT: &str = "Horizon runs a data pack's functions, function tags, \
-     predicates and item modifiers; not yet its recipes, loot tables, advancements, other tags \
-     or worldgen.";
 =======
+/// What a data pack does in Horizon today, said before install; the install says it for the
+/// pack's own files (`crate::datapacks::coverage`).
 pub fn datapack_support() -> &'static str {
     crate::i18n::tr(
         "Horizon runs a data pack's functions, function tags, predicates, item modifiers, recipes, loot tables, advancements, villager trades, damage types, most tags and most worldgen (biomes, features, structures, dimensions). Other files, such as world presets, are not read yet.",
