@@ -2519,27 +2519,6 @@ fn build_pass(
                 source: wgpu::ShaderSource::Naga(std::borrow::Cow::Owned(m)),
             })
         };
-<<<<<<< HEAD
-        let (vs, fs) = (
-            module(program.vertex, false),
-            module(program.fragment, true),
-        );
-        let is_shadow = p.group == Group::Shadow;
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some(&p.name),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &vs,
-                entry_point: Some("main"),
-                compilation_options: Default::default(),
-                // A geometry stage reads its vertices itself.
-                buffers: geometry
-                    .filter(|_| p.geometry_triangles == 0)
-                    .map_or(&[], |g| g.buffers),
-            },
-            // Rows flipped to GL's turn front faces clockwise. Shadow passes disable backface culling
-            // so thin geometry, leaves, and back-facing slopes cast proper shadows without light leaks.
-=======
         let mut fragment = program.fragment;
         packed::quantise_outputs(&mut fragment, &packed_outputs);
         packed::bitcast_outputs(&mut fragment, &int_outputs);
@@ -2554,7 +2533,6 @@ fn build_pass(
                 .filter(|_| p.geometry_triangles == 0)
                 .map_or_else(Vec::new, |g| owned_buffers(g.buffers)),
             // Rows flipped to GL's turn front faces clockwise.
->>>>>>> c666da0c
             primitive: wgpu::PrimitiveState {
                 front_face: wgpu::FrontFace::Cw,
                 cull_mode: geometry
@@ -3043,26 +3021,11 @@ impl PackPost {
         // What the pack's shaders need of its storage buffers, before its parts move out.
         let minimums = post.buffer_minimums();
         let features = device.features();
-<<<<<<< HEAD
-        let mut formats: [wgpu::TextureFormat; BUFFERS] =
-            std::array::from_fn(|i| texture_format(post.config.buffers[i].format, features));
-        if cfg!(target_os = "android") {
-            for f in &mut formats {
-                *f = match *f {
-                    wgpu::TextureFormat::Rgba32Float => wgpu::TextureFormat::Rgba16Float,
-                    wgpu::TextureFormat::Rg32Float => wgpu::TextureFormat::Rg16Float,
-                    wgpu::TextureFormat::R32Float => wgpu::TextureFormat::R16Float,
-                    other => other,
-                };
-            }
-        }
-=======
         let formats: [wgpu::TextureFormat; BUFFERS] = std::array::from_fn(|i| {
             let f = post.config.buffers[i].format;
             snorm_format(f, features, adapter)
                 .unwrap_or_else(|| target_format(f, features, adapter))
         });
->>>>>>> c666da0c
         let sky_clear = Some(&post.config.buffers[0])
             .filter(|b| b.clear)
             .and_then(|b| b.clear_color);
@@ -3093,13 +3056,6 @@ impl PackPost {
             notes.push("size.buffer.colortex0: colortex0 keeps the render size".into());
         }
         let textures = pack_textures::upload(device, queue, post.textures, &mut notes);
-<<<<<<< HEAD
-        let mut shadow_config = post.config.shadow.clone();
-        if cfg!(target_os = "android") {
-            shadow_config.resolution = shadow_config.resolution.min(1024);
-            shadow_config.distance = shadow_config.distance.min(80.0);
-        }
-=======
         let shadow_config = post.config.shadow.clone();
         let noise_size = post.config.noise_resolution.unwrap_or(256);
         let half_lives = post.config.half_lives;
@@ -3110,7 +3066,6 @@ impl PackPost {
         }
         // shadowcolor2 to 7 only for a pack that names `HIGHER_SHADOWCOLOR`.
         let shadow_colors = (1u16 << post.shadow_colors) - 1;
->>>>>>> c666da0c
         let mut custom = post.custom;
         let custom_names: Vec<(String, String)> = (custom.uniforms())
             .map(|(name, ty)| (name.to_owned(), ty.to_owned()))
@@ -3131,24 +3086,6 @@ impl PackPost {
         let shadow_doubled = std::cell::Cell::new(0u16);
         let draws = DrawUniforms::new(device);
         // The shadow buffers' formats when the shadow pass runs; their programs see them as
-<<<<<<< HEAD
-        // buffers 0 and 1.
-        let shadow_formats: Option<[wgpu::TextureFormat; 2]> = post.shadow_pass.then(|| {
-            std::array::from_fn(|n| {
-                let f = texture_format(shadow_config.colors[n].format, features);
-                if cfg!(target_os = "android") {
-                    match f {
-                        wgpu::TextureFormat::Rgba32Float => wgpu::TextureFormat::Rgba16Float,
-                        wgpu::TextureFormat::Rg32Float => wgpu::TextureFormat::Rg16Float,
-                        wgpu::TextureFormat::R32Float => wgpu::TextureFormat::R16Float,
-                        other => other,
-                    }
-                } else {
-                    f
-                }
-            })
-        });
-=======
         // buffers 0 to 7.
         let shadow_formats: Option<[wgpu::TextureFormat; SHADOW_COLORS]> =
             post.shadow_pass.then(|| {
@@ -3156,7 +3093,6 @@ impl PackPost {
                     target_format(shadow_config.colors[n].format, features, adapter)
                 })
             });
->>>>>>> c666da0c
         let shadow_space: [wgpu::TextureFormat; BUFFERS] = std::array::from_fn(|i| {
             shadow_formats
                 .filter(|_| i < SHADOW_COLORS)
@@ -5755,30 +5691,10 @@ impl PackPost {
             return;
         }
 
-<<<<<<< HEAD
-        // Entity vertices are interpolated each frame; on Android, `mark_player` always
-        // adds the player shadow draw even in first person, so we throttle entity shadow
-        // refreshes via `cache_key.ticks` (every 2 ticks) instead of disabling the cache.
-        let has_shadow_entities = self
-            .entities
-            .as_ref()
-            .is_some_and(|entities| entities.geometry.draws.iter().any(|draw| draw.shadow));
-        let mut cache_key = self.compute_shadow_cache_key(frame);
-        if cfg!(target_os = "android") && has_shadow_entities {
-            cache_key.ticks = frame.ticks / 2;
-        }
-        // Custom images are cleared each frame (`pack_images::clear`) before the
-        // shadow pass writes them, so a pack with any redraws it too.
-        let cache_hit = (!has_shadow_entities || cfg!(target_os = "android"))
-            && self.images.is_empty()
-            && self.shadow_cache.key == Some(cache_key)
-            && self.shadow_targets.is_some();
-=======
         // Compute the current frame's cache key before borrowing shadow_targets mutably.
         let cache_key = self.compute_shadow_cache_key(frame);
 
         let cache_hit = self.shadow_cache_hit(&cache_key);
->>>>>>> c666da0c
         if cache_hit {
             // The targets still hold this map (and `main`, the A/B side
             // `shadowcomp` left current).
